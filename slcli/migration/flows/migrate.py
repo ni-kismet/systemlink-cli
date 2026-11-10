@@ -7,6 +7,8 @@ import click
 from prefect import flow
 from pydantic import ConfigDict
 
+from slcli.migration.assets.discovery_task import discover_assets_task
+from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.files.models import FileTransfer
 from slcli.migration.files.transfer_task import transfer_files_task
 from slcli.migration.flows.service import migration_task_runner
@@ -21,7 +23,7 @@ _logger = logging.getLogger("slcli.migration")
 
 
 class MigrationOutcome(VersionedModel):
-    """Workspace mapping, discovery, and migration outcomes of one run."""
+    """Workspace mapping, discovery, asset planning, and migration outcomes of one run."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -29,6 +31,7 @@ class MigrationOutcome(VersionedModel):
     discovery: MigrationDiscovery
     test_monitor: TestMonitorMigration
     files: FileTransfer
+    assets: AssetDiscovery
 
 
 def format_file_transfer_summary(transfer: FileTransfer) -> str:
@@ -59,8 +62,9 @@ def migrate_flow(
 ) -> MigrationOutcome:
     """Apply previously discovered resources to the destination.
 
-    File transfer and Test Monitor migration run in parallel after workspace
-    synchronization. Results are marked COMPLETE once Test Monitor migration completes.
+    File transfer, Test Monitor migration, and asset discovery and planning run in
+    parallel after workspace synchronization. Results are marked COMPLETE once Test
+    Monitor migration completes.
 
     Args:
         migration_id: Migration that scopes task cache keys.
@@ -80,6 +84,9 @@ def migrate_flow(
     files_future = transfer_files_task.submit(
         migration_id, source_profile, destination_profile, discovery.files, mapping
     )
+    assets_future = discover_assets_task.submit(
+        migration_id, source_profile, destination_profile, discovery.workspaces, mapping
+    )
     test_monitor = migrate_test_monitor_task.submit(
         migration_id,
         source_profile,
@@ -92,6 +99,7 @@ def migrate_flow(
     )
     test_monitor_result = join(test_monitor)
     files = join(files_future)
+    assets = join(assets_future)
     files_summary = format_file_transfer_summary(files)
     _logger.info(files_summary)
     click.echo(files_summary)
@@ -100,6 +108,7 @@ def migrate_flow(
         discovery=discovery,
         test_monitor=test_monitor_result,
         files=files,
+        assets=assets,
     )
 
 

@@ -17,6 +17,7 @@ from click.testing import CliRunner, Result
 from slcli import migrate_click
 from slcli.migrate_click import register_migrate_command
 from slcli.migration import command
+from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileTransfer
 from slcli.migration.flows.discover import MigrationDiscovery
 from slcli.migration.flows.migrate import MigrationOutcome
@@ -151,6 +152,7 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
             ),
             test_monitor=fake.migration,
             files=FileTransfer(),
+            assets=AssetDiscovery(),
         )
 
     monkeypatch.setattr(command, "prefect_server", prefect_server)

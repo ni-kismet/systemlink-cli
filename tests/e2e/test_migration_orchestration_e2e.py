@@ -12,6 +12,8 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
 import click
 import pytest
 
+from slcli.migration.assets.discovery_task import discover_assets_task
+from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.files.client import FileContent, SourceFile
 from slcli.migration.files.discovery_task import discover_files_task
@@ -101,6 +103,7 @@ def fake_source(monkeypatch: pytest.MonkeyPatch) -> FakeSource:
         return FILES_DISCOVERY
 
     monkeypatch.setattr(discover_files_task, "fn", files_discovery)
+    monkeypatch.setattr(discover_assets_task, "fn", lambda *args: AssetDiscovery())
 
     return fake
 
