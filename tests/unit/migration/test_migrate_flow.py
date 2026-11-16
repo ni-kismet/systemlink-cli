@@ -37,12 +37,14 @@ class _FakeTask:
 def test_discovers_assets_after_synchronizing_workspaces(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Asset discovery receives the discovered workspaces and the resolved mapping."""
+    """Asset discovery receives the workspaces, resolved mapping, and file ID map."""
     discovered = DiscoveredWorkspaces(
         source={"Source": Workspace(id="source-id", name="Source")}, selected=("Source",)
     )
     discovery = MigrationDiscovery(
-        workspaces=discovered, files=FileDiscovery(), test_monitor=TestMonitorDiscovery()
+        workspaces=discovered,
+        files=FileDiscovery(source_to_destination_id_map={"file-1": "destination-file-1"}),
+        test_monitor=TestMonitorDiscovery(),
     )
     mapping = WorkspaceMapping(
         workspaces=(
@@ -88,7 +90,14 @@ def test_discovers_assets_after_synchronizing_workspaces(
     )
 
     assert assets_task.calls == [
-        ("migration-id", "source", "destination", discovered, mapping),
+        (
+            "migration-id",
+            "source",
+            "destination",
+            discovered,
+            mapping,
+            {"file-1": "destination-file-1"},
+        ),
     ]
     assert outcome == MigrationOutcome(
         mapping=mapping,

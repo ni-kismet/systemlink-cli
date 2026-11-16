@@ -85,7 +85,12 @@ def migrate_flow(
         migration_id, source_profile, destination_profile, discovery.files, mapping
     )
     assets_future = discover_assets_task.submit(
-        migration_id, source_profile, destination_profile, discovery.workspaces, mapping
+        migration_id,
+        source_profile,
+        destination_profile,
+        discovery.workspaces,
+        mapping,
+        discovery.files.source_to_destination_id_map,
     )
     test_monitor = migrate_test_monitor_task.submit(
         migration_id,

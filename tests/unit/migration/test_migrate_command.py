@@ -484,6 +484,7 @@ def test_destination_readonly_applies_to_workspace_creation(
             mapping=mapping,
             test_monitor=fake_discovery.migration,
             files=FileTransfer(),
+            assets=AssetDiscovery(),
         )
 
     monkeypatch.setattr(command, "run_migration", run_migration)

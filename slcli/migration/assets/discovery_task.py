@@ -1,5 +1,7 @@
 """Persisted Prefect task for Asset Service discovery."""
 
+from typing import Dict
+
 from prefect import task
 from prefect.cache_policies import INPUTS
 
@@ -28,15 +30,23 @@ def discover_assets_task(
     destination_profile: str,
     workspaces: DiscoveredWorkspaces,
     workspace_mapping: WorkspaceMapping,
+    file_id_map: Dict[str, str],
 ) -> AssetDiscovery:
-    """Discover source assets and plan them against destination systems.
+    """Discover source assets and plan them against destination systems and files.
 
     Inputs are references, never credentials. ``migration_id`` is unused by the
     body but scopes the cache key to one migration. Each system's workspace is
     resolved from every enabled source workspace, so assets of systems in
-    unselected workspaces are out of scope. File migration does not yet provide a
-    durable source-to-destination file map to this task, so every file link is
-    recorded as unmapped until that map is available.
+    unselected workspaces are out of scope. File links missing from
+    ``file_id_map`` are recorded as unmapped.
+
+    Args:
+        migration_id: Migration that scopes the task cache key.
+        source_profile: Name of the source profile.
+        destination_profile: Name of the destination profile.
+        workspaces: Discovered source workspaces.
+        workspace_mapping: Source to destination workspace mapping.
+        file_id_map: Pre-allocated destination file IDs keyed by source file ID.
     """
     source = resolve_migration_connection(source_profile)
     destination = resolve_migration_connection(destination_profile)
@@ -57,5 +67,5 @@ def discover_assets_task(
             for workspace in workspace_mapping.workspaces
         },
         destination_minion_ids=destination_minion_ids,
-        destination_file_ids_by_source_id={},
+        destination_file_ids_by_source_id=file_id_map,
     )

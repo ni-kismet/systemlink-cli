@@ -15,7 +15,7 @@ class _FakeAssetClient:
             SourceAsset.model_validate(
                 {
                     "id": "asset-1",
-                    "fileIds": ["file-1"],
+                    "fileIds": ["file-1", "file-2"],
                     "location": {"minionId": "minion-1"},
                 }
             ),
@@ -34,7 +34,7 @@ class _FakeSystemClient:
 def test_discovers_assets_with_resolved_workspace_and_destination_systems(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The task resolves each profile and records file links as unmapped until a map exists.
+    """The task resolves each profile and records file links missing from the file map.
 
     A system in an enabled but unselected workspace keeps that workspace, so its
     assets are out of scope rather than falling back to a selected Default.
@@ -86,7 +86,12 @@ def test_discovers_assets_with_resolved_workspace_and_destination_systems(
     )
 
     discovery = discover_assets_task.fn(
-        "migration-id", "source", "destination", workspaces, mapping
+        "migration-id",
+        "source",
+        "destination",
+        workspaces,
+        mapping,
+        {"file-1": "destination-file-1"},
     )
 
     assert [asset.id for asset in discovery.assets] == ["asset-1"]
@@ -95,4 +100,4 @@ def test_discovers_assets_with_resolved_workspace_and_destination_systems(
     assert (asset.workspace, asset.destination_workspace) == ("Source", "Destination")
     assert asset.decision == "include"
     assert asset.missing_destination_system is False
-    assert [link.file_id for link in asset.unmapped_file_links] == ["file-1"]
+    assert [link.file_id for link in asset.unmapped_file_links] == ["file-2"]
