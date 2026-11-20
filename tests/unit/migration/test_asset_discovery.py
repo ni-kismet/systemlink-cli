@@ -89,7 +89,11 @@ def test_discovery_does_not_require_a_system_for_empty_minion_id() -> None:
     )
 
     asset = discovery.assets[0]
-    assert (asset.workspace, asset.decision, asset.block_reason) == ("Default", "include", None)
+    assert (asset.workspace, asset.decision, asset.missing_destination_system) == (
+        "Default",
+        "include",
+        False,
+    )
 
 
 def test_discovery_omits_assets_outside_selected_workspaces() -> None:
@@ -106,8 +110,8 @@ def test_discovery_omits_assets_outside_selected_workspaces() -> None:
     assert discovery.out_of_scope_count == 1
 
 
-def test_discovery_blocks_missing_destination_system() -> None:
-    """System-located assets wait for their matching destination minion."""
+def test_discovery_warns_about_missing_destination_system() -> None:
+    """System-located assets are still planned when their minion is not yet on the destination."""
     discovery = discover_assets(
         [_asset("asset-1")],
         source_system_workspaces={"minion-1": "Source"},
@@ -116,19 +120,22 @@ def test_discovery_blocks_missing_destination_system() -> None:
     )
 
     asset = discovery.assets[0]
-    assert asset.decision == "block"
-    assert asset.block_reason == "missing destination system for minion minion-1"
+    assert asset.decision == "include"
+    assert asset.missing_destination_system is True
+    assert asset.unmapped_file_links == ()
 
 
-def test_discovery_blocks_missing_destination_file() -> None:
-    """Assets wait until every linked source file has been uploaded."""
+def test_discovery_records_unmapped_file_links() -> None:
+    """Source file links without a destination ID are recorded, not blocking."""
     discovery = discover_assets(
-        [_asset("asset-1")],
+        [_asset("asset-1", fileIds=["file-2", "file-1", "file-3"])],
         source_system_workspaces={"minion-1": "Source"},
         destination_minion_ids={"minion-1"},
-        destination_file_ids_by_source_id={},
+        destination_file_ids_by_source_id={"file-3": "destination-file-3"},
     )
 
     asset = discovery.assets[0]
-    assert asset.decision == "block"
-    assert asset.block_reason == "missing destination files: file-1"
+    assert asset.decision == "include"
+    assert asset.missing_destination_system is False
+    assert [link.file_id for link in asset.unmapped_file_links] == ["file-1", "file-2"]
+    assert all(link.cause is None for link in asset.unmapped_file_links)

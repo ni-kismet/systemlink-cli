@@ -6,7 +6,8 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from slcli.migration.schema import VersionedModel
 
-AssetDecision = Literal["include", "exclude", "block"]
+AssetDecision = Literal["include", "exclude"]
+UnmappedFileLinkCause = Literal["workspace-not-selected", "source-file-missing"]
 
 
 class _Persisted(BaseModel):
@@ -22,6 +23,14 @@ class AssetLocation(_Persisted):
     resource_uri: Optional[str] = None
     slot_number: Optional[int] = None
     asset_presence: Optional[str] = None
+
+
+class UnmappedFileLink(_Persisted):
+    """A source file link with no destination file ID in the parent file map."""
+
+    file_id: str
+    cause: Optional[UnmappedFileLinkCause] = None
+    """Why the link is unmapped, or None when the cause cannot be determined."""
 
 
 class DiscoveredAsset(_Persisted):
@@ -45,7 +54,9 @@ class DiscoveredAsset(_Persisted):
     keywords: Tuple[str, ...] = ()
     properties: Dict[str, str] = Field(default_factory=dict)
     destination_workspace: Optional[str] = None
-    block_reason: Optional[str] = None
+    missing_destination_system: bool = False
+    """True when no destination system has the source minion ID."""
+    unmapped_file_links: Tuple[UnmappedFileLink, ...] = ()
     exclusion_reason: Optional[str] = None
 
 
