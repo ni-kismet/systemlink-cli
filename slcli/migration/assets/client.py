@@ -1,22 +1,59 @@
 """Profile-bound Asset Service queries for migration discovery."""
 
 from collections.abc import Iterator
-from typing import Any, Dict, Iterable, Optional, Protocol
+from typing import Dict, Iterable, List, Optional, Protocol
 
 import requests
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 
 from slcli.migration.api import REQUEST_TIMEOUT_SECONDS, ApiModel
 from slcli.migration.connection import MigrationConnection
 
 PAGE_SIZE = 1000
-AssetRecord = Dict[str, Any]
+
+
+class SourceAssetState(ApiModel):
+    """The presence state of a source asset location."""
+
+    asset_presence: Optional[str] = None
+
+
+class SourceAssetLocation(ApiModel):
+    """The location of a source asset."""
+
+    minion_id: Optional[str] = None
+    physical_location: Optional[str] = None
+    parent: Optional[str] = None
+    resource_uri: Optional[str] = None
+    slot_number: Optional[int] = None
+    state: Optional[SourceAssetState] = None
+
+
+class SourceAsset(ApiModel):
+    """A source Asset Service asset, limited to the fields discovery uses."""
+
+    id: str
+    discovery_type: Optional[str] = None
+    name: Optional[str] = None
+    model_name: Optional[str] = None
+    model_number: Optional[int] = None
+    serial_number: Optional[str] = None
+    vendor_name: Optional[str] = None
+    vendor_number: Optional[int] = None
+    part_number: Optional[str] = None
+    location: Optional[SourceAssetLocation] = None
+    supports_self_calibration: Optional[bool] = None
+    supports_external_calibration: Optional[bool] = None
+    file_ids: Optional[List[str]] = None
+    updated_at: Optional[AwareDatetime] = None
+    keywords: Optional[List[str]] = None
+    properties: Optional[Dict[str, str]] = None
 
 
 class AssetQuery(Protocol):
     """Asset Service queries needed by migration discovery."""
 
-    def query_assets(self) -> Iterable[AssetRecord]:
+    def query_assets(self) -> Iterable[SourceAsset]:
         """Return every source asset needed for discovery."""
         ...
 
@@ -24,7 +61,7 @@ class AssetQuery(Protocol):
 class _AssetPage(ApiModel):
     """One offset-paginated Asset Service response."""
 
-    assets: list[AssetRecord] = Field(default_factory=list)
+    assets: List[SourceAsset] = Field(default_factory=list)
 
 
 class AssetClient:
@@ -41,7 +78,7 @@ class AssetClient:
         self._url = f"{connection.base_url}/niapm/v1/query-assets"
         self._session = session or connection.create_session()
 
-    def query_assets(self) -> Iterator[AssetRecord]:
+    def query_assets(self) -> Iterator[SourceAsset]:
         """Yield every source asset using Asset Service offset pagination."""
         skip = 0
         while True:

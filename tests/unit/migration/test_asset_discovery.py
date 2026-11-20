@@ -1,9 +1,10 @@
 """Tests for pure Asset Service discovery and planning policy."""
 
+from slcli.migration.assets.client import SourceAsset
 from slcli.migration.assets.discovery import discover_assets
 
 
-def _asset(asset_id: str, minion_id: str = "minion-1", **overrides: object) -> dict[str, object]:
+def _asset(asset_id: str, minion_id: str = "minion-1", **overrides: object) -> SourceAsset:
     asset = {
         "id": asset_id,
         "name": "DAQ",
@@ -15,7 +16,7 @@ def _asset(asset_id: str, minion_id: str = "minion-1", **overrides: object) -> d
         "location": {"minionId": minion_id, "slotNumber": 2},
     }
     asset.update(overrides)
-    return asset
+    return SourceAsset.model_validate(asset)
 
 
 def test_discovery_maps_supported_asset_to_destination_workspace() -> None:

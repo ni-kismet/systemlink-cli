@@ -50,12 +50,34 @@ def test_query_assets_follows_offset_pages() -> None:
     assets = list(client.query_assets())
 
     assert len(assets) == PAGE_SIZE + 1
-    assert assets[-1] == {"id": "last"}
+    assert assets[-1].id == "last"
     assert [call["json"] for call in session.calls] == [
         {"skip": 0, "take": PAGE_SIZE, "descending": False},
         {"skip": PAGE_SIZE, "take": PAGE_SIZE, "descending": False},
     ]
     assert session.calls[0]["url"] == "https://source/niapm/v1/query-assets"
+
+
+def test_query_assets_parses_camel_case_asset_fields() -> None:
+    """Asset records are parsed from Asset Service camelCase field names."""
+    asset = {
+        "id": "asset-1",
+        "modelName": "PXIe-6368",
+        "supportsExternalCalibration": True,
+        "fileIds": ["file-1"],
+        "location": {"minionId": "minion-1", "state": {"assetPresence": "PRESENT"}},
+        "unusedField": "ignored",
+    }
+    client = AssetClient(CONNECTION, FakeSession([{"assets": [asset]}]))  # type: ignore[arg-type]
+
+    [parsed] = list(client.query_assets())
+
+    assert (parsed.model_name, parsed.supports_external_calibration) == ("PXIe-6368", True)
+    assert parsed.file_ids == ["file-1"]
+    assert parsed.location is not None
+    assert parsed.location.minion_id == "minion-1"
+    assert parsed.location.state is not None
+    assert parsed.location.state.asset_presence == "PRESENT"
 
 
 def test_query_assets_rejects_malformed_response() -> None:

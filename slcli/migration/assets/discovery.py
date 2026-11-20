@@ -1,8 +1,9 @@
 """Pure Asset Service discovery and planning policy."""
 
 from collections.abc import Collection, Iterable, Mapping
-from typing import Any, Dict, Optional, Tuple
+from typing import Dict, Optional, Tuple
 
+from slcli.migration.assets.client import SourceAsset, SourceAssetLocation
 from slcli.migration.assets.models import (
     AssetDiscovery,
     AssetLocation,
@@ -12,47 +13,24 @@ from slcli.migration.assets.models import (
 from slcli.migration.testmonitor.discovery import DEFAULT_WORKSPACE
 
 
-def _string(value: Any) -> Optional[str]:
-    return value if isinstance(value, str) else None
-
-
-def _integer(value: Any) -> Optional[int]:
-    return value if isinstance(value, int) and not isinstance(value, bool) else None
-
-
-def _strings(value: Any) -> Tuple[str, ...]:
-    if not isinstance(value, list):
-        return ()
-    return tuple(item for item in value if isinstance(item, str))
-
-
-def _location(record: Mapping[str, Any]) -> AssetLocation:
-    raw_location = record.get("location")
-    if not isinstance(raw_location, Mapping):
+def _location(location: Optional[SourceAssetLocation]) -> AssetLocation:
+    if location is None:
         return AssetLocation()
-    state = raw_location.get("state")
     return AssetLocation(
-        minion_id=_string(raw_location.get("minionId")),
-        physical_location=_string(raw_location.get("physicalLocation")),
-        parent=_string(raw_location.get("parent")),
-        resource_uri=_string(raw_location.get("resourceUri")),
-        slot_number=(
-            raw_location.get("slotNumber")
-            if isinstance(raw_location.get("slotNumber"), int)
-            else None
-        ),
-        asset_presence=_string(state.get("assetPresence")) if isinstance(state, Mapping) else None,
+        minion_id=location.minion_id,
+        physical_location=location.physical_location,
+        parent=location.parent,
+        resource_uri=location.resource_uri,
+        slot_number=location.slot_number,
+        asset_presence=location.state.asset_presence if location.state else None,
     )
 
 
-def _properties(record: Mapping[str, Any]) -> Dict[str, str]:
-    raw_properties = record.get("properties")
-    if not isinstance(raw_properties, Mapping):
-        return {}
+def _properties(properties: Optional[Mapping[str, str]]) -> Dict[str, str]:
     return {
         name: value
-        for name, value in raw_properties.items()
-        if isinstance(name, str) and isinstance(value, str) and not name.startswith("Migration.")
+        for name, value in (properties or {}).items()
+        if not name.startswith("Migration.")
     }
 
 
@@ -67,7 +45,7 @@ def _unmapped_file_links(
 
 
 def discover_assets(
-    records: Iterable[Mapping[str, Any]],
+    records: Iterable[SourceAsset],
     source_system_workspaces: Mapping[str, str],
     destination_minion_ids: Collection[str],
     destination_file_ids_by_source_id: Mapping[str, str],
@@ -85,35 +63,34 @@ def discover_assets(
     assets = []
     out_of_scope_count = 0
     for record in records:
-        location = _location(record)
+        location = _location(record.location)
         workspace = source_system_workspaces.get(location.minion_id or "", DEFAULT_WORKSPACE)
         if workspace_mappings is not None and workspace not in workspace_mappings:
             out_of_scope_count += 1
             continue
 
-        file_ids = _strings(record.get("fileIds"))
+        file_ids = tuple(record.file_ids or ())
         assets.append(
             DiscoveredAsset(
-                id=str(record["id"]),
+                id=record.id,
                 workspace=workspace,
                 decision="include",
-                discovery_type=_string(record.get("discoveryType")),
-                name=_string(record.get("name")),
-                model_name=_string(record.get("modelName")),
-                model_number=_integer(record.get("modelNumber")),
-                serial_number=_string(record.get("serialNumber")),
-                vendor_name=_string(record.get("vendorName")),
-                vendor_number=_integer(record.get("vendorNumber")),
-                part_number=_string(record.get("partNumber")),
+                discovery_type=record.discovery_type,
+                name=record.name,
+                model_name=record.model_name,
+                model_number=record.model_number,
+                serial_number=record.serial_number,
+                vendor_name=record.vendor_name,
+                vendor_number=record.vendor_number,
+                part_number=record.part_number,
                 location=location,
                 is_calibration_capable=bool(
-                    record.get("supportsSelfCalibration", False)
-                    or record.get("supportsExternalCalibration", False)
+                    record.supports_self_calibration or record.supports_external_calibration
                 ),
                 file_ids=file_ids,
-                updated_at=record.get("updatedAt"),
-                keywords=_strings(record.get("keywords")),
-                properties=_properties(record),
+                updated_at=record.updated_at,
+                keywords=tuple(record.keywords or ()),
+                properties=_properties(record.properties),
                 destination_workspace=(
                     workspace_mappings[workspace] if workspace_mappings is not None else workspace
                 ),
