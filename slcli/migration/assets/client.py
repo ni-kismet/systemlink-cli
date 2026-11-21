@@ -40,7 +40,14 @@ class SourceAsset(ApiModel):
     serial_number: Optional[str] = None
     vendor_name: Optional[str] = None
     vendor_number: Optional[int] = None
+    bus_type: Optional[str] = None
     part_number: Optional[str] = None
+    firmware_version: Optional[str] = None
+    hardware_version: Optional[str] = None
+    visa_resource_name: Optional[str] = None
+    is_ni_asset: Optional[bool] = Field(default=None, alias="isNIAsset")
+    asset_type: Optional[str] = None
+    custom_calibration_interval: Optional[int] = None
     location: Optional[SourceAssetLocation] = None
     supports_self_calibration: Optional[bool] = None
     supports_external_calibration: Optional[bool] = None

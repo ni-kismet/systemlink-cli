@@ -37,18 +37,28 @@ def test_discovery_maps_supported_asset_to_destination_workspace() -> None:
         "include",
     )
     assert asset.location.minion_id == "minion-1"
-    assert asset.is_calibration_capable is True
+    assert (asset.supports_self_calibration, asset.supports_external_calibration) == (
+        True,
+        False,
+    )
     assert asset.properties == {"Owner": "Engineering"}
 
 
 def test_discovery_preserves_numeric_metadata_and_external_calibration_capability() -> None:
-    """Asset number fields and either calibration capability are retained."""
+    """Asset number fields and each calibration capability are retained."""
     discovery = discover_assets(
         [
             _asset(
                 "asset-1",
                 modelNumber=42,
                 vendorNumber=7,
+                busType="PCI_PXI",
+                firmwareVersion="1.0",
+                hardwareVersion="A",
+                visaResourceName="PXI1Slot2",
+                isNIAsset=True,
+                assetType="DEVICE_UNDER_TEST",
+                customCalibrationInterval=24,
                 supportsSelfCalibration=False,
                 supportsExternalCalibration=True,
             )
@@ -59,8 +69,21 @@ def test_discovery_preserves_numeric_metadata_and_external_calibration_capabilit
     )
 
     asset = discovery.assets[0]
-    assert (asset.model_number, asset.vendor_number) == (42, 7)
-    assert asset.is_calibration_capable is True
+    assert (asset.model_number, asset.vendor_number, asset.bus_type) == (42, 7, "PCI_PXI")
+    assert (asset.firmware_version, asset.hardware_version, asset.visa_resource_name) == (
+        "1.0",
+        "A",
+        "PXI1Slot2",
+    )
+    assert (asset.is_ni_asset, asset.asset_type, asset.custom_calibration_interval) == (
+        True,
+        "DEVICE_UNDER_TEST",
+        24,
+    )
+    assert (asset.supports_self_calibration, asset.supports_external_calibration) == (
+        False,
+        True,
+    )
 
 
 def test_discovery_falls_back_to_default_for_unknown_system() -> None:

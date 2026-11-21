@@ -18,6 +18,7 @@ class AssetLocation(_Persisted):
     """Supported source location fields needed to transform an asset."""
 
     minion_id: Optional[str] = None
+    """Minion ID of the owning system, when the asset is system-located."""
     physical_location: Optional[str] = None
     parent: Optional[str] = None
     resource_uri: Optional[str] = None
@@ -46,9 +47,17 @@ class DiscoveredAsset(_Persisted):
     serial_number: Optional[str] = None
     vendor_name: Optional[str] = None
     vendor_number: Optional[int] = None
+    bus_type: Optional[str] = None
     part_number: Optional[str] = None
+    firmware_version: Optional[str] = None
+    hardware_version: Optional[str] = None
+    visa_resource_name: Optional[str] = None
+    is_ni_asset: Optional[bool] = None
+    asset_type: Optional[str] = None
+    custom_calibration_interval: Optional[int] = None
     location: AssetLocation = Field(default_factory=AssetLocation)
-    is_calibration_capable: bool = False
+    supports_self_calibration: bool = False
+    supports_external_calibration: bool = False
     file_ids: Tuple[str, ...] = ()
     updated_at: Optional[AwareDatetime] = None
     keywords: Tuple[str, ...] = ()

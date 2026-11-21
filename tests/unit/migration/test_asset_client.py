@@ -63,6 +63,9 @@ def test_query_assets_parses_camel_case_asset_fields() -> None:
     asset = {
         "id": "asset-1",
         "modelName": "PXIe-6368",
+        "busType": "PCI_PXI",
+        "isNIAsset": True,
+        "customCalibrationInterval": 24,
         "supportsExternalCalibration": True,
         "fileIds": ["file-1"],
         "location": {"minionId": "minion-1", "state": {"assetPresence": "PRESENT"}},
@@ -73,6 +76,11 @@ def test_query_assets_parses_camel_case_asset_fields() -> None:
     [parsed] = list(client.query_assets())
 
     assert (parsed.model_name, parsed.supports_external_calibration) == ("PXIe-6368", True)
+    assert (parsed.bus_type, parsed.is_ni_asset, parsed.custom_calibration_interval) == (
+        "PCI_PXI",
+        True,
+        24,
+    )
     assert parsed.file_ids == ["file-1"]
     assert parsed.location is not None
     assert parsed.location.minion_id == "minion-1"
