@@ -3,7 +3,9 @@
 import subprocess
 import sys
 import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from threading import Thread
 from typing import Any, Iterator, List, Optional, Tuple
 
 import psutil
@@ -197,3 +199,35 @@ def test_wait_reports_generic_timeout_without_conflict(monkeypatch: pytest.Monke
         ManagedPrefectServer._wait_until_ready(
             FakeProcess(), 5000, "http://127.0.0.1:5000/api"  # type: ignore[arg-type]
         )
+
+
+class _HealthyImpostor(BaseHTTPRequestHandler):
+    """Answers every request the way a healthy Prefect API would."""
+
+    def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler naming
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"true")
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 - base signature
+        pass
+
+
+def test_healthy_listener_owned_by_another_process_is_never_trusted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A spoofed healthy API on the child's port is a conflict, not a ready server."""
+    impostor = HTTPServer(("127.0.0.1", 0), _HealthyImpostor)
+    Thread(target=impostor.serve_forever, daemon=True).start()
+    port = impostor.server_address[1]
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], text=True)
+    monkeypatch.setattr(prefect_server, "_STARTUP_TIMEOUT_SECONDS", 1.0)
+    try:
+        assert prefect_server._is_healthy(f"http://127.0.0.1:{port}/api")
+        with pytest.raises(prefect_server._PortConflictError, match=f"Port {port} is in use"):
+            ManagedPrefectServer._wait_until_ready(child, port, f"http://127.0.0.1:{port}/api")
+    finally:
+        child.kill()
+        child.wait()
+        impostor.shutdown()
+        impostor.server_close()
