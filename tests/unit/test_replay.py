@@ -47,10 +47,13 @@ class _Upstream:
                 upstream.counts[self.path] = upstream.counts.get(self.path, 0) + 1
                 length = int(self.headers.get("Content-Length") or 0)
                 received = self.rfile.read(length) if length else b""
-                content_type = "application/json"
+                # Are we sending a binary package
                 if self.path.startswith("/files/"):
-                    body, content_type = PACKAGE, "application/octet-stream"
+                    content_type = "application/octet-stream"
+                    body = PACKAGE
+                # Otherwise we just have JSON
                 else:
+                    content_type = "application/json"
                     body = json.dumps(
                         {
                             "call": upstream.counts[self.path],
