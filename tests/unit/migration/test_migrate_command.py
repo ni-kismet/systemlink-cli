@@ -16,7 +16,7 @@ from click.testing import CliRunner, Result
 
 from slcli import migrate_click
 from slcli.migrate_click import register_migrate_command
-from slcli.migration import command
+from slcli.migration import command, trust
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileTransfer
 from slcli.migration.flows.discover import MigrationDiscovery
 from slcli.migration.flows.migrate import MigrationOutcome
@@ -38,10 +38,12 @@ from slcli.migration.testmonitor.models import (
     WorkspaceFailure,
 )
 from slcli.migration.testmonitor.models import TestMonitorMigration
+from slcli.migration.trust import ServerEvidence
 from slcli.migration.workspace_client import Workspace
 from slcli.migration.workspace_task import synchronize_workspaces_task
 from slcli.migration.workspaces import discover_workspaces, synchronize_workspaces
 from slcli.utils import ExitCodes
+from tests.migration_servers import SERVERS
 
 TEST_MONITOR_DISCOVERY = TestMonitorDiscovery(
     products=(DiscoveredProduct(id="p", workspace="Lab"),),
@@ -90,6 +92,8 @@ class FakeDiscovery:
     migration: TestMonitorMigration = TestMonitorMigration()
     inputs: List[RunInputs] = field(default_factory=list)
     destination_error: Optional[Exception] = None
+    certificates: Dict[str, str] = field(default_factory=dict)
+    """TLS leaf certificate fingerprints by URL; servers not listed have none."""
 
     def runs(self) -> List[MigrationRun]:
         """Return the runs created under the state root."""
@@ -162,6 +166,8 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
 
     monkeypatch.setattr(command, "prefect_server", prefect_server)
     monkeypatch.setattr(command, "run_migration", run_migration)
+    monkeypatch.setattr(trust, "certificate_sha256", lambda url: fake.certificates.get(url))
+    monkeypatch.setattr(command, "certificate_sha256", lambda url: fake.certificates.get(url))
     return fake
 
 
@@ -413,7 +419,7 @@ def test_insecure_source_is_warned(fake_discovery: FakeDiscovery) -> None:
 
 def test_destination_profile_is_reused_by_migration_id(fake_discovery: FakeDiscovery) -> None:
     """A missing destination profile for an existing run fails before discovery."""
-    run = create_migration_run("source", "gone", None, fake_discovery.state_root)
+    run = create_migration_run("source", "gone", None, fake_discovery.state_root, **SERVERS)
 
     result = _migrate("run", "--migration-id", run.migration_id)
 
@@ -446,7 +452,9 @@ def test_failed_discovery_is_logged(fake_discovery: FakeDiscovery) -> None:
 
 def test_existing_migration_reuses_persisted_inputs(fake_discovery: FakeDiscovery) -> None:
     """A migration ID restores the original profile and workspace selection."""
-    run = create_migration_run("source", "destination", {"Lab": "Dest"}, fake_discovery.state_root)
+    run = create_migration_run(
+        "source", "destination", {"Lab": "Dest"}, fake_discovery.state_root, **SERVERS
+    )
 
     result = _migrate("run", "--migration-id", run.migration_id)
 
@@ -467,7 +475,9 @@ def test_destination_readonly_applies_to_workspace_creation(
     destination_exists: bool,
 ) -> None:
     """New and resumed runs use the selected destination's current read-only setting."""
-    run = create_migration_run("source", "destination", {"Lab": "New"}, fake_discovery.state_root)
+    run = create_migration_run(
+        "source", "destination", {"Lab": "New"}, fake_discovery.state_root, **SERVERS
+    )
     config_path = tmp_path / "config.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))
     config["current-profile"] = "source"
@@ -574,7 +584,7 @@ def test_existing_migration_rejects_input_overrides(
     fake_discovery: FakeDiscovery, subcommand: str, option: str, value: str
 ) -> None:
     """Saved inputs cannot be silently ignored or replaced, even with default batch sizes."""
-    run = create_migration_run("source", "destination", None, fake_discovery.state_root)
+    run = create_migration_run("source", "destination", None, fake_discovery.state_root, **SERVERS)
     before = run.metadata_path.read_bytes()
 
     result = _migrate(subcommand, "--migration-id", run.migration_id, option, value)
@@ -760,7 +770,7 @@ def test_plan_by_id_finishes_planning_and_reuses_the_completed_plan(
     fake_discovery: FakeDiscovery, fake_plan: List[str]
 ) -> None:
     """Planning an existing run never applies it, even after an earlier apply."""
-    run = create_migration_run("source", "destination", None, fake_discovery.state_root)
+    run = create_migration_run("source", "destination", None, fake_discovery.state_root, **SERVERS)
 
     result = _migrate("plan", "--migration-id", run.migration_id)
 
@@ -790,7 +800,9 @@ def test_run_by_id_finishes_planning_then_applies(
     fake_discovery: FakeDiscovery, fake_plan: List[str], completed_plan: bool
 ) -> None:
     """Run by ID plans only when needed and applies without changing the saved inputs."""
-    run = create_migration_run("source", "destination", {"Lab": "Dest"}, fake_discovery.state_root)
+    run = create_migration_run(
+        "source", "destination", {"Lab": "Dest"}, fake_discovery.state_root, **SERVERS
+    )
     before = run.metadata_path.read_bytes()
     if completed_plan:
         planned = _migrate("plan", "--migration-id", run.migration_id)
@@ -808,7 +820,7 @@ def test_run_by_id_finishes_planning_then_applies(
 
 def test_apply_without_a_plan_fails_without_discovery(fake_discovery: FakeDiscovery) -> None:
     """Apply requires a completed plan; it does not silently discover."""
-    run = create_migration_run("source", "destination", None, fake_discovery.state_root)
+    run = create_migration_run("source", "destination", None, fake_discovery.state_root, **SERVERS)
 
     result = _migrate("apply", "--migration-id", run.migration_id)
 
@@ -819,7 +831,7 @@ def test_apply_without_a_plan_fails_without_discovery(fake_discovery: FakeDiscov
 
 def test_incompatible_run_state_explains_recovery(fake_discovery: FakeDiscovery) -> None:
     """State from another schema version fails with guidance instead of a traceback."""
-    run = create_migration_run("source", "destination", None, fake_discovery.state_root)
+    run = create_migration_run("source", "destination", None, fake_discovery.state_root, **SERVERS)
     metadata = json.loads(run.metadata_path.read_text("utf-8"))
     run.metadata_path.write_text(json.dumps({**metadata, "schemaVersion": 1}), "utf-8")
 
@@ -829,3 +841,71 @@ def test_incompatible_run_state_explains_recovery(fake_discovery: FakeDiscovery)
     assert "incompatible slcli version" in result.output
     assert "slcli migrate plan" in result.output
     assert not fake_discovery.calls
+
+
+def test_new_run_records_server_evidence(
+    fake_discovery: FakeDiscovery, fake_plan: List[str]
+) -> None:
+    """A run stores each server's normalized URL and certificate fingerprint."""
+    fake_discovery.certificates["https://source"] = "a" * 64
+
+    result = _migrate("plan", "--source-profile", "source", "--destination-profile", "destination")
+
+    assert result.exit_code == 0, result.output
+    [run] = fake_discovery.runs()
+    inputs = run.inputs
+    assert inputs.source_server == ServerEvidence(url="https://source", certificate_sha256="a" * 64)
+    assert inputs.destination_server == ServerEvidence(url="https://destination")
+
+
+@pytest.mark.parametrize("subcommand", ["run", "plan", "apply"])
+@pytest.mark.parametrize("role", ["source", "destination"])
+@pytest.mark.parametrize(("auth_mode", "url_field"), [("api-key", "server"), ("pkce", "web-url")])
+def test_profile_pointing_at_another_server_rejects_the_run(
+    fake_discovery: FakeDiscovery,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    subcommand: str,
+    role: str,
+    auth_mode: str,
+    url_field: str,
+) -> None:
+    """Existing runs refuse a changed server before resolving any credentials."""
+    run = create_migration_run("source", "destination", None, fake_discovery.state_root, **SERVERS)
+    config_path = tmp_path / "config.json"
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    config["profiles"][role].update({"auth-mode": auth_mode, url_field: "https://elsewhere"})
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+
+    def resolve(profile_name: str) -> None:
+        raise AssertionError("credentials were resolved before the server was verified")
+
+    monkeypatch.setattr(command, "resolve_migration_connection", resolve)
+
+    result = _migrate(subcommand, "--migration-id", run.migration_id)
+
+    assert result.exit_code == 1
+    assert f"{role} profile now points to https://elsewhere" in result.output
+    assert not fake_discovery.calls
+    log = (run.directory / "migration.log").read_text(encoding="utf-8")
+    assert "Resume rejected" in log
+
+
+def test_renewed_certificate_is_logged_and_resumes(fake_discovery: FakeDiscovery) -> None:
+    """A changed TLS certificate at the same URL is expected after renewal; TLS decides trust."""
+    run = create_migration_run(
+        "source",
+        "destination",
+        None,
+        fake_discovery.state_root,
+        source_server=ServerEvidence(url="https://source", certificate_sha256="a" * 64),
+        destination_server=SERVERS["destination_server"],
+    )
+    fake_discovery.certificates["https://source"] = "b" * 64
+
+    result = _migrate("run", "--migration-id", run.migration_id)
+
+    assert result.exit_code == 0, result.output
+    assert "Warning" not in result.output
+    log = (run.directory / "migration.log").read_text(encoding="utf-8")
+    assert "Server certificate changed: role=source" in log

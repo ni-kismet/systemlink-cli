@@ -47,6 +47,7 @@ from slcli.migration.workspaces import (
     WorkspaceMapping,
     discover_workspaces,
 )
+from tests.migration_servers import SERVERS
 
 # Uses a real Prefect server, so too slow for unit tests.
 pytestmark = pytest.mark.e2e_migration
@@ -109,7 +110,7 @@ def test_discovery_persists_typed_task_result(
     fake_source: FakeSource, test_prefect_server: str, tmp_path: Path
 ) -> None:
     """The flow returns typed results and persists them in the run's storage."""
-    run = create_migration_run("source", "destination", {"Lab": "Lab"}, tmp_path)
+    run = create_migration_run("source", "destination", {"Lab": "Lab"}, tmp_path, **SERVERS)
 
     discovery = run_discovery(run, "source", "destination", ["Lab"], test_prefect_server)
 
@@ -126,7 +127,7 @@ def test_discovery_is_cached_per_input(
     fake_source: FakeSource, test_prefect_server: str, tmp_path: Path
 ) -> None:
     """Repeating the same inputs reuses the persisted task; new inputs recompute."""
-    run = create_migration_run("source", "destination", None, tmp_path)
+    run = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
 
     first = run_discovery(run, "source", "destination", ["Lab"], test_prefect_server)
     second = run_discovery(run, "source", "destination", ["Lab"], test_prefect_server)
@@ -143,7 +144,7 @@ def test_failed_run_does_not_affect_later_runs(
     fake_source.fail = True
     with pytest.raises(RuntimeError, match="source unavailable"):
         run_discovery(
-            create_migration_run("source", "destination", None, tmp_path),
+            create_migration_run("source", "destination", None, tmp_path, **SERVERS),
             "source",
             "destination",
             None,
@@ -151,7 +152,7 @@ def test_failed_run_does_not_affect_later_runs(
         )
 
     fake_source.fail = False
-    run = create_migration_run("source", "destination", None, tmp_path)
+    run = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
 
     assert (
         run_discovery(run, "source", "destination", None, test_prefect_server).test_monitor
@@ -165,7 +166,7 @@ def test_managed_server_restart_reuses_persisted_discovery(
     fake_source: FakeSource, tmp_path: Path
 ) -> None:
     """A new managed server over the same run restores discovery without recomputing."""
-    run = create_migration_run("source", "destination", None, tmp_path)
+    run = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
 
     with prefect_server(run) as api_url:
         first = run_discovery(run, "source", "destination", None, api_url)
@@ -181,7 +182,7 @@ def test_cached_discovery_does_not_depend_on_server_history(
     fake_source: FakeSource, test_prefect_server: str, tmp_path: Path
 ) -> None:
     """Result storage alone restores a run; any server can serve the next flow."""
-    run = create_migration_run("source", "destination", None, tmp_path)
+    run = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
     first = run_discovery(run, "source", "destination", None, test_prefect_server)
 
     with prefect_server(run) as fresh_server_url:
@@ -235,7 +236,7 @@ def test_file_and_test_monitor_migrations_run_concurrently(
     monkeypatch.setattr(transfer_files_task, "fn", transfer)
     monkeypatch.setattr(migrate_test_monitor_task, "fn", migrate_monitor)
 
-    run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path)
+    run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path, **SERVERS)
 
     if failing_task is None:
         outcome = run_migration(run, test_prefect_server)
@@ -317,7 +318,7 @@ def test_file_transfer_resume_skips_files_already_on_destination(
     monkeypatch.setattr(
         "slcli.migration.files.transfer_task.FilesClient", lambda connection: Endpoint()
     )
-    run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path)
+    run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path, **SERVERS)
 
     with pytest.raises(click.ClickException, match="1 of 2 files failed"):
         run_migration(run, test_prefect_server)
@@ -459,7 +460,7 @@ def test_result_completion_follows_test_monitor_migration(
         lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
     )
     monkeypatch.setattr("slcli.migration.testmonitor.migration_task.TestMonitorWriter", Writer)
-    run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path)
+    run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path, **SERVERS)
 
     if interrupt_stage is not None:
         with pytest.raises(RuntimeError, match="response lost|file transfer failed"):

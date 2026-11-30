@@ -16,6 +16,7 @@ from slcli._version import __version__
 from slcli.migration.files.models import FileDiscovery
 from slcli.migration.schema import VersionedModel
 from slcli.migration.testmonitor.models import TestMonitorDiscovery
+from slcli.migration.trust import ServerEvidence
 from slcli.migration.workspaces import DiscoveredWorkspaces
 from slcli.paths import get_state_dir
 
@@ -53,6 +54,9 @@ class MigrationPlan(VersionedModel):
 class RunInputs(VersionedModel):
     """Immutable, non-secret identity and inputs of one migration run.
 
+    Profiles are referenced by name to avoid copying credentials to persisted state.
+    They must be re-resolved on resume.
+
     Mutable lifecycle state lives in Prefect flow and task runs, not here.
     """
 
@@ -62,6 +66,9 @@ class RunInputs(VersionedModel):
     cli_version: str = __version__
     source_profile: str
     destination_profile: str
+    source_server: ServerEvidence
+    destination_server: ServerEvidence
+    """Evidence that resumed runs still target the servers the run started against."""
     workspace_mappings: Optional[Dict[str, str]]
     product_batch_size: int = DEFAULT_PRODUCT_BATCH_SIZE
     result_batch_size: int = DEFAULT_RESULT_BATCH_SIZE
@@ -172,6 +179,9 @@ def create_migration_run(
     root: Optional[Path] = None,
     product_batch_size: int = DEFAULT_PRODUCT_BATCH_SIZE,
     result_batch_size: int = DEFAULT_RESULT_BATCH_SIZE,
+    *,
+    source_server: ServerEvidence,
+    destination_server: ServerEvidence,
 ) -> MigrationRun:
     """Create a new run directory, readable only by the current user, and its inputs."""
     root = root or get_migration_root()
@@ -185,6 +195,8 @@ def create_migration_run(
         migration_id=migration_id,
         source_profile=source_profile,
         destination_profile=destination_profile,
+        source_server=source_server,
+        destination_server=destination_server,
         workspace_mappings=workspace_mappings,
         product_batch_size=product_batch_size,
         result_batch_size=result_batch_size,

@@ -21,11 +21,12 @@ from slcli.migration.state import (
 from slcli.migration.testmonitor.models import TestMonitorDiscovery
 from slcli.migration.workspaces import DiscoveredWorkspaces
 from slcli.paths import get_state_dir
+from tests.migration_servers import SERVERS
 
 
 def test_new_run_persists_non_secret_versioned_metadata(tmp_path: Path) -> None:
     """Metadata holds identity and inputs only, never credentials."""
-    run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path)
+    run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path, **SERVERS)
 
     assert run.directory == tmp_path / run.migration_id
     assert run.results_path.is_dir()
@@ -38,6 +39,8 @@ def test_new_run_persists_non_secret_versioned_metadata(tmp_path: Path) -> None:
         "cliVersion",
         "sourceProfile",
         "destinationProfile",
+        "sourceServer",
+        "destinationServer",
         "workspaceMappings",
         "productBatchSize",
         "resultBatchSize",
@@ -47,12 +50,13 @@ def test_new_run_persists_non_secret_versioned_metadata(tmp_path: Path) -> None:
     assert metadata["migrationId"] == run.migration_id
     assert metadata["sourceProfile"] == "source"
     assert metadata["workspaceMappings"] == {"Lab": "Destination"}
+    assert metadata["sourceServer"] == {"url": "https://source", "certificateSha256": None}
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows relies on per-user profile ACLs")
 def test_run_directory_is_private_to_user(tmp_path: Path) -> None:
     """Only the invoking user can read migration state."""
-    run = create_migration_run("source", "destination", None, tmp_path / "root")
+    run = create_migration_run("source", "destination", None, tmp_path / "root", **SERVERS)
 
     for directory in (tmp_path / "root", run.directory):
         assert stat.S_IMODE(directory.stat().st_mode) == 0o700
@@ -60,7 +64,9 @@ def test_run_directory_is_private_to_user(tmp_path: Path) -> None:
 
 def test_opens_existing_run(tmp_path: Path) -> None:
     """An existing run restores its persisted inputs."""
-    created = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path)
+    created = create_migration_run(
+        "source", "destination", {"Lab": "Destination"}, tmp_path, **SERVERS
+    )
 
     run = open_migration_run(created.migration_id, tmp_path)
 
@@ -70,7 +76,7 @@ def test_opens_existing_run(tmp_path: Path) -> None:
 
 def test_writing_inputs_updates_the_run_and_disk(tmp_path: Path) -> None:
     """Writing inputs updates the cache as well as their persisted value."""
-    run = create_migration_run("source", "destination", None, tmp_path)
+    run = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
     updated = run.inputs.model_copy(update={"workspace_mappings": {"Lab": "Destination"}})
 
     run.write_inputs(updated)
@@ -83,7 +89,7 @@ def test_failed_write_preserves_cached_inputs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A failed atomic replacement must not make the run report an unpersisted update."""
-    run = create_migration_run("source", "destination", None, tmp_path)
+    run = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
     previous = run.inputs
 
     def fail_replace(path: Path, target: Path) -> Path:
@@ -99,8 +105,8 @@ def test_failed_write_preserves_cached_inputs(
 
 def test_cannot_write_another_runs_inputs(tmp_path: Path) -> None:
     """Mismatched inputs cannot replace the run's cached or persisted state."""
-    run = create_migration_run("source", "destination", None, tmp_path)
-    other = create_migration_run("source", "destination", None, tmp_path)
+    run = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
+    other = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
     previous = run.inputs
 
     with pytest.raises(ValueError, match="different identity"):
@@ -112,8 +118,8 @@ def test_cannot_write_another_runs_inputs(tmp_path: Path) -> None:
 
 def test_saved_plan_preserves_file_ids_and_cannot_be_used_by_another_run(tmp_path: Path) -> None:
     """Reopening a run keeps the planned file IDs and validates the run identity."""
-    created = create_migration_run("source", "destination", None, tmp_path)
-    other = create_migration_run("source", "destination", None, tmp_path)
+    created = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
+    other = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
     with pytest.raises(FileNotFoundError):
         created.read_plan()
 
@@ -164,7 +170,7 @@ def test_rejects_ids_not_created_by_create_migration_run(migration_id: str, tmp_
 
 def test_rejects_metadata_for_another_run(tmp_path: Path) -> None:
     """A run directory cannot impersonate another migration."""
-    created = create_migration_run("source", "destination", None, tmp_path)
+    created = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
     metadata = json.loads(created.metadata_path.read_text(encoding="utf-8"))
     metadata["migrationId"] = str(uuid.uuid4())
     created.metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
@@ -175,7 +181,7 @@ def test_rejects_metadata_for_another_run(tmp_path: Path) -> None:
 
 def test_rejects_metadata_from_another_schema_version(tmp_path: Path) -> None:
     """Runs written by an incompatible CLI fail clearly instead of loading partially."""
-    created = create_migration_run("source", "destination", None, tmp_path)
+    created = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
     metadata = json.loads(created.metadata_path.read_text(encoding="utf-8"))
     metadata["schemaVersion"] = SCHEMA_VERSION + 1
     created.metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
