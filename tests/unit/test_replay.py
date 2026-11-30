@@ -47,9 +47,11 @@ class _Upstream:
                 upstream.counts[self.path] = upstream.counts.get(self.path, 0) + 1
                 length = int(self.headers.get("Content-Length") or 0)
                 received = self.rfile.read(length) if length else b""
+                disposition = None
                 # Are we sending a binary package
                 if self.path.startswith("/files/"):
                     content_type = "application/octet-stream"
+                    disposition = f'attachment; filename="{self.path.rsplit("/", 1)[-1]}"'
                     body = PACKAGE
                 # Otherwise we just have JSON
                 else:
@@ -66,6 +68,8 @@ class _Upstream:
                     status = int(self.path.rsplit("/", 1)[-1])
                 self.send_response(status)
                 self.send_header("Content-Type", content_type)
+                if disposition:
+                    self.send_header("Content-Disposition", disposition)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
