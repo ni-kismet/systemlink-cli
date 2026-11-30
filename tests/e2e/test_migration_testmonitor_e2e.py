@@ -27,6 +27,7 @@ from slcli.main import cli
 from slcli.migration.annotations import COMPLETE, MIGRATION_ID, SOURCE_ID, STATUS
 from slcli.migration.state import STATE_DIR_ENV
 from slcli.migration.testmonitor.client import TestMonitorClient
+from slcli.migration.users.models import UserMigrationSelections
 from tests.e2e.migration_endpoints import (
     MigrationEndpoints,
     get_or_create_workspace,
@@ -157,6 +158,10 @@ def one_completed_migration_run(
     state = tmp_path_factory.mktemp("migration-state")
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv(STATE_DIR_ENV, str(state))
+        patch.setattr(
+            "slcli.migration.flows.migrate.select_users_task",
+            lambda *_args: UserMigrationSelections(users=[]),
+        )
         yield _invoke(
             [
                 "--source-profile",
