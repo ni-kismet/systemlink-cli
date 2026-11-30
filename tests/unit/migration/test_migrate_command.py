@@ -20,7 +20,13 @@ from slcli.migration import command
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileTransfer
 from slcli.migration.flows.discover import MigrationDiscovery
 from slcli.migration.flows.migrate import MigrationOutcome
-from slcli.migration.state import STATE_DIR_ENV, MigrationRun, RunMetadata, create_migration_run
+from slcli.migration.state import (
+    STATE_DIR_ENV,
+    MigrationPlan,
+    MigrationRun,
+    RunMetadata,
+    create_migration_run,
+)
 from slcli.migration.testmonitor.models import (
     DiscoveredProduct,
     DiscoveredResult,
@@ -161,6 +167,7 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
 def test_unknown_mapped_workspace_fails_discovery(fake_discovery: FakeDiscovery) -> None:
     """Mapping a workspace the source lacks fails the run during discovery."""
     result = _migrate(
+        "run",
         "--source-profile",
         "source",
         "--destination-profile",
@@ -197,6 +204,7 @@ def test_mapping_name_with_colon_reaches_discovery(fake_discovery: FakeDiscovery
     fake_discovery.destination_workspaces = ("Dest",)
 
     result = _migrate(
+        "run",
         "--source-profile",
         "source",
         "--destination-profile",
@@ -214,6 +222,7 @@ def test_missing_mapped_destination_workspace_is_created(
 ) -> None:
     """A mapping to an absent destination workspace is created during synchronization."""
     result = _migrate(
+        "run",
         "--source-profile",
         "source",
         "--destination-profile",
@@ -230,7 +239,7 @@ def test_failed_workspace_query_uses_api_exit_code(fake_discovery: FakeDiscovery
     """A workspace query error raised by the run uses the API exit code."""
     fake_discovery.destination_error = requests.ConnectionError("unreachable")
 
-    result = _migrate("--source-profile", "source", "--destination-profile", "destination")
+    result = _migrate("run", "--source-profile", "source", "--destination-profile", "destination")
 
     assert result.exit_code == ExitCodes.NETWORK_ERROR
     assert "unreachable" in result.output
@@ -242,7 +251,7 @@ def test_omitted_mappings_create_missing_same_named_destinations(
     """Without explicit mappings, missing destinations are created by source name."""
     fake_discovery.destination_workspaces = ("Lab",)
 
-    result = _migrate("--source-profile", "source", "--destination-profile", "destination")
+    result = _migrate("run", "--source-profile", "source", "--destination-profile", "destination")
 
     assert result.exit_code == 0, result.output
     assert fake_discovery.created_destination_workspaces == ["Default"]
@@ -251,6 +260,7 @@ def test_omitted_mappings_create_missing_same_named_destinations(
 def test_workspace_mappings_are_persisted_for_the_run(fake_discovery: FakeDiscovery) -> None:
     """The requested workspace mapping is persisted as a migration input."""
     result = _migrate(
+        "run",
         "--source-profile",
         "source",
         "--destination-profile",
@@ -268,6 +278,7 @@ def test_workspace_mappings_are_persisted_for_the_run(fake_discovery: FakeDiscov
 def test_run_log_records_inputs_without_secrets(fake_discovery: FakeDiscovery) -> None:
     """The run log identifies migration inputs without exposing credentials."""
     result = _migrate(
+        "run",
         "--source-profile",
         "source",
         "--destination-profile",
@@ -286,7 +297,7 @@ def test_run_log_records_inputs_without_secrets(fake_discovery: FakeDiscovery) -
 
 def test_success_reports_log_path(fake_discovery: FakeDiscovery) -> None:
     """A successful run prints where its log was written."""
-    result = _migrate("--source-profile", "source", "--destination-profile", "destination")
+    result = _migrate("run", "--source-profile", "source", "--destination-profile", "destination")
 
     assert result.exit_code == 0, result.output
     [run] = fake_discovery.runs()
@@ -302,7 +313,7 @@ def test_every_workspace_failing_is_an_error(fake_discovery: FakeDiscovery) -> N
         update={"workspaces": ("Broken",)}
     )
 
-    result = _migrate("--source-profile", "source", "--destination-profile", "destination")
+    result = _migrate("run", "--source-profile", "source", "--destination-profile", "destination")
 
     assert result.exit_code == 1
     assert "Failed workspaces: 1" in result.output
@@ -318,6 +329,7 @@ def test_every_file_workspace_failing_is_an_error(fake_discovery: FakeDiscovery)
     )
 
     result = _migrate(
+        "run",
         "--source-profile",
         "source",
         "--destination-profile",
@@ -336,7 +348,7 @@ def test_no_workspaces_is_not_a_failure(fake_discovery: FakeDiscovery) -> None:
     """A source with no workspaces discovers nothing without erroring."""
     fake_discovery.test_monitor_outcome = TestMonitorDiscovery()
 
-    result = _migrate("--source-profile", "source", "--destination-profile", "destination")
+    result = _migrate("run", "--source-profile", "source", "--destination-profile", "destination")
 
     assert result.exit_code == 0, result.output
 
@@ -344,6 +356,7 @@ def test_no_workspaces_is_not_a_failure(fake_discovery: FakeDiscovery) -> None:
 def test_new_migration_discovers_selected_workspaces(fake_discovery: FakeDiscovery) -> None:
     """A new run shows the source and ID before invoking discovery."""
     result = _migrate(
+        "run",
         "--source-profile",
         "source",
         "--destination-profile",
@@ -372,6 +385,7 @@ def test_new_migration_discovers_selected_workspaces(fake_discovery: FakeDiscove
 def test_omitted_mappings_discover_all_workspaces(fake_discovery: FakeDiscovery) -> None:
     """Without mappings the flow receives no workspace restriction."""
     result = _migrate(
+        "run",
         "--source-profile",
         "source",
         "--destination-profile",
@@ -390,7 +404,7 @@ def test_omitted_mappings_discover_all_workspaces(fake_discovery: FakeDiscovery)
 
 def test_insecure_source_is_warned(fake_discovery: FakeDiscovery) -> None:
     """Plain HTTP and disabled certificate verification are called out."""
-    result = _migrate("--source-profile", "insecure", "--destination-profile", "destination")
+    result = _migrate("run", "--source-profile", "insecure", "--destination-profile", "destination")
 
     assert "does not use HTTPS" in result.output
     assert "verification is disabled" in result.output
@@ -398,9 +412,9 @@ def test_insecure_source_is_warned(fake_discovery: FakeDiscovery) -> None:
 
 def test_destination_profile_is_reused_by_migration_id(fake_discovery: FakeDiscovery) -> None:
     """A missing destination profile for an existing run fails before discovery."""
-    run = create_migration_run("source", "gone", None, fake_discovery.state_root)
+    run, _ = create_migration_run("source", "gone", None, fake_discovery.state_root)
 
-    result = _migrate("--migration-id", run.migration_id)
+    result = _migrate("resume", "--migration-id", run.migration_id)
 
     assert result.exit_code == 1
     assert "Profile 'gone' not found" in result.output
@@ -409,7 +423,7 @@ def test_destination_profile_is_reused_by_migration_id(fake_discovery: FakeDisco
 
 def test_missing_profile_creates_no_run(fake_discovery: FakeDiscovery) -> None:
     """Profile errors happen before any migration state exists."""
-    result = _migrate("--source-profile", "missing", "--destination-profile", "destination")
+    result = _migrate("run", "--source-profile", "missing", "--destination-profile", "destination")
 
     assert result.exit_code != 0
     assert "Profile 'missing' not found" in result.output
@@ -420,7 +434,7 @@ def test_failed_discovery_is_logged(fake_discovery: FakeDiscovery) -> None:
     """A run-level failure is logged; Prefect holds the failed flow-run state."""
     fake_discovery.test_monitor_outcome = None
 
-    result = _migrate("--source-profile", "source", "--destination-profile", "destination")
+    result = _migrate("run", "--source-profile", "source", "--destination-profile", "destination")
 
     assert result.exit_code != 0
     [run] = fake_discovery.runs()
@@ -431,9 +445,11 @@ def test_failed_discovery_is_logged(fake_discovery: FakeDiscovery) -> None:
 
 def test_existing_migration_reuses_persisted_inputs(fake_discovery: FakeDiscovery) -> None:
     """A migration ID restores the original profile and workspace selection."""
-    run = create_migration_run("source", "destination", {"Lab": "Dest"}, fake_discovery.state_root)
+    run, _ = create_migration_run(
+        "source", "destination", {"Lab": "Dest"}, fake_discovery.state_root
+    )
 
-    result = _migrate("--migration-id", run.migration_id)
+    result = _migrate("resume", "--migration-id", run.migration_id)
 
     assert result.exit_code == 0, result.output
     assert fake_discovery.calls[0]["profile"] == "source"
@@ -452,7 +468,9 @@ def test_destination_readonly_applies_to_workspace_creation(
     destination_exists: bool,
 ) -> None:
     """New and resumed runs use the selected destination's current read-only setting."""
-    run = create_migration_run("source", "destination", {"Lab": "New"}, fake_discovery.state_root)
+    run, _ = create_migration_run(
+        "source", "destination", {"Lab": "New"}, fake_discovery.state_root
+    )
     config_path = tmp_path / "config.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))
     config["current-profile"] = "source"
@@ -486,9 +504,10 @@ def test_destination_readonly_applies_to_workspace_creation(
 
     monkeypatch.setattr(command, "run_migration", run_migration)
     if resume:
-        result = _migrate("--migration-id", run.migration_id)
+        result = _migrate("resume", "--migration-id", run.migration_id)
     else:
         result = _migrate(
+            "run",
             "--source-profile",
             "source",
             "--destination-profile",
@@ -507,26 +526,32 @@ def test_destination_readonly_applies_to_workspace_creation(
 
 def test_unknown_migration_id_is_reported(fake_discovery: FakeDiscovery) -> None:
     """Invalid IDs are a user error, not a traceback."""
-    result = _migrate("--migration-id", "not-a-uuid")
+    result = _migrate("resume", "--migration-id", "not-a-uuid")
 
     assert result.exit_code == 1
     assert "Migration ID 'not-a-uuid' is invalid" in result.output
 
 
+_NEW = ["--source-profile", "s", "--destination-profile", "d"]
+
+
 @pytest.mark.parametrize(
     ("args", "message"),
     [
-        ([], "Provide --source-profile and --destination-profile"),
-        (["--source-profile", "source"], "Provide --source-profile and --destination-profile"),
-        (["--migration-id", "id", "--source-profile", "source"], "cannot be combined"),
-        (["--migration-id", "id", "--destination-profile", "d"], "cannot be combined"),
-        (["--source-profile", "s", "--prefect-api-url", "not-a-url"], "HTTP or HTTPS URL"),
-        (["--source-profile", "s", "--workspace-mappings", ""], "SOURCE:DESTINATION"),
-        (["--source-profile", "s", "--workspace-mappings", ":Dest"], "SOURCE:DESTINATION"),
-        (["--source-profile", "s", "--workspace-mappings", "Lab:"], "SOURCE:DESTINATION"),
-        (["--source-profile", "s", "--workspace-mappings", "Lab,Lab:X"], "mapped more than once"),
-        (["--source-profile", "s", "--workspace-mappings", "A:B:C"], "SOURCE:DESTINATION"),
-        (["--source-profile", "s", "--workspace-mappings", "Lab\\"], "end with an escape"),
+        ([], "Usage:"),
+        (["run"], "Missing option '--source-profile'"),
+        (["plan", "--source-profile", "s"], "Missing option '--destination-profile'"),
+        (["apply"], "Missing option '--migration-id'"),
+        (["resume"], "Missing option '--migration-id'"),
+        (["resume", "--migration-id", "id", "--source-profile", "s"], "No such option"),
+        (["apply", "--migration-id", "id", "--workspace-mappings", "Lab"], "No such option"),
+        (["run", *_NEW, "--prefect-api-url", "not-a-url"], "HTTP or HTTPS URL"),
+        (["run", *_NEW, "--workspace-mappings", ""], "SOURCE:DESTINATION"),
+        (["run", *_NEW, "--workspace-mappings", ":Dest"], "SOURCE:DESTINATION"),
+        (["run", *_NEW, "--workspace-mappings", "Lab:"], "SOURCE:DESTINATION"),
+        (["plan", *_NEW, "--workspace-mappings", "Lab,Lab:X"], "mapped more than once"),
+        (["run", *_NEW, "--workspace-mappings", "A:B:C"], "SOURCE:DESTINATION"),
+        (["run", *_NEW, "--workspace-mappings", "Lab\\"], "end with an escape"),
     ],
 )
 def test_rejects_invalid_usage(args: List[str], message: str) -> None:
@@ -574,7 +599,7 @@ def test_failed_items_exit_non_zero_after_summary(fake_discovery: FakeDiscovery)
     """Item failures fail the command; conflicts alone do not."""
     fake_discovery.migration = MIGRATION
 
-    result = _migrate("--source-profile", "source", "--destination-profile", "destination")
+    result = _migrate("run", "--source-profile", "source", "--destination-profile", "destination")
 
     assert result.exit_code == 1
     assert "Results failed: 1" in result.output
@@ -585,7 +610,7 @@ def test_conflicts_alone_succeed(fake_discovery: FakeDiscovery) -> None:
     """A part-number conflict is reported without failing the run."""
     fake_discovery.migration = MIGRATION.model_copy(update={"results": ()})
 
-    result = _migrate("--source-profile", "source", "--destination-profile", "destination")
+    result = _migrate("run", "--source-profile", "source", "--destination-profile", "destination")
 
     assert result.exit_code == 0, result.output
     assert "Product conflicts: 1" in result.output
@@ -594,6 +619,7 @@ def test_conflicts_alone_succeed(fake_discovery: FakeDiscovery) -> None:
 def test_batch_sizes_are_persisted(fake_discovery: FakeDiscovery) -> None:
     """Hidden batch-size options are stored with the run and reused on resume."""
     result = _migrate(
+        "run",
         "--source-profile",
         "source",
         "--destination-profile",
@@ -606,10 +632,150 @@ def test_batch_sizes_are_persisted(fake_discovery: FakeDiscovery) -> None:
     assert result.exit_code == 0, result.output
     [run] = fake_discovery.runs()
 
-    resumed = _migrate("--migration-id", run.migration_id)
+    resumed = _migrate("resume", "--migration-id", run.migration_id)
 
     assert resumed.exit_code == 0, resumed.output
     assert [(m.product_batch_size, m.result_batch_size) for m in fake_discovery.metadata] == [
         (7, 3),
         (7, 3),
     ]
+
+
+def _unexpected_create(name: str) -> Workspace:
+    raise AssertionError(f"unexpected workspace creation: {name}")
+
+
+@pytest.fixture
+def fake_plan(fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch) -> List[str]:
+    """Replace planning and plan application with recorders; return the call order."""
+    calls: List[str] = []
+
+    def finish_plan(run: MigrationRun, metadata: RunMetadata, api_url: str) -> MigrationPlan:
+        if run.plan_path.is_file():
+            return run.read_plan()
+        calls.append("plan")
+        plan = MigrationPlan(
+            migration_id=run.migration_id,
+            discovery=MigrationDiscovery(
+                workspaces=discover_workspaces(_named(["Lab"]), None),
+                files=FileDiscovery(),
+                test_monitor=TEST_MONITOR_DISCOVERY.model_copy(update={"failures": ()}),
+            ),
+        )
+        run.write_plan(plan)
+        return plan
+
+    def apply_saved_plan(
+        run: MigrationRun, metadata: RunMetadata, api_url: str
+    ) -> MigrationOutcome:
+        calls.append("apply")
+        run.read_plan()
+        fake_discovery.metadata.append(metadata)
+        discovered = discover_workspaces(_named(["Lab"]), None)
+        return MigrationOutcome(
+            mapping=synchronize_workspaces(discovered, _named(["Lab"]), _unexpected_create, None),
+            discovery=run.read_plan().discovery,
+            test_monitor=TestMonitorMigration(),
+            files=FileTransfer(),
+        )
+
+    monkeypatch.setattr(command, "finish_plan", finish_plan)
+    monkeypatch.setattr(command, "apply_saved_plan", apply_saved_plan)
+    return calls
+
+
+def test_plan_saves_discovery_without_applying(
+    fake_discovery: FakeDiscovery, fake_plan: List[str]
+) -> None:
+    """Planning stops after the plan is saved and names the run to apply."""
+    result = _migrate("plan", "--source-profile", "source", "--destination-profile", "destination")
+
+    assert result.exit_code == 0, result.output
+    [run] = fake_discovery.runs()
+    assert fake_plan == ["plan"]
+    assert run.plan_path.is_file()
+    assert result.output.index(f"Migration ID: {run.migration_id}") < result.output.index(
+        "  Products: 1"
+    )
+    assert f"slcli migrate apply --migration-id {run.migration_id}" in result.output
+    assert "Plan saved: products=1 results=1" in (run.directory / "migration.log").read_text(
+        "utf-8"
+    )
+
+
+def test_apply_uses_the_plan_profiles_and_mappings(
+    fake_discovery: FakeDiscovery, fake_plan: List[str]
+) -> None:
+    """Apply reads the run's saved inputs and never rediscovers the source."""
+    planned = _migrate(
+        "plan",
+        "--source-profile",
+        "source",
+        "--destination-profile",
+        "destination",
+        "--workspace-mappings",
+        "Lab:Dest",
+    )
+    [run] = fake_discovery.runs()
+
+    result = _migrate("apply", "--migration-id", run.migration_id)
+
+    assert planned.exit_code == 0, planned.output
+    assert result.exit_code == 0, result.output
+    assert fake_plan == ["plan", "apply"]
+    [metadata] = fake_discovery.metadata
+    assert (metadata.source_profile, metadata.destination_profile) == ("source", "destination")
+    assert metadata.workspace_mappings == {"Lab": "Dest"}
+    assert f"Migration ID: {run.migration_id}" in result.output
+
+
+def test_resuming_an_interrupted_plan_only_finishes_the_plan(
+    fake_discovery: FakeDiscovery, fake_plan: List[str]
+) -> None:
+    """A run started by ``plan`` never writes to the destination until applied."""
+    run, _ = create_migration_run(
+        "source", "destination", None, fake_discovery.state_root, plan_only=True
+    )
+
+    result = _migrate("resume", "--migration-id", run.migration_id)
+
+    assert result.exit_code == 0, result.output
+    assert fake_plan == ["plan"]
+    assert f"slcli migrate apply --migration-id {run.migration_id}" in result.output
+
+
+def test_apply_turns_a_planned_run_into_a_full_run(
+    fake_discovery: FakeDiscovery, fake_plan: List[str]
+) -> None:
+    """After apply, resuming the run applies instead of stopping after the plan."""
+    _migrate("plan", "--source-profile", "source", "--destination-profile", "destination")
+    [run] = fake_discovery.runs()
+    _migrate("apply", "--migration-id", run.migration_id)
+
+    assert not run.read_metadata().plan_only
+    assert fake_plan == ["plan", "apply"]
+
+
+def test_apply_without_a_plan_fails_without_discovery(fake_discovery: FakeDiscovery) -> None:
+    """Apply requires a completed plan; it does not silently discover."""
+    run, _ = create_migration_run("source", "destination", None, fake_discovery.state_root)
+
+    result = _migrate("apply", "--migration-id", run.migration_id)
+
+    assert result.exit_code == 1
+    assert "has no completed plan" in result.output
+    assert not fake_discovery.calls
+
+
+def test_incompatible_run_state_explains_recovery(fake_discovery: FakeDiscovery) -> None:
+    """State from another schema version fails with guidance instead of a traceback."""
+    run, _ = create_migration_run("source", "destination", None, fake_discovery.state_root)
+    metadata = json.loads(run.metadata_path.read_text("utf-8"))
+    run.metadata_path.write_text(json.dumps({**metadata, "schemaVersion": 1}), "utf-8")
+
+    result = _migrate("resume", "--migration-id", run.migration_id)
+
+    assert result.exit_code == 1
+    assert "incompatible slcli version" in result.output
+    assert "slcli migrate plan" in result.output
+    assert not fake_discovery.calls

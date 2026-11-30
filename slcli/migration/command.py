@@ -4,16 +4,23 @@ import logging
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Callable, Dict, Optional, Tuple, TypeVar
 from urllib.parse import urlparse
 
 import click
 import requests
+from pydantic import ValidationError
 
 from slcli._version import __version__
 from slcli.migration.connection import MigrationConnection, resolve_migration_connection
 from slcli.migration.files.models import FileDiscovery
-from slcli.migration.orchestration import prefect_server, run_migration
+from slcli.migration.flows.migrate import MigrationOutcome
+from slcli.migration.orchestration import (
+    apply_saved_plan,
+    finish_plan,
+    prefect_server,
+    run_migration,
+)
 from slcli.migration.state import (
     DEFAULT_PRODUCT_BATCH_SIZE,
     DEFAULT_RESULT_BATCH_SIZE,
@@ -34,6 +41,7 @@ from slcli.utils import handle_api_error
 
 _logger = logging.getLogger("slcli.migration")
 MIGRATION_LOG = "migration.log"
+_T = TypeVar("_T")
 
 
 def start_migration(
@@ -44,31 +52,123 @@ def start_migration(
     product_batch_size: int = DEFAULT_PRODUCT_BATCH_SIZE,
     result_batch_size: int = DEFAULT_RESULT_BATCH_SIZE,
 ) -> None:
-    """Create a new migration run, then migrate resources."""
+    """Create a new migration run, then plan and apply it."""
+    source, destination = _connections(source_profile, destination_profile)
+    run, metadata = _create_run(
+        source_profile,
+        destination_profile,
+        workspace_mappings,
+        product_batch_size,
+        result_batch_size,
+        plan_only=False,
+    )
+    _apply(run, metadata, source, destination, prefect_api_url, run_migration)
+
+
+def plan_migration(
+    source_profile: str,
+    destination_profile: str,
+    workspace_mappings: Optional[Dict[str, str]],
+    prefect_api_url: Optional[str],
+    product_batch_size: int = DEFAULT_PRODUCT_BATCH_SIZE,
+    result_batch_size: int = DEFAULT_RESULT_BATCH_SIZE,
+) -> None:
+    """Create a new migration run and save its plan without changing the destination."""
+    source, destination = _connections(source_profile, destination_profile)
+    run, metadata = _create_run(
+        source_profile,
+        destination_profile,
+        workspace_mappings,
+        product_batch_size,
+        result_batch_size,
+        plan_only=True,
+    )
+    _plan(run, metadata, source, destination, prefect_api_url)
+
+
+def apply_migration(migration_id: str, prefect_api_url: Optional[str]) -> None:
+    """Apply the saved plan of a run with its original profiles and mappings."""
+    run, metadata = _open_run(migration_id)
+    source, destination = _connections(metadata.source_profile, metadata.destination_profile)
+    if metadata.plan_only:
+        metadata = metadata.model_copy(update={"plan_only": False})
+        run.write_metadata(metadata)
+    _apply(run, metadata, source, destination, prefect_api_url, apply_saved_plan)
+
+
+def resume_migration(migration_id: str, prefect_api_url: Optional[str]) -> None:
+    """Finish a run with its original inputs, reusing cached work and any saved plan.
+
+    A run started by ``plan`` and not yet applied stops after saving its plan.
+    """
+    run, metadata = _open_run(migration_id)
+    source, destination = _connections(metadata.source_profile, metadata.destination_profile)
+    if metadata.plan_only:
+        _plan(run, metadata, source, destination, prefect_api_url)
+    else:
+        _apply(run, metadata, source, destination, prefect_api_url, run_migration)
+
+
+def _plan(
+    run: MigrationRun,
+    metadata: RunMetadata,
+    source: MigrationConnection,
+    destination: MigrationConnection,
+    prefect_api_url: Optional[str],
+) -> None:
+    log_path = run.directory / MIGRATION_LOG
+    with _run_log(log_path):
+        plan = _execute(run, metadata, source, destination, prefect_api_url, finish_plan)
+        discovery = plan.discovery
+        _logger.info(
+            "Plan saved: products=%d results=%d files=%d",
+            len(discovery.test_monitor.products),
+            len(discovery.test_monitor.results),
+            len(discovery.files.files),
+        )
+    click.echo(format_summary(discovery.test_monitor, discovery.files))
+    click.echo(f"Log: {log_path}")
+    click.echo(f"Apply the plan with: slcli migrate apply --migration-id {run.migration_id}")
+
+
+def _connections(
+    source_profile: str, destination_profile: str
+) -> Tuple[MigrationConnection, MigrationConnection]:
     source = resolve_migration_connection(source_profile)
     destination = resolve_migration_connection(destination_profile)
     _echo_connections(source, destination)
-    run = create_migration_run(
+    return source, destination
+
+
+def _create_run(
+    source_profile: str,
+    destination_profile: str,
+    workspace_mappings: Optional[Dict[str, str]],
+    product_batch_size: int,
+    result_batch_size: int,
+    *,
+    plan_only: bool,
+) -> Tuple[MigrationRun, RunMetadata]:
+    return create_migration_run(
         source_profile,
         destination_profile,
         workspace_mappings,
         product_batch_size=product_batch_size,
         result_batch_size=result_batch_size,
+        plan_only=plan_only,
     )
-    _, metadata = open_migration_run(run.migration_id, run.directory.parent)
-    _migrate(run, metadata, source, destination, prefect_api_url)
 
 
-def resume_migration(migration_id: str, prefect_api_url: Optional[str]) -> None:
-    """Resume migration run with the original inputs and cached state."""
+def _open_run(migration_id: str) -> Tuple[MigrationRun, RunMetadata]:
     try:
-        run, metadata = open_migration_run(migration_id)
+        return open_migration_run(migration_id)
+    except ValidationError as exc:
+        raise click.ClickException(
+            f"Migration '{migration_id}' was saved by an incompatible slcli version and cannot be "
+            "resumed. Start a new migration with 'slcli migrate run' or 'slcli migrate plan'."
+        ) from exc
     except ValueError as exc:
         raise click.ClickException(str(exc)) from exc
-    source = resolve_migration_connection(metadata.source_profile)
-    destination = resolve_migration_connection(metadata.destination_profile)
-    _echo_connections(source, destination)
-    _migrate(run, metadata, source, destination, prefect_api_url)
 
 
 def _all_workspaces_failed(discovery: TestMonitorDiscovery, files: FileDiscovery) -> bool:
@@ -114,47 +214,61 @@ def _run_log(log_path: Path) -> Generator[None, None, None]:
         handler.close()
 
 
-def _migrate(
+def _execute(
     run: MigrationRun,
     metadata: RunMetadata,
     source: MigrationConnection,
     destination: MigrationConnection,
     prefect_api_url: Optional[str],
-) -> None:
+    work: Callable[[MigrationRun, RunMetadata, str], _T],
+) -> _T:
+    """Run ``work`` on a Prefect server, logging inputs and translating failures."""
     click.echo(f"Migration ID: {run.migration_id}")
-    log_path = run.directory / MIGRATION_LOG
     workspace_mappings = metadata.workspace_mappings
     workspaces = list(workspace_mappings) if workspace_mappings is not None else None
     server_mode = "managed" if prefect_api_url is None else "external"
+    _logger.info(
+        "Migration started: migration=%s cli=%s profile=%s endpoint=%s workspaces=%s "
+        "destination_profile=%s destination_endpoint=%s prefect_server=%s "
+        "product_batch_size=%d result_batch_size=%d",
+        run.migration_id,
+        __version__,
+        source.profile_name,
+        source.base_url,
+        workspaces if workspaces is not None else "all",
+        destination.profile_name,
+        destination.base_url,
+        server_mode,
+        metadata.product_batch_size,
+        metadata.result_batch_size,
+    )
+    log_path = run.directory / MIGRATION_LOG
+    try:
+        with prefect_server(run, prefect_api_url) as api_url:
+            return work(run, metadata, api_url)
+    except WorkspaceMappingError as exc:
+        _log_failure(exc, log_path)
+        raise _mapping_error(exc) from exc
+    except requests.RequestException as exc:
+        _log_failure(exc, log_path)
+        handle_api_error(exc)
+        raise
+    except BaseException as exc:
+        _log_failure(exc, log_path)
+        raise
+
+
+def _apply(
+    run: MigrationRun,
+    metadata: RunMetadata,
+    source: MigrationConnection,
+    destination: MigrationConnection,
+    prefect_api_url: Optional[str],
+    work: Callable[[MigrationRun, RunMetadata, str], MigrationOutcome],
+) -> None:
+    log_path = run.directory / MIGRATION_LOG
     with _run_log(log_path):
-        _logger.info(
-            "Migration started: migration=%s cli=%s profile=%s endpoint=%s workspaces=%s "
-            "destination_profile=%s destination_endpoint=%s prefect_server=%s "
-            "product_batch_size=%d result_batch_size=%d",
-            run.migration_id,
-            __version__,
-            source.profile_name,
-            source.base_url,
-            workspaces if workspaces is not None else "all",
-            destination.profile_name,
-            destination.base_url,
-            server_mode,
-            metadata.product_batch_size,
-            metadata.result_batch_size,
-        )
-        try:
-            with prefect_server(run, prefect_api_url) as api_url:
-                outcome = run_migration(run, metadata, api_url)
-        except WorkspaceMappingError as exc:
-            _log_failure(exc, log_path)
-            raise _mapping_error(exc) from exc
-        except requests.RequestException as exc:
-            _log_failure(exc, log_path)
-            handle_api_error(exc)
-            raise
-        except BaseException as exc:
-            _log_failure(exc, log_path)
-            raise
+        outcome = _execute(run, metadata, source, destination, prefect_api_url, work)
         _logger.info(
             "Workspace mapping: %s",
             [

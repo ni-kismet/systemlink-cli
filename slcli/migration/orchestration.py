@@ -85,11 +85,7 @@ def run_migration(
         metadata: Persisted run inputs, including profiles and batch sizes.
         api_url: Prefect API URL from :func:`prefect_server`.
     """
-    try:
-        plan = _read_plan(run)
-    except FileNotFoundError:
-        plan = run_plan(run, metadata, api_url)
-    return _execute_plan(run, metadata, api_url, plan)
+    return _execute_plan(run, metadata, api_url, finish_plan(run, metadata, api_url))
 
 
 def apply_saved_plan(run: MigrationRun, metadata: RunMetadata, api_url: str) -> MigrationOutcome:
@@ -129,10 +125,19 @@ def _read_plan(run: MigrationRun) -> MigrationPlan:
     except (OSError, ValidationError) as exc:
         raise click.ClickException(
             f"Cannot load the completed plan for migration '{run.migration_id}'. "
-            "The plan is unreadable, incomplete, or incompatible."
+            "The plan is unreadable, incomplete, or incompatible. Create a new plan with "
+            "'slcli migrate plan'."
         ) from exc
     except ValueError as exc:
         raise click.ClickException(str(exc)) from exc
+
+
+def finish_plan(run: MigrationRun, metadata: RunMetadata, api_url: str) -> MigrationPlan:
+    """Return the run's saved plan, finishing discovery first if it has none."""
+    try:
+        return _read_plan(run)
+    except FileNotFoundError:
+        return run_plan(run, metadata, api_url)
 
 
 def run_plan(run: MigrationRun, metadata: RunMetadata, api_url: str) -> MigrationPlan:

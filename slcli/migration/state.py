@@ -62,6 +62,8 @@ class RunMetadata(VersionedModel):
     source_profile: str
     destination_profile: str
     workspace_mappings: Optional[Dict[str, str]]
+    plan_only: bool = False
+    """Started by ``plan`` and not yet applied; resuming it only finishes the plan."""
     product_batch_size: int = DEFAULT_PRODUCT_BATCH_SIZE
     result_batch_size: int = DEFAULT_RESULT_BATCH_SIZE
     """Batch sizes define task cache identity, so a run keeps them for its lifetime."""
@@ -166,8 +168,9 @@ def create_migration_run(
     root: Optional[Path] = None,
     product_batch_size: int = DEFAULT_PRODUCT_BATCH_SIZE,
     result_batch_size: int = DEFAULT_RESULT_BATCH_SIZE,
-) -> MigrationRun:
-    """Create a new run directory, readable only by the current user."""
+    plan_only: bool = False,
+) -> Tuple[MigrationRun, RunMetadata]:
+    """Create a new run directory, readable only by the current user, and its metadata."""
     root = root or get_migration_root()
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
     migration_id = new_migration_id()
@@ -175,18 +178,18 @@ def create_migration_run(
     run.directory.mkdir(mode=0o700)
     run.results_path.mkdir()
     run.client_home.mkdir()
-    run.write_metadata(
-        RunMetadata(
-            migration_id=migration_id,
-            source_profile=source_profile,
-            destination_profile=destination_profile,
-            workspace_mappings=workspace_mappings,
-            product_batch_size=product_batch_size,
-            result_batch_size=result_batch_size,
-            created_at=datetime.now(timezone.utc),
-        )
+    metadata = RunMetadata(
+        migration_id=migration_id,
+        source_profile=source_profile,
+        destination_profile=destination_profile,
+        workspace_mappings=workspace_mappings,
+        plan_only=plan_only,
+        product_batch_size=product_batch_size,
+        result_batch_size=result_batch_size,
+        created_at=datetime.now(timezone.utc),
     )
-    return run
+    run.write_metadata(metadata)
+    return run, metadata
 
 
 def open_migration_run(

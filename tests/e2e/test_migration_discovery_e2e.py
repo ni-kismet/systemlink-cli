@@ -121,7 +121,7 @@ def _discover(
     """Run the production discovery flow as ``slcli migrate`` would for a new run."""
     profile = seeded.connection.profile_name
     mappings = {name: name for name in workspaces} if workspaces is not None else None
-    run = create_migration_run(profile, profile, mappings, state_root)
+    run, _ = create_migration_run(profile, profile, mappings, state_root)
     return run_discovery(run, profile, profile, workspaces, prefect_api_url).test_monitor
 
 

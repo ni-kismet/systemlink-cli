@@ -140,25 +140,36 @@ def _step_parents(seeded: Seeded, destination_result_id: str) -> Dict[str, Optio
     return {step["name"]: by_id.get(step.get("parentId"), {}).get("name") for step in steps}
 
 
+@dataclass(frozen=True)
+class PlannedRun:
+    """Output of ``migrate plan``, destination results it left, and ``migrate apply``."""
+
+    state: Path
+    plan: Result
+    results_after_plan: int
+    apply: Result
+
+
 @pytest.fixture(scope="module")
-def one_completed_migration_run(
+def planned_run(
     seeded: Seeded, test_prefect_server: str, tmp_path_factory: pytest.TempPathFactory
-) -> Generator[Result, None, None]:
-    """Run the migration command once and share its result across this module.
+) -> Generator[PlannedRun, None, None]:
+    """Plan a migration, then apply it, sharing both outputs across this module.
 
     Each live migration takes about a minute, so the tests below check different
     parts of one run instead of migrating separately. As a consequence:
 
     - The tests share destination state and must not change anything another
-      test checks; ``test_rerun_does_not_duplicate`` only adds a no-op re-run.
+      test checks; ``test_resume_does_not_duplicate`` only adds a no-op resume.
     - A failed migration fails every test that uses this fixture, each
       reporting the same command output.
     """
     state = tmp_path_factory.mktemp("migration-state")
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv(STATE_DIR_ENV, str(state))
-        yield _invoke(
+        plan = _invoke(
             [
+                "plan",
                 "--source-profile",
                 seeded.endpoints.source.profile_name,
                 "--destination-profile",
@@ -168,6 +179,23 @@ def one_completed_migration_run(
             ],
             test_prefect_server,
         )
+        assert plan.exit_code == 0, plan.output
+        results_after_plan = len(_destination_results(seeded))
+        apply = _invoke(["apply", "--migration-id", _migration_id(plan)], test_prefect_server)
+        yield PlannedRun(state, plan, results_after_plan, apply)
+
+
+@pytest.fixture(scope="module")
+def one_completed_migration_run(planned_run: PlannedRun) -> Result:
+    """The ``migrate apply`` output of the module's planned run."""
+    return planned_run.apply
+
+
+def test_plan_writes_nothing_and_apply_uses_it(planned_run: PlannedRun) -> None:
+    """Planning leaves the destination untouched; apply migrates the planned run."""
+    assert "Apply the plan with: slcli migrate apply --migration-id" in planned_run.plan.output
+    assert planned_run.results_after_plan == 0
+    assert _migration_id(planned_run.apply) == _migration_id(planned_run.plan)
 
 
 def _migration_id(result: Result) -> str:
@@ -232,17 +260,15 @@ def test_results_complete_with_step_tree(
     }
 
 
-def test_rerun_does_not_duplicate(
-    seeded: Seeded, one_completed_migration_run: Result, test_prefect_server: str
+def test_resume_does_not_duplicate(
+    seeded: Seeded, planned_run: PlannedRun, test_prefect_server: str
 ) -> None:
-    """Re-running a migration by ID reuses completed batches instead of writing again."""
+    """Resuming a finished run reuses completed batches instead of writing again."""
     before = len(_destination_results(seeded))
-    state = Path(one_completed_migration_run.output.split("Log: ")[-1].strip()).parents[1]
-
     with pytest.MonkeyPatch.context() as patch:
-        patch.setenv(STATE_DIR_ENV, str(state))
+        patch.setenv(STATE_DIR_ENV, str(planned_run.state))
         rerun = _invoke(
-            ["--migration-id", _migration_id(one_completed_migration_run)], test_prefect_server
+            ["resume", "--migration-id", _migration_id(planned_run.apply)], test_prefect_server
         )
 
     assert rerun.exit_code == 0, rerun.output
