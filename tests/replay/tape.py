@@ -101,10 +101,16 @@ def _content_type_param(content_type: str, param: str) -> Optional[str]:
 
 
 def _parse_multipart(data: bytes, boundary: str) -> List[Dict[str, Any]]:
-    """Split a multipart form into its parts, without the random boundary."""
+    """Split a multipart form into its parts, dropping the boundary between them.
+
+    The ``requests`` HTTP library picks a random boundary for every upload, so
+    parts are stored without it and a recorded upload still matches when it is
+    replayed.
+    """
     parts: List[Dict[str, Any]] = []
-    # A delimiter is a whole line whose leading CRLF belongs to it, not to the
-    # preceding part, so boundary-like bytes inside a file are left alone.
+    # Per RFC 2046, the "--boundary" line includes the preceding \r\n and
+    # trailing whitespace. The first delimiter has no preceding \r\n, so one is
+    # prepended.
     delimiter = re.compile(rb"\r\n--" + re.escape(boundary.encode()) + rb"(?:--|[ \t]*\r\n)")
     for section in delimiter.split(b"\r\n" + data)[1:-1]:
         head, _, content = section.partition(b"\r\n\r\n")
