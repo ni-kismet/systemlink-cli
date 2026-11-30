@@ -1,14 +1,19 @@
 """Reconcile destination users and their workspace permissions."""
 
 import logging
+from collections import Counter
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Set, Tuple
 
 import click
 
 from slcli.migration.connection import resolve_migration_connection
-from slcli.migration.users.client import AuthMapping, User, UserMigrationClient
-from slcli.migration.users.discovery import is_workspace_auth_mapping
+from slcli.migration.users.client import AuthMapping, Policy, User, UserMigrationClient
+from slcli.migration.users.discovery import (
+    is_superuser_policy,
+    is_workspace_auth_mapping,
+    map_policies_to_in_scope_workspaces,
+)
 from slcli.migration.users.models import UserMigrationSelections, UserToMigrate
 from slcli.migration.workspaces import MappedWorkspace
 
@@ -28,14 +33,37 @@ def _plan_user_migrations(
     users_to_migrate: List[UserToMigrate],
     existing_users: List[User],
     existing_auth_mappings: List[AuthMapping],
+    existing_policies: List[Policy],
 ) -> List[_UserMigrationTask]:
     existing_users_by_email = _map_users_by_email(existing_users)
+    source_email_counts = Counter(
+        to_migrate.user.email.strip().casefold()
+        for to_migrate in users_to_migrate
+        if to_migrate.user.email
+    )
+    if any(count > 1 for count in source_email_counts.values()):
+        raise click.ClickException(
+            "Multiple selected source users have the same email. "
+            "Select only one user per email before migrating."
+        )
     existing_user_authorized_workspaces = _get_authorized_workspaces_by_user(existing_auth_mappings)
+    destination_workspaces = {
+        workspace.destination_id: workspace
+        for user in users_to_migrate
+        for workspace in user.workspaces
+    }
+    policy_workspaces = map_policies_to_in_scope_workspaces(
+        existing_policies, destination_workspaces
+    )
+    super_user_policy_ids = {
+        policy.id for policy in existing_policies if is_superuser_policy(policy)
+    }
 
     tasks: List[_UserMigrationTask] = []
     for to_migrate in users_to_migrate:
         assert to_migrate.user.email is not None
-        matches = existing_users_by_email.get(to_migrate.user.email.strip().casefold(), [])
+        normalized_email = to_migrate.user.email.strip().casefold()
+        matches = existing_users_by_email.get(normalized_email, [])
         if len(matches) > 1:
             click.echo(
                 f"Warning: Skipping user '{to_migrate.user.email}': "
@@ -45,10 +73,18 @@ def _plan_user_migrations(
             continue
         existing_user = matches[0] if matches else None
         existing_authorizations = (
-            existing_user_authorized_workspaces.get(existing_user.id, set())
+            set(existing_user_authorized_workspaces.get(existing_user.id, set()))
             if existing_user is not None
             else set()
         )
+        if existing_user is not None:
+            existing_authorizations.update(
+                policy_workspaces[policy_id]
+                for policy_id in existing_user.policies
+                if policy_id in policy_workspaces
+            )
+            if super_user_policy_ids.intersection(existing_user.policies):
+                existing_authorizations.update(destination_workspaces)
         workspaces = _get_not_yet_authorized_workspaces(to_migrate, existing_authorizations)
         tasks.append(
             _UserMigrationTask(
@@ -62,10 +98,19 @@ def _plan_user_migrations(
 
 def _map_users_by_email(users: List[User]) -> Dict[str, List[User]]:
     by_email: Dict[str, List[User]] = {}
+    missing_email_count = 0
     for user in users:
-        assert user.email is not None
-        normalized_email = user.email.strip().casefold()
+        if user.type.casefold() != "user":
+            continue
+        normalized_email = (user.email or "").strip().casefold()
+        if not normalized_email or normalized_email == "-":
+            missing_email_count += 1
+            continue
         by_email.setdefault(normalized_email, []).append(user)
+    if missing_email_count:
+        _logger.warning(
+            "Ignoring %d destination users without a usable email address.", missing_email_count
+        )
     return by_email
 
 
@@ -97,7 +142,8 @@ def apply_user_migrations(destination_profile: str, selections: UserMigrationSel
 
     The destination is queried on every call, so re-running with the same selections reuses
     users and grants that already exist and writes only what is missing. Users matching
-    multiple destination accounts are skipped with a warning.
+    multiple destination accounts are skipped with a warning. Duplicate selected source emails
+    abort the migration before any writes.
     """
     if not selections.users:
         click.echo("Successfully migrated 0 users.")
@@ -106,10 +152,12 @@ def apply_user_migrations(destination_profile: str, selections: UserMigrationSel
     destination_client = UserMigrationClient(resolve_migration_connection(destination_profile))
     existing_users = destination_client.query_users(include_inactive=True)
     existing_auth_mappings = destination_client.query_auth_mappings()
+    existing_policies = destination_client.query_policies()
     tasks = _plan_user_migrations(
         selections.users,
         existing_users,
         existing_auth_mappings,
+        existing_policies,
     )
 
     if not tasks:

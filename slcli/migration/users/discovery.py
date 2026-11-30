@@ -20,13 +20,13 @@ def discover_user_candidates(
     )
 
     iterated_policies = tuple(policies)
-    super_user_policy = [p for p in iterated_policies if _is_superuser_policy(p)]
+    super_user_policy = [p for p in iterated_policies if is_superuser_policy(p)]
     if len(super_user_policy) != 1:
         raise ValueError(
             "Expected exactly one super user policy, found {}".format(len(super_user_policy))
         )
     super_user_policy_id = super_user_policy[0].id
-    policy_to_workspace_map = _map_policies_to_in_scope_workspaces(
+    policy_to_workspace_map = map_policies_to_in_scope_workspaces(
         iterated_policies, workspaces_by_source_id
     )
     candidates = []
@@ -82,13 +82,15 @@ def is_workspace_auth_mapping(
     )
 
 
-def _is_superuser_policy(policy: Policy) -> bool:
+def is_superuser_policy(policy: Policy) -> bool:
+    """Return whether a policy is the built-in Super User policy."""
     return policy.built_in and policy.name.casefold() == "super user"
 
 
-def _map_policies_to_in_scope_workspaces(
+def map_policies_to_in_scope_workspaces(
     policies: Iterable[Policy], workspaces_in_scope_map: Mapping[str, MappedWorkspace]
 ) -> Dict[str, str]:
+    """Map workspace policy IDs to in-scope workspace IDs."""
     policy_to_workspace_map: Dict[str, str] = {}
     for policy in policies:
         if _is_policy_for_in_scope_workspace(policy, workspaces_in_scope_map):

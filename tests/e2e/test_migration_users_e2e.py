@@ -158,6 +158,7 @@ def _setup() -> TestContext:
                     id="source-user",
                     type="user",
                     first_name="Migration E2E",
+                    last_name="Test",
                     email=email,
                     properties=owner_properties(owner),
                 ),

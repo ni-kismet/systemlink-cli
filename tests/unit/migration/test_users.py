@@ -912,6 +912,87 @@ def test_existing_destination_grants_use_destination_user_id(
     ]
 
 
+def test_destination_workspace_policy_prevents_duplicate_grant(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A user's existing workspace policy is preserved without adding a broader role."""
+    destination = _FakeClient(
+        [
+            User(
+                id="destination-user",
+                email="alex@example.com",
+                policies=["restricted", "other-workspace", "not-a-workspace-policy"],
+            )
+        ],
+        policies=[
+            Policy(
+                id="restricted",
+                name="Restricted",
+                template_id="restricted-template",
+                workspace="destination-lab1",
+            ),
+            Policy(
+                id="other-workspace",
+                name="Other",
+                template_id="template",
+                workspace="unrelated",
+            ),
+            Policy(
+                id="not-a-workspace-policy",
+                name="Unrelated",
+                workspace="destination-lab2",
+            ),
+        ],
+    )
+    _patch_clients(monkeypatch, _FakeClient([]), destination, [])
+    selections = UserMigrationSelections(
+        users=[UserToMigrate(user=_source_user(), workspaces=_mapping().workspaces)]
+    )
+
+    assert apply_user_migrations("destination", selections) == 1
+    assert destination.created_users == []
+    assert destination.created_mappings == [
+        ("destination-user", "destination-lab2", "collaborator-template")
+    ]
+
+
+def test_destination_super_user_needs_no_workspace_grants(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The built-in Super User policy already grants every destination workspace."""
+    destination = _FakeClient(
+        [User(id="destination-user", email="alex@example.com", policies=["super"])],
+        policies=[Policy(id="super", name="Super User", built_in=True)],
+    )
+    _patch_clients(monkeypatch, _FakeClient([]), destination, [])
+    selections = UserMigrationSelections(
+        users=[UserToMigrate(user=_source_user(), workspaces=_mapping().workspaces)]
+    )
+
+    assert apply_user_migrations("destination", selections) == 1
+    assert destination.created_users == []
+    assert destination.created_mappings == []
+
+
+def test_destination_policy_query_failure_prevents_writes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A failed policy lookup must not lead to an unintended grant."""
+    destination = _FakeClient([])
+    _patch_clients(monkeypatch, _FakeClient([]), destination, [])
+    monkeypatch.setattr(
+        destination, "query_policies", MagicMock(side_effect=requests.ConnectionError("failed"))
+    )
+    selections = UserMigrationSelections(
+        users=[UserToMigrate(user=_source_user(), workspaces=_mapping().workspaces)]
+    )
+
+    with pytest.raises(requests.ConnectionError, match="failed"):
+        apply_user_migrations("destination", selections)
+    assert destination.created_users == []
+    assert destination.created_mappings == []
+
+
 @pytest.mark.parametrize(
     ("source_email", "destination_email"),
     [
@@ -1004,6 +1085,80 @@ def test_unrelated_duplicate_destination_emails_do_not_block_migration(
         ("existing", "destination-lab1", "collaborator-template")
     ]
     assert capsys.readouterr().err == ""
+
+
+@pytest.mark.parametrize("existing", [False, True])
+def test_duplicate_selected_source_emails_abort_before_writes(
+    monkeypatch: pytest.MonkeyPatch, existing: bool
+) -> None:
+    """Ambiguous source identities abort before any user or grant is created."""
+    destination = _FakeClient([User(id="existing", email="alex@example.com")] if existing else [])
+    _patch_clients(monkeypatch, _FakeClient([]), destination, [])
+    selections = UserMigrationSelections(
+        users=[
+            UserToMigrate(user=_source_user(), workspaces=_mapping().workspaces[:1]),
+            UserToMigrate(
+                user=_source_user().model_copy(
+                    update={"id": "second-source", "email": " alex@EXAMPLE.com "}
+                ),
+                workspaces=_mapping().workspaces[1:],
+            ),
+            UserToMigrate(
+                user=_source_user().model_copy(
+                    update={"id": "unique-source", "email": "unique@example.com"}
+                ),
+                workspaces=_mapping().workspaces[:1],
+            ),
+        ]
+    )
+
+    with pytest.raises(click.ClickException, match="Multiple selected source users"):
+        apply_user_migrations("destination", selections)
+    assert destination.created_users == []
+    assert destination.created_mappings == []
+
+
+@pytest.mark.parametrize("email", [None, "", "   ", "-"])
+def test_destination_users_without_usable_email_do_not_block_migration(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, email: Optional[str]
+) -> None:
+    """Unmatchable destination accounts do not prevent matching or creating other users."""
+    destination = _FakeClient(
+        [User(id="unmatchable", email=email), User(id="existing", email="alex@example.com")]
+    )
+    _patch_clients(monkeypatch, _FakeClient([]), destination, [])
+    selections = UserMigrationSelections(
+        users=[UserToMigrate(user=_source_user(), workspaces=_mapping().workspaces[:1])]
+    )
+
+    assert apply_user_migrations("destination", selections) == 1
+    assert destination.created_users == []
+    assert destination.created_mappings == [
+        ("existing", "destination-lab1", "collaborator-template")
+    ]
+    assert "Ignoring 1 destination users without a usable email address" in caplog.text
+
+
+def test_destination_service_account_is_not_an_email_match(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Service accounts do not introduce ambiguous matches for human users."""
+    destination = _FakeClient(
+        [
+            User(id="service", type="service", email="alex@example.com"),
+            User(id="existing", email="alex@example.com"),
+        ]
+    )
+    _patch_clients(monkeypatch, _FakeClient([]), destination, [])
+    selections = UserMigrationSelections(
+        users=[UserToMigrate(user=_source_user(), workspaces=_mapping().workspaces[:1])]
+    )
+
+    assert apply_user_migrations("destination", selections) == 1
+    assert destination.created_users == []
+    assert destination.created_mappings == [
+        ("existing", "destination-lab1", "collaborator-template")
+    ]
 
 
 def test_all_ambiguous_users_are_skipped_without_writes(
@@ -1120,6 +1275,7 @@ def test_readonly_migration_preflight_rejects_writes(
     )
     monkeypatch.setattr(client, "query_users", lambda **_kwargs: destination_users)
     monkeypatch.setattr(client, "query_auth_mappings", lambda: [])
+    monkeypatch.setattr(client, "query_policies", lambda: [])
     template = MagicMock(return_value="collaborator-template")
     monkeypatch.setattr(client, "collaborator_template_id", template)
     monkeypatch.setattr(
