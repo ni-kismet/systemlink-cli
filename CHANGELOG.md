@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.4.2 (2026-11-30)
+
+### Other Changes
+
+- Migration E2E tapes can record and replay binary downloads and multipart uploads, such as feed packages, storing the bytes in files beside the tape. (e2e-replay-files)
+
+
 ## v3.4.1 (2026-11-24)
 
 ### Other Changes
