@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.4.3 (2026-11-30)
+
+### Bug Fixes
+
+- Update softprops/action-gh-release action to v3.0.4. (deps-renovate-github-actions)
+
+
 ## v3.4.2 (2026-11-30)
 
 ### Other Changes
