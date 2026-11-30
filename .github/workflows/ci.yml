@@ -416,7 +416,7 @@ jobs:
       - name: Start SystemLink Server
         id: sls
         if: ${{ steps.migration-config.outputs.enabled == 'true' }}
-        uses: ni-kismet/sls-test/sls-start-server@f753f23e518e9c1579e6f66b4a020fc79bcc9b61 # main
+        uses: ni-kismet/sls-test/sls-start-server@8239976cf4b959b0afebcf74c12347e5f2c15797 # main
         with:
           image: ${{ env.SLS_IMAGE }}
 
@@ -502,7 +502,7 @@ jobs:
       - name: Collect SystemLink Server logs
         if: ${{ !cancelled() && steps.migration-config.outputs.enabled == 'true' }}
         continue-on-error: true
-        uses: ni-kismet/sls-test/sls-collect-logs@f753f23e518e9c1579e6f66b4a020fc79bcc9b61 # main
+        uses: ni-kismet/sls-test/sls-collect-logs@8239976cf4b959b0afebcf74c12347e5f2c15797 # main
         with:
           artifact: migration-sls-container-logs
           container: sls
