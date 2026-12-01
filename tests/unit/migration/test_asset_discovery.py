@@ -1,7 +1,12 @@
 """Tests for pure Asset Service discovery and planning policy."""
 
 from slcli.migration.assets.client import SourceAsset
-from slcli.migration.assets.discovery import discover_assets, plan_assets
+from slcli.migration.assets.discovery import (
+    discover_assets,
+    map_systems_to_workspaces,
+    plan_assets,
+)
+from slcli.migration.system_client import System
 
 
 def _asset(asset_id: str, minion_id: str = "minion-1", **overrides: object) -> SourceAsset:
@@ -17,6 +22,19 @@ def _asset(asset_id: str, minion_id: str = "minion-1", **overrides: object) -> S
     }
     asset.update(overrides)
     return SourceAsset.model_validate(asset)
+
+
+def test_map_systems_to_workspaces_resolves_workspace_ids_to_names() -> None:
+    """Only systems with an accessible source workspace contribute ownership."""
+    workspaces = map_systems_to_workspaces(
+        [
+            System(id="minion-1", workspace="workspace-1"),
+            System(id="minion-2", workspace="missing-workspace"),
+        ],
+        {"workspace-1": "Source"},
+    )
+
+    assert workspaces == {"minion-1": "Source"}
 
 
 def test_planning_maps_discovered_asset_to_destination_workspace() -> None:

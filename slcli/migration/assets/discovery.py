@@ -10,6 +10,7 @@ from slcli.migration.assets.models import (
     DiscoveredAsset,
     UnmappedFileLink,
 )
+from slcli.migration.system_client import System
 from slcli.migration.testmonitor.discovery import DEFAULT_WORKSPACE
 
 
@@ -47,6 +48,20 @@ def _unmapped_file_links(
 def _newest_first(asset: DiscoveredAsset) -> Tuple[bool, float, str]:
     updated_at = asset.updated_at
     return (updated_at is None, -updated_at.timestamp() if updated_at else 0.0, asset.id)
+
+
+def map_systems_to_workspaces(
+    systems: Iterable[System], workspace_names_by_id: Mapping[str, str]
+) -> Dict[str, str]:
+    """Return workspace names indexed by system minion ID.
+
+    Systems whose workspace ID is not in ``workspace_names_by_id`` are omitted.
+    """
+    return {
+        system.id: workspace_name
+        for system in systems
+        if (workspace_name := workspace_names_by_id.get(system.workspace)) is not None
+    }
 
 
 def discover_assets(
