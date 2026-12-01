@@ -2,6 +2,38 @@
 
 <!-- towncrier release notes start -->
 
+## v3.5.1 (2026-12-01)
+
+### Bug Fixes
+
+- Update Python runtime dependencies. (deps-renovate-python-runtime-dependencies)
+
+### Other Changes
+
+- Fix Renovate `gitIgnoredAuthors` so Renovate keeps rebasing dependency PRs after the fragment bot commits, and remove the unused fallback fragment step and its helper script. (renovate-towncrier-bot)
+
+
+## v3.5.0 (2026-12-01)
+
+### Features
+
+- Add foundational Asset Service discovery support for migrations. (asset-migration-discovery)
+
+
+## v3.4.3 (2026-11-30)
+
+### Bug Fixes
+
+- Update softprops/action-gh-release action to v3.0.4. (deps-renovate-github-actions)
+
+
+## v3.4.2 (2026-11-30)
+
+### Other Changes
+
+- Migration E2E tapes can record and replay binary downloads and multipart uploads, such as feed packages, storing the bytes in files beside the tape. (e2e-replay-files)
+
+
 ## v3.4.1 (2026-11-24)
 
 ### Other Changes
