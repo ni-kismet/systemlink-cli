@@ -120,6 +120,23 @@ def test_discovery_does_not_require_a_system_for_empty_minion_id() -> None:
     )
 
 
+def test_discovery_orders_assets_newest_first() -> None:
+    """Assets are ordered by descending update time, then ID, with undated assets last."""
+    discovery = discover_assets(
+        [
+            _asset("undated"),
+            _asset("old", updatedAt="2026-01-01T00:00:00Z"),
+            _asset("new-b", updatedAt="2026-03-01T00:00:00Z"),
+            _asset("new-a", updatedAt="2026-03-01T00:00:00Z"),
+        ],
+        source_system_workspaces={"minion-1": "Source"},
+        destination_minion_ids={"minion-1"},
+        destination_file_ids_by_source_id={"file-1": "destination-file-1"},
+    )
+
+    assert [asset.id for asset in discovery.assets] == ["new-a", "new-b", "old", "undated"]
+
+
 def test_discovery_omits_assets_outside_selected_workspaces() -> None:
     """Workspace mappings select the source asset scope."""
     discovery = discover_assets(

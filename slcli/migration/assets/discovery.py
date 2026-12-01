@@ -44,6 +44,11 @@ def _unmapped_file_links(
     )
 
 
+def _newest_first(asset: DiscoveredAsset) -> Tuple[bool, float, str]:
+    updated_at = asset.updated_at
+    return (updated_at is None, -updated_at.timestamp() if updated_at else 0.0, asset.id)
+
+
 def discover_assets(
     records: Iterable[SourceAsset],
     source_system_workspaces: Mapping[str, str],
@@ -55,7 +60,8 @@ def discover_assets(
 
     The source workspace is determined from the owning system's minion ID. Assets
     whose system is unknown fall back to Default. When workspace mappings are
-    supplied, only mapped source workspaces are retained.
+    supplied, only mapped source workspaces are retained. Assets are ordered
+    newest-first by update time, then by ID; assets without an update time are last.
 
     A missing destination system or unmapped file link is recorded as a planning
     warning; the asset is still included.
@@ -109,6 +115,6 @@ def discover_assets(
             )
         )
     return AssetDiscovery(
-        assets=tuple(sorted(assets, key=lambda asset: asset.id)),
+        assets=tuple(sorted(assets, key=_newest_first)),
         out_of_scope_count=out_of_scope_count,
     )
