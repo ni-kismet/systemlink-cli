@@ -4,7 +4,7 @@ import logging
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Callable, Dict, Optional, Tuple, TypeVar
+from typing import Callable, Dict, Literal, Optional, Tuple, TypeVar
 from urllib.parse import urlparse
 
 import click
@@ -19,6 +19,7 @@ from slcli.migration.connection import (
 )
 from slcli.migration.files.models import FileDiscovery
 from slcli.migration.flows.migrate import MigrationOutcome
+from slcli.migration.interrupt import resume_hint, stop_on_interrupt
 from slcli.migration.orchestration import (
     apply_saved_plan,
     finish_plan,
@@ -48,7 +49,7 @@ from slcli.migration.trust import (
     verify_url,
 )
 from slcli.migration.workspaces import WorkspaceMappingError
-from slcli.utils import handle_api_error
+from slcli.utils import ExitCodes, handle_api_error
 
 _logger = logging.getLogger("slcli.migration")
 MIGRATION_LOG = "migration.log"
@@ -131,7 +132,7 @@ def _plan(
     log_path = run.directory / MIGRATION_LOG
     reused = run.plan_path.is_file()
     with _run_log(log_path):
-        plan = _execute(run, source, destination, prefect_api_url, finish_plan)
+        plan = _execute(run, source, destination, prefect_api_url, finish_plan, "plan")
         discovery = plan.discovery
         status = "Plan reused" if reused else "Plan saved"
         _logger.info(
@@ -262,6 +263,7 @@ def _execute(
     destination: MigrationConnection,
     prefect_api_url: Optional[str],
     work: Callable[[MigrationRun, str], _T],
+    resume_command: Literal["run", "plan"],
 ) -> _T:
     """Run ``work`` on a Prefect server, logging inputs and translating failures."""
     inputs = run.inputs
@@ -286,8 +288,18 @@ def _execute(
     )
     log_path = run.directory / MIGRATION_LOG
     try:
-        with prefect_server(run, prefect_api_url) as api_url:
+        with (
+            stop_on_interrupt(run.migration_id, resume_command),
+            prefect_server(run, prefect_api_url) as api_url,
+        ):
             return work(run, api_url)
+    except KeyboardInterrupt:
+        _logger.warning("Interrupted: migration=%s", run.migration_id)
+        click.echo(
+            f"Migration interrupted. {resume_hint(run.migration_id, resume_command)}", err=True
+        )
+        click.echo(f"Log: {log_path}", err=True)
+        raise click.exceptions.Exit(ExitCodes.INTERRUPTED)
     except WorkspaceMappingError as exc:
         _log_failure(exc, log_path)
         raise _mapping_error(exc) from exc
@@ -309,7 +321,7 @@ def _apply(
 ) -> None:
     log_path = run.directory / MIGRATION_LOG
     with _run_log(log_path):
-        outcome = _execute(run, source, destination, prefect_api_url, work)
+        outcome = _execute(run, source, destination, prefect_api_url, work, "run")
         _logger.info(
             "Workspace mapping: %s",
             [

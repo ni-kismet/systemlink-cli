@@ -17,6 +17,7 @@ from slcli.migration.files.models import (
 from slcli.migration.files.transfer import split_into_batches, transfer_batch
 from slcli.migration.flows.batching import shared_task_args
 from slcli.migration.flows.service import service_task
+from slcli.migration.flows.task_log import log_task_outcome
 from slcli.migration.workspaces import WorkspaceMapping
 
 
@@ -43,6 +44,7 @@ class BatchTransferError(click.ClickException):
     result_serializer="json",
     cache_result_in_memory=False,
     cache_policy=INPUTS,
+    on_completion=[log_task_outcome],
 )
 def transfer_file_batch_task(
     migration_id: str,

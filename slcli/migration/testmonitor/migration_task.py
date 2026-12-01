@@ -11,6 +11,7 @@ from prefect.cache_policies import INPUTS
 from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.flows.batching import after_all, gather_batches, partition, shared_task_args
 from slcli.migration.flows.service import service_task
+from slcli.migration.flows.task_log import log_task_outcome
 from slcli.migration.testmonitor.client import TestMonitorClient
 from slcli.migration.testmonitor.completion import complete_results
 from slcli.migration.testmonitor.migration import (
@@ -49,6 +50,7 @@ def _context(migration_id: str, source_profile: str, mapping: WorkspaceMapping) 
     result_serializer="json",
     cache_result_in_memory=False,
     cache_policy=INPUTS,
+    on_completion=[log_task_outcome],
 )
 def migrate_products_task(
     migration_id: str,
@@ -77,6 +79,7 @@ def migrate_products_task(
     result_serializer="json",
     cache_result_in_memory=False,
     cache_policy=INPUTS - "file_id_map",
+    on_completion=[log_task_outcome],
 )
 def migrate_results_task(
     migration_id: str,

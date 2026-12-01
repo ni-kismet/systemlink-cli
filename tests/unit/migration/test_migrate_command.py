@@ -929,3 +929,29 @@ def test_external_prefect_server_option_is_hidden(subcommand: str) -> None:
 
     assert result.exit_code == 0
     assert "--prefect-api-url" not in result.output
+
+
+@pytest.mark.parametrize(
+    ("subcommand", "work"), [("run", "run_migration"), ("plan", "finish_plan")]
+)
+def test_interrupted_run_prints_the_resume_command(
+    fake_discovery: FakeDiscovery,
+    monkeypatch: pytest.MonkeyPatch,
+    subcommand: str,
+    work: str,
+) -> None:
+    """Ctrl+C stops with a distinct exit code and tells the user how to resume."""
+    run = create_migration_run("source", "destination", None, fake_discovery.state_root, **SERVERS)
+
+    def interrupted(run: MigrationRun, api_url: str) -> MigrationOutcome:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(command, work, interrupted)
+
+    result = _migrate(subcommand, "--migration-id", run.migration_id)
+
+    assert result.exit_code == 130
+    assert f"slcli migrate {subcommand} --migration-id {run.migration_id}" in result.output
+    log = (run.directory / "migration.log").read_text(encoding="utf-8")
+    assert f"Interrupted: migration={run.migration_id}" in log
+    assert "Migration failed" not in log

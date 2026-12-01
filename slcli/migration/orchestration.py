@@ -23,6 +23,8 @@ from slcli.migration.summary import format_feed_summary
 
 _logger = logging.getLogger(__name__)
 
+_logger = logging.getLogger("slcli.migration")
+
 
 @contextmanager
 def prefect_server(run: MigrationRun, api_url: Optional[str] = None) -> Generator[str, None, None]:
@@ -36,8 +38,11 @@ def prefect_server(run: MigrationRun, api_url: Optional[str] = None) -> Generato
     if api_url is not None:
         yield api_url
         return
-    with ManagedPrefectServer(run.server_home) as managed_api_url:
-        yield managed_api_url
+    try:
+        with ManagedPrefectServer(run.server_home) as managed_api_url:
+            yield managed_api_url
+    finally:
+        _logger.info("Shutdown: prefect_server=managed")
 
 
 @contextmanager

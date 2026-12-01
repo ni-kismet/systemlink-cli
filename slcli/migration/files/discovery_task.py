@@ -8,6 +8,7 @@ from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.files.client import FilesClient
 from slcli.migration.files.discovery import discover_files
 from slcli.migration.files.models import FileDiscovery
+from slcli.migration.flows.task_log import log_task_outcome
 from slcli.migration.workspaces import DiscoveredWorkspaces
 
 
@@ -17,6 +18,7 @@ from slcli.migration.workspaces import DiscoveredWorkspaces
     result_serializer="json",
     cache_result_in_memory=False,
     cache_policy=TASK_SOURCE + INPUTS,
+    on_completion=[log_task_outcome],
 )
 def discover_files_task(
     migration_id: str,
