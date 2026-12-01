@@ -55,8 +55,7 @@ def map_systems_to_workspaces(
 ) -> Dict[str, str]:
     """Return workspace names indexed by system minion ID.
 
-    Systems assigned to inaccessible or deleted workspaces are omitted so their
-    assets receive the established Default workspace fallback during discovery.
+    Systems whose workspace ID is not in ``workspace_names_by_id`` are omitted.
     """
     return {
         system.id: workspace_name
