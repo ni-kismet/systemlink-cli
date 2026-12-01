@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.6.2 (2026-12-01)
+
+### Other Changes
+
+- Build and release with NI's default Python version from `ni/python-actions/setup-python` instead of the newest Python, and run unit tests across every supported Python version. (use-ni-setup-python)
+
+
 ## v3.6.1 (2026-12-01)
 
 ### Bug Fixes
