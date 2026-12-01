@@ -1,7 +1,7 @@
 """Tests for pure Asset Service discovery and planning policy."""
 
 from slcli.migration.assets.client import SourceAsset
-from slcli.migration.assets.discovery import discover_assets
+from slcli.migration.assets.discovery import discover_assets, plan_assets
 
 
 def _asset(asset_id: str, minion_id: str = "minion-1", **overrides: object) -> SourceAsset:
@@ -19,18 +19,20 @@ def _asset(asset_id: str, minion_id: str = "minion-1", **overrides: object) -> S
     return SourceAsset.model_validate(asset)
 
 
-def test_discovery_maps_supported_asset_to_destination_workspace() -> None:
+def test_planning_maps_discovered_asset_to_destination_workspace() -> None:
     """System ownership determines source and destination workspace placement."""
     discovery = discover_assets(
-        [_asset("asset-1")],
-        source_system_workspaces={"minion-1": "Source"},
+        [_asset("asset-1")], source_system_workspaces={"minion-1": "Source"}
+    )
+    plan = plan_assets(
+        discovery,
+        workspace_mappings={"Source": "Target"},
         destination_minion_ids={"minion-1"},
         destination_file_ids_by_source_id={"file-1": "destination-file-1"},
-        workspace_mappings={"Source": "Target"},
     )
 
-    assert len(discovery.assets) == 1
-    asset = discovery.assets[0]
+    assert len(plan.assets) == 1
+    asset = plan.assets[0]
     assert (asset.workspace, asset.destination_workspace, asset.decision) == (
         "Source",
         "Target",
@@ -64,8 +66,6 @@ def test_discovery_preserves_numeric_metadata_and_external_calibration_capabilit
             )
         ],
         source_system_workspaces={"minion-1": "Source"},
-        destination_minion_ids={"minion-1"},
-        destination_file_ids_by_source_id={"file-1": "destination-file-1"},
     )
 
     asset = discovery.assets[0]
@@ -87,32 +87,33 @@ def test_discovery_preserves_numeric_metadata_and_external_calibration_capabilit
 
 
 def test_discovery_falls_back_to_default_for_unknown_system() -> None:
-    """Assets without a known owning system are placed in Default."""
+    """Assets without a known owning system are placed in Default and not yet planned."""
     discovery = discover_assets(
         [_asset("asset-1", minion_id="unknown", fileIds=[])],
         source_system_workspaces={},
-        destination_minion_ids={"unknown"},
-        destination_file_ids_by_source_id={},
     )
 
     asset = discovery.assets[0]
     assert (asset.workspace, asset.destination_workspace, asset.decision) == (
         "Default",
-        "Default",
-        "include",
+        None,
+        None,
     )
 
 
-def test_discovery_does_not_require_a_system_for_empty_minion_id() -> None:
+def test_planning_does_not_require_a_system_for_empty_minion_id() -> None:
     """A physical asset with no owning minion is eligible without a destination system."""
     discovery = discover_assets(
-        [_asset("asset-1", minion_id="", fileIds=[])],
-        source_system_workspaces={},
+        [_asset("asset-1", minion_id="", fileIds=[])], source_system_workspaces={}
+    )
+    plan = plan_assets(
+        discovery,
+        workspace_mappings={"Default": "Default"},
         destination_minion_ids=set(),
         destination_file_ids_by_source_id={},
     )
 
-    asset = discovery.assets[0]
+    asset = plan.assets[0]
     assert (asset.workspace, asset.decision, asset.missing_destination_system) == (
         "Default",
         "include",
@@ -130,52 +131,72 @@ def test_discovery_orders_assets_newest_first() -> None:
             _asset("new-a", updatedAt="2026-03-01T00:00:00Z"),
         ],
         source_system_workspaces={"minion-1": "Source"},
-        destination_minion_ids={"minion-1"},
-        destination_file_ids_by_source_id={"file-1": "destination-file-1"},
     )
 
     assert [asset.id for asset in discovery.assets] == ["new-a", "new-b", "old", "undated"]
 
 
 def test_discovery_omits_assets_outside_selected_workspaces() -> None:
-    """Workspace mappings select the source asset scope."""
+    """Selected source workspaces define the discovered asset scope."""
     discovery = discover_assets(
         [_asset("in"), _asset("out", minion_id="minion-2")],
         source_system_workspaces={"minion-1": "Selected", "minion-2": "Other"},
-        destination_minion_ids={"minion-1", "minion-2"},
-        destination_file_ids_by_source_id={"file-1": "destination-file-1"},
-        workspace_mappings={"Selected": "Target"},
+        selected_workspaces={"Selected"},
     )
 
     assert [asset.id for asset in discovery.assets] == ["in"]
     assert discovery.out_of_scope_count == 1
 
 
-def test_discovery_warns_about_missing_destination_system() -> None:
+def test_planning_excludes_assets_without_destination_workspace_mapping() -> None:
+    """An unmapped source workspace excludes its assets with a reason."""
+    discovery = discover_assets(
+        [_asset("asset-1")], source_system_workspaces={"minion-1": "Source"}
+    )
+    plan = plan_assets(
+        discovery,
+        workspace_mappings={},
+        destination_minion_ids={"minion-1"},
+        destination_file_ids_by_source_id={"file-1": "destination-file-1"},
+    )
+
+    asset = plan.assets[0]
+    assert (asset.decision, asset.destination_workspace) == ("exclude", None)
+    assert asset.exclusion_reason == "no destination workspace mapping"
+
+
+def test_planning_warns_about_missing_destination_system() -> None:
     """System-located assets are still planned when their minion is not yet on the destination."""
     discovery = discover_assets(
-        [_asset("asset-1")],
-        source_system_workspaces={"minion-1": "Source"},
+        [_asset("asset-1")], source_system_workspaces={"minion-1": "Source"}
+    )
+    plan = plan_assets(
+        discovery,
+        workspace_mappings={"Source": "Target"},
         destination_minion_ids=set(),
         destination_file_ids_by_source_id={"file-1": "destination-file-1"},
     )
 
-    asset = discovery.assets[0]
+    asset = plan.assets[0]
     assert asset.decision == "include"
     assert asset.missing_destination_system is True
     assert asset.unmapped_file_links == ()
 
 
-def test_discovery_records_unmapped_file_links() -> None:
+def test_planning_records_unmapped_file_links() -> None:
     """Source file links without a destination ID are recorded, not blocking."""
     discovery = discover_assets(
         [_asset("asset-1", fileIds=["file-2", "file-1", "file-3"])],
         source_system_workspaces={"minion-1": "Source"},
+    )
+    plan = plan_assets(
+        discovery,
+        workspace_mappings={"Source": "Target"},
         destination_minion_ids={"minion-1"},
         destination_file_ids_by_source_id={"file-3": "destination-file-3"},
     )
 
-    asset = discovery.assets[0]
+    asset = plan.assets[0]
     assert asset.decision == "include"
     assert asset.missing_destination_system is False
     assert [link.file_id for link in asset.unmapped_file_links] == ["file-1", "file-2"]

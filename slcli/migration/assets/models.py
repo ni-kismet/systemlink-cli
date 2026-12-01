@@ -39,7 +39,8 @@ class DiscoveredAsset(_Persisted):
 
     id: str
     workspace: str
-    decision: AssetDecision
+    decision: Optional[AssetDecision] = None
+    """The planning decision, or None until the asset is planned."""
     discovery_type: Optional[str] = None
     name: Optional[str] = None
     model_name: Optional[str] = None
