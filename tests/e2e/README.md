@@ -162,10 +162,17 @@ key. Tests marked `e2e_sls_replay` use individual tapes in
 Other SLS E2E tests are skipped until they are enabled for offline runs. A
 missing tape for a marked test fails the run.
 
+SLS record/replay does not support flat E2E configuration or the
+`SLCLI_E2E_BASE_URL`, `SLCLI_E2E_API_KEY`, and `SLCLI_E2E_WORKSPACE`
+environment variables. Use a multi-platform config with an `sls` section to
+set the workspace, or omit configuration to use `Default`.
+
 To record marked tests against a local SLS profile, set
 `SLCLI_E2E_SLS_MODE=record` and `SLCLI_E2E_SOURCE_PROFILE` to that profile,
 then select the desired tests with `--e2e-platform sls`. Record sequentially,
 inspect the resulting tapes for sensitive data, and replay them before committing.
+Use the same workspace configuration for replay as for recording; the recorded
+requests and responses are specific to that workspace.
 The default mode is `live`; SLE and migration E2E configuration is unchanged.
 
 ```bash

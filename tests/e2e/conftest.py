@@ -175,10 +175,26 @@ def pytest_addoption(parser: Any) -> None:
 def e2e_config(sls_replay_server: Optional[FakedSide]) -> Dict[str, Any]:
     """Load E2E test configuration from environment or config file.
 
-    Supports both legacy flat config and new multi-platform config.
+    Live mode supports flat and multi-platform config; SLS record/replay
+    supports only multi-platform config.
     """
     file_config = _load_config_file()
     if sls_replay_server is not None:
+        legacy_keys = {
+            "base_url",
+            "api_key",
+            "workspace",
+            "platform",
+            "test_notebook_id",
+            "test_notebook_path",
+        }
+        legacy_env = ("SLCLI_E2E_BASE_URL", "SLCLI_E2E_API_KEY", "SLCLI_E2E_WORKSPACE")
+        if legacy_keys.intersection(file_config) or any(os.getenv(key) for key in legacy_env):
+            raise pytest.UsageError(
+                "SLS record/replay does not support flat E2E configuration or "
+                "SLCLI_E2E_BASE_URL, SLCLI_E2E_API_KEY, or SLCLI_E2E_WORKSPACE. "
+                "Use an sls section in e2e_config.json instead."
+            )
         sls_config = file_config.get("sls", {})
         file_config = {
             **file_config,

@@ -4,7 +4,7 @@ import importlib
 import json
 import subprocess
 from types import SimpleNamespace
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import pytest
 
@@ -72,6 +72,48 @@ def test_sls_replay_config_does_not_use_live_credentials(monkeypatch: Any) -> No
         "workspace": "Lab",
     }
     assert config["sle"]["api_key"] == "sle-key"
+
+
+def test_sls_replay_config_without_platform_settings(monkeypatch: Any) -> None:
+    """Replay works without a config file or legacy environment variables."""
+    for key in ("SLCLI_E2E_BASE_URL", "SLCLI_E2E_API_KEY", "SLCLI_E2E_WORKSPACE"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(e2e_conftest, "_load_config_file", lambda: {"timeout": 30})
+    fake = SimpleNamespace(fake=SimpleNamespace(base_url="http://127.0.0.1:1234"))
+    fixture_function = getattr(e2e_conftest.e2e_config, "__wrapped__")
+
+    config = fixture_function(fake)
+
+    assert config["sls"] == {"base_url": "http://127.0.0.1:1234", "api_key": "replay"}
+    assert config["timeout"] == 30
+
+
+@pytest.mark.parametrize(
+    ("file_config", "env_var"),
+    [
+        ({"workspace": "Lab"}, None),
+        ({"base_url": "https://example.invalid"}, None),
+        ({"sls": {"workspace": "Lab"}, "workspace": "Other"}, None),
+        ({}, "SLCLI_E2E_WORKSPACE"),
+        ({}, "SLCLI_E2E_BASE_URL"),
+        ({}, "SLCLI_E2E_API_KEY"),
+        ({"sls": {"workspace": "Lab"}}, "SLCLI_E2E_WORKSPACE"),
+    ],
+)
+def test_sls_record_replay_rejects_flat_config(
+    monkeypatch: Any, file_config: Dict[str, Any], env_var: Optional[str]
+) -> None:
+    """Record/replay fails instead of silently ignoring flat configuration."""
+    for key in ("SLCLI_E2E_BASE_URL", "SLCLI_E2E_API_KEY", "SLCLI_E2E_WORKSPACE"):
+        monkeypatch.delenv(key, raising=False)
+    if env_var is not None:
+        monkeypatch.setenv(env_var, "legacy-value")
+    monkeypatch.setattr(e2e_conftest, "_load_config_file", lambda: file_config)
+    fake = SimpleNamespace(fake=SimpleNamespace(base_url="http://127.0.0.1:1234"))
+    fixture_function = getattr(e2e_conftest.e2e_config, "__wrapped__")
+
+    with pytest.raises(pytest.UsageError, match="does not support flat E2E configuration"):
+        fixture_function(fake)
 
 
 def test_sls_replay_requires_explicit_platform(monkeypatch: Any) -> None:
