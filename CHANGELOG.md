@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.6.1 (2026-12-01)
+
+### Bug Fixes
+
+- Update dependency cyclonedx-bom to v8. (deps-renovate-major-python)
+
+
 ## v3.6.0 (2026-12-01)
 
 ### Features
