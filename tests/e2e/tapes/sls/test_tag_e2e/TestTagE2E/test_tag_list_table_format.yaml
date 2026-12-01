@@ -1,0 +1,188 @@
+exchanges:
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: POST /nitag/v2/query-tags-with-values
+  body:
+    filter: workspace = "b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5"
+    take: 5
+    orderBy: TIMESTAMP
+    descending: true
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      tagsWithValues:
+      - tag:
+          path: localhost.Health.CPU.0.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU 0 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.0.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '89.099999999999994'
+        aggregates:
+          count: 20935
+          avg: 7.847284451874818
+          min: '0'
+          max: '100'
+      - tag:
+          path: localhost.Health.CPU.1.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU 1 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.1.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '84.299999999999997'
+        aggregates:
+          count: 20935
+          avg: 0.4067399092428939
+          min: '0'
+          max: '100'
+      - tag:
+          path: localhost.Health.CPU.10.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU 10 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.10.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '88.900000000000006'
+        aggregates:
+          count: 20935
+          avg: 1.3746835443038086
+          min: '0'
+          max: '100'
+      - tag:
+          path: localhost.Health.CPU.11.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU 11 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.11.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '94.700000000000003'
+        aggregates:
+          count: 20935
+          avg: 7.585507523286348
+          min: '0'
+          max: '100'
+      - tag:
+          path: localhost.Health.CPU.2.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU 2 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.2.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '84.5'
+        aggregates:
+          count: 20935
+          avg: 5.030021495103868
+          min: '0'
+          max: '100'
+      continuationToken: BQAAAA==
+  note: VM and user metadata replaced with synthetic values.

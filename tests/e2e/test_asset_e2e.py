@@ -1,6 +1,5 @@
 """E2E tests for asset commands against dev tier."""
 
-import uuid
 from typing import Any
 
 import pytest
@@ -11,6 +10,7 @@ import pytest
 class TestAssetListE2E:
     """End-to-end tests for 'asset list' command."""
 
+    @pytest.mark.e2e_sls_replay
     def test_list_json(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test listing assets in JSON format."""
         result = cli_runner(["asset", "list", "--format", "json", "--take", "10"])
@@ -19,6 +19,7 @@ class TestAssetListE2E:
         assets = cli_helper.get_json_output(result)
         assert isinstance(assets, list)
 
+    @pytest.mark.e2e_sls_replay
     def test_list_table(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test listing assets in table format."""
         result = cli_runner(
@@ -30,6 +31,7 @@ class TestAssetListE2E:
         # Should show table headers or empty message
         assert "Model" in result.stdout or "No assets found" in result.stdout
 
+    @pytest.mark.e2e_sls_replay
     def test_list_with_take(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test listing with --take pagination limit (table output)."""
         result = cli_runner(
@@ -41,6 +43,7 @@ class TestAssetListE2E:
         # Table should display results with take=3 per page
         assert "Model" in result.stdout or "No assets found" in result.stdout
 
+    @pytest.mark.e2e_sls_replay
     def test_list_with_model_filter(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test listing assets filtered by model name."""
         # First get a model name to filter by
@@ -65,6 +68,7 @@ class TestAssetListE2E:
         for asset in filtered:
             assert model_name.lower() in asset.get("modelName", "").lower()
 
+    @pytest.mark.e2e_sls_replay
     def test_list_with_bus_type_filter(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test listing assets filtered by bus type."""
         result = cli_runner(
@@ -75,6 +79,7 @@ class TestAssetListE2E:
         assets = cli_helper.get_json_output(result)
         assert isinstance(assets, list)
 
+    @pytest.mark.e2e_sls_replay
     def test_list_with_workspace_filter(
         self, cli_runner: Any, cli_helper: Any, configured_workspace: str
     ) -> None:
@@ -105,6 +110,7 @@ class TestAssetListE2E:
         assets = cli_helper.get_json_output(result)
         assert isinstance(assets, list)
 
+    @pytest.mark.e2e_sls_replay
     def test_list_empty_results(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test listing with a filter that matches nothing."""
         result = cli_runner(
@@ -123,6 +129,7 @@ class TestAssetListE2E:
         assert isinstance(assets, list)
         assert len(assets) == 0
 
+    @pytest.mark.e2e_sls_replay
     def test_list_with_order_by(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test listing with order-by option."""
         result = cli_runner(
@@ -142,6 +149,7 @@ class TestAssetListE2E:
         assets = cli_helper.get_json_output(result)
         assert isinstance(assets, list)
 
+    @pytest.mark.e2e_sls_replay
     def test_list_summary(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test listing with --summary flag."""
         result = cli_runner(["asset", "list", "--format", "json", "--summary"])
@@ -156,6 +164,7 @@ class TestAssetListE2E:
 class TestAssetGetE2E:
     """End-to-end tests for 'asset get' command."""
 
+    @pytest.mark.e2e_sls_replay
     def test_get_json(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test getting a specific asset by ID."""
         result = cli_runner(["asset", "list", "--format", "json", "--take", "1"])
@@ -175,6 +184,7 @@ class TestAssetGetE2E:
         assert isinstance(asset, dict)
         assert asset.get("id") == asset_id
 
+    @pytest.mark.e2e_sls_replay
     def test_get_table(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test getting an asset in table format."""
         result = cli_runner(["asset", "list", "--format", "json", "--take", "1"])
@@ -190,6 +200,7 @@ class TestAssetGetE2E:
 
         assert "Asset:" in result.stdout
 
+    @pytest.mark.e2e_sls_replay
     def test_get_not_found(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test getting a nonexistent asset."""
         result = cli_runner(
@@ -198,6 +209,7 @@ class TestAssetGetE2E:
         )
         cli_helper.assert_failure(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_get_with_calibration(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test getting an asset with calibration history."""
         result = cli_runner(["asset", "list", "--format", "json", "--take", "1"])
@@ -217,6 +229,7 @@ class TestAssetGetE2E:
 
 @pytest.mark.e2e
 @pytest.mark.asset
+@pytest.mark.e2e_sls_replay
 class TestAssetSummaryE2E:
     """End-to-end tests for 'asset summary' command."""
 
@@ -241,11 +254,12 @@ class TestAssetSummaryE2E:
 class TestAssetLifecycleE2E:
     """End-to-end tests for asset create/update/delete lifecycle."""
 
+    @pytest.mark.e2e_sls_replay
     def test_create_update_delete(
-        self, cli_runner: Any, cli_helper: Any, configured_workspace: str
+        self, cli_runner: Any, cli_helper: Any, configured_workspace: str, e2e_unique_id: str
     ) -> None:
         """Test full asset lifecycle: create, update, delete."""
-        unique_id = uuid.uuid4().hex[:8]
+        unique_id = e2e_unique_id
         model = f"E2E-Test-Model-{unique_id}"
         serial = f"E2E-SN-{unique_id}"
 
@@ -326,16 +340,18 @@ class TestAssetLifecycleE2E:
         finally:
             # Cleanup: delete asset
             if asset_id:
-                cli_runner(
+                result = cli_runner(
                     ["asset", "delete", asset_id, "--force"],
                     check=False,
                 )
+                cli_helper.assert_success(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_create_with_properties(
-        self, cli_runner: Any, cli_helper: Any, configured_workspace: str
+        self, cli_runner: Any, cli_helper: Any, configured_workspace: str, e2e_unique_id: str
     ) -> None:
         """Test creating an asset with custom properties."""
-        unique_id = uuid.uuid4().hex[:8]
+        unique_id = e2e_unique_id
         model = f"E2E-Props-{unique_id}"
         serial = f"E2E-SN-P-{unique_id}"
 
@@ -385,7 +401,8 @@ class TestAssetLifecycleE2E:
 
         finally:
             if asset_id:
-                cli_runner(["asset", "delete", asset_id, "--force"], check=False)
+                result = cli_runner(["asset", "delete", asset_id, "--force"], check=False)
+                cli_helper.assert_success(result)
 
 
 @pytest.mark.e2e
@@ -393,6 +410,7 @@ class TestAssetLifecycleE2E:
 class TestAssetCalibrationE2E:
     """End-to-end tests for 'asset calibration' command."""
 
+    @pytest.mark.e2e_sls_replay
     def test_calibration_list(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test listing calibration history for an asset."""
         # First find an asset

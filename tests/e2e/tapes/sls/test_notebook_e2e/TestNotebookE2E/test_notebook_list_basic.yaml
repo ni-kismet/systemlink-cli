@@ -1,0 +1,805 @@
+exchanges:
+- request: POST /ninbexec/v2/query-notebooks
+  body:
+    take: 100
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      notebooks:
+      - path: _shared/reports/Advanced Asset Utilization [24h].ipynb
+        createdAt: '2026-09-02T13:35:48Z'
+        updatedAt: '2026-02-17T14:51:39Z'
+        parameters:
+          asset_filter: ''
+          end_date: ''
+          group_by: DAY
+          start_date: ''
+          timespan: null
+          utilization_filter: ''
+        metadata:
+          available_group_by:
+          - DAY
+          - WEEK
+          - MONTH
+          - ASSET
+          - CATEGORY
+          - SYSTEM
+          - TASK
+          - USER
+          - BUS_TYPE
+          - inputType: string
+            name: CUSTOM_PROPERTY
+          - MODEL_NAME
+          - ASSET_PRESENCE
+          - SUPPORTS_SELF_CALIBRATION
+          - SUPPORTS_EXTERNAL_CALIBRATION
+          - SUPPORTS_ANY_CALIBRATION
+          - SYSTEM_CONNECTION
+          - VENDOR_NAME
+          - WORKSPACE
+          default_filter:
+            Timespan:
+            - queryOperandUnit: DAYS
+              queryOperandValue: 30
+              queryOperator: LESS_THAN_OR_EQUAL
+          default_group_by: DAY
+          extraFilters:
+          - name: utilization_filter
+            properties:
+            - dataType: string
+              name: MinionId
+            - dataType: string
+              name: TaskName
+            - dataType: string
+              name: UserName
+            - dataType: string
+              name: Category
+          namespaces:
+          - ni-assetmanager
+          onlyCalibratedAssets: false
+          outputs:
+          - display_name: Asset Utilization
+            id: asset_utilization_graph
+            type: data_frame
+          version: 2
+      - path: _shared/reports/Advanced Asset Utilization [8h].ipynb
+        createdAt: '2026-09-02T13:35:48Z'
+        updatedAt: '2026-02-17T14:51:39Z'
+        parameters:
+          asset_filter: ''
+          end_date: ''
+          group_by: DAY
+          start_date: ''
+          timespan: null
+          utilization_filter: ''
+        metadata:
+          available_group_by:
+          - DAY
+          - WEEK
+          - MONTH
+          - ASSET
+          - CATEGORY
+          - SYSTEM
+          - TASK
+          - USER
+          - BUS_TYPE
+          - inputType: string
+            name: CUSTOM_PROPERTY
+          - MODEL_NAME
+          - ASSET_PRESENCE
+          - SUPPORTS_SELF_CALIBRATION
+          - SUPPORTS_EXTERNAL_CALIBRATION
+          - SUPPORTS_ANY_CALIBRATION
+          - SYSTEM_CONNECTION
+          - VENDOR_NAME
+          - WORKSPACE
+          default_filter:
+            Timespan:
+            - queryOperandUnit: DAYS
+              queryOperandValue: 30
+              queryOperator: LESS_THAN_OR_EQUAL
+          default_group_by: DAY
+          extraFilters:
+          - name: utilization_filter
+            properties:
+            - dataType: string
+              name: MinionId
+            - dataType: string
+              name: TaskName
+            - dataType: string
+              name: UserName
+            - dataType: string
+              name: Category
+          namespaces:
+          - ni-assetmanager
+          onlyCalibratedAssets: false
+          outputs:
+          - display_name: Asset Utilization
+            id: asset_utilization_graph
+            type: data_frame
+          version: 2
+      - path: _shared/reports/Alarms by System.ipynb
+        createdAt: '2026-09-02T13:31:03Z'
+        updatedAt: '2026-07-02T05:19:24Z'
+        parameters:
+          num_systems: 8
+          group_by: Severity
+        metadata:
+          namespaces: []
+          outputs:
+          - display_name: Alarms by system
+            id: alarms_by_system
+            type: data_frame
+          parameters:
+          - display_name: Number of systems
+            id: num_systems
+            type: number
+          - display_name: Group by
+            id: group_by
+            type: string
+          version: 2
+      - path: _shared/reports/Asset Utilization.ipynb
+        createdAt: '2026-09-02T13:35:48Z'
+        updatedAt: '2026-02-17T14:51:39Z'
+        parameters:
+          asset_filter: ''
+          end_date: ''
+          group_by: DAY
+          start_date: ''
+          timespan: null
+          utilization_filter: ''
+        metadata:
+          available_group_by:
+          - DAY
+          - WEEK
+          - MONTH
+          - ASSET
+          - SYSTEM
+          default_filter:
+            Timespan:
+            - queryOperandUnit: DAYS
+              queryOperandValue: 30
+              queryOperator: LESS_THAN_OR_EQUAL
+          default_group_by: DAY
+          extraFilters:
+          - name: utilization_filter
+            properties:
+            - dataType: string
+              name: MinionId
+            - dataType: string
+              name: TaskName
+            - dataType: string
+              name: UserName
+            - dataType: string
+              name: Category
+          namespaces:
+          - ni-assetmanager
+          onlyCalibratedAssets: false
+          outputs:
+          - display_name: Asset Utilization
+            id: asset_utilization_graph
+            type: data_frame
+          version: 2
+      - path: _shared/reports/Basic Statistics.ipynb
+        createdAt: '2026-03-23T17:49:06Z'
+        updatedAt: '2026-03-23T17:49:06Z'
+        parameters:
+          channels:
+          - {}
+        metadata:
+          namespaces:
+          - ni-testmanagement-parametric-data-statistics
+          outputs:
+          - display_name: Mean
+            id: mean
+            type: data_frame
+          - display_name: 2σ
+            id: 2std
+            type: data_frame
+          - display_name: -2σ
+            id: -2std
+            type: data_frame
+          - display_name: Minimum
+            id: min
+            type: data_frame
+          - display_name: Maximum
+            id: max
+            type: data_frame
+          - display_name: Moving Mean
+            id: moving_mean5
+            type: data_frame
+          parameters:
+            channels:
+            - {}
+          version: 2
+      - path: _shared/reports/Calibration Forecast.ipynb
+        createdAt: '2026-09-02T13:35:48Z'
+        updatedAt: '2026-02-17T14:51:39Z'
+        parameters:
+          asset_filter: ''
+          end_date: ''
+          group_by: MONTH
+          query_by: ''
+          start_date: ''
+          timespan: null
+        metadata:
+          available_group_by:
+          - DAY
+          - WEEK
+          - MONTH
+          - ASSET_PRESENCE
+          - BUS_TYPE
+          - inputType: string
+            name: CUSTOM_PROPERTY
+          - MODEL_NAME
+          - SUPPORTS_SELF_CALIBRATION
+          - SYSTEM_CONNECTION
+          - VENDOR_NAME
+          - WORKSPACE
+          default_filter:
+            Timespan:
+            - queryOperandUnit: DAYS
+              queryOperandValue: 365
+              queryOperator: LESS_THAN_OR_EQUAL
+          default_group_by: MONTH
+          namespaces:
+          - ni-assetmanager
+          onlyCalibratedAssets: true
+      - path: _shared/reports/Connection History.ipynb
+        createdAt: '2026-09-02T13:35:48Z'
+        updatedAt: '2026-02-17T14:51:39Z'
+        parameters:
+          asset_filter: ''
+          end_date: ''
+          group_by: DAY
+          query_by: ''
+          start_date: ''
+          timespan: null
+        metadata:
+          available_group_by:
+          - DAY
+          - WEEK
+          - MONTH
+          - ASSET_PRESENCE
+          - BUS_TYPE
+          - inputType: string
+            name: CUSTOM_PROPERTY
+          - MODEL_NAME
+          - SUPPORTS_ANY_CALIBRATION
+          - SUPPORTS_EXTERNAL_CALIBRATION
+          - SUPPORTS_SELF_CALIBRATION
+          - SYSTEM_CONNECTION
+          - VENDOR_NAME
+          - WORKSPACE
+          default_filter:
+            Timespan:
+            - queryOperandUnit: DAYS
+              queryOperandValue: 30
+              queryOperator: LESS_THAN_OR_EQUAL
+          default_group_by: DAY
+          namespaces:
+          - ni-assetmanager
+          onlyCalibratedAssets: false
+      - path: _shared/reports/Failure Pareto - Results.ipynb
+        createdAt: '2026-03-23T17:49:06Z'
+        updatedAt: '2026-03-23T17:49:06Z'
+        parameters:
+          group_by: Part Number
+          products_filter: ''
+          results_filter: startedWithin <= "30.0:0:0"
+        metadata:
+          namespaces:
+          - ni-testmanagement
+          outputs:
+          - display_name: Failure Pareto - Results
+            id: failure_pareto_results_graph
+            type: data_frame
+          parameters:
+          - display_name: Group By
+            id: group_by
+            options:
+            - Day
+            - System
+            - Test Program
+            - Operator
+            - Part Number
+            - Workspace
+            type: string
+          - default_display:
+              products_filter: []
+              results_filter:
+              - queryOperandUnit: DAYS
+                queryOperandValue: 30
+                queryOperator: LESS_THAN_OR_EQUAL
+                queryOperatorName: startedWithin
+            display_name: Query by
+            id: results_filter
+            type: test_monitor_result_query
+          version: 2
+      - path: _shared/reports/Failure Pareto - Steps.ipynb
+        createdAt: '2026-03-23T17:49:06Z'
+        updatedAt: '2026-03-23T17:49:06Z'
+        parameters:
+          group_by: Path
+          products_filter: ''
+          results_filter: startedWithin <= "30.0:0:0"
+        metadata:
+          namespaces:
+          - ni-testmanagement
+          outputs:
+          - display_name: Failure Pareto - Steps
+            id: failure_pareto_steps_graph
+            type: data_frame
+          parameters:
+          - display_name: Group By
+            id: group_by
+            options:
+            - Path
+            type: string
+          - default_display:
+              products_filter: []
+              results_filter:
+              - queryOperandUnit: DAYS
+                queryOperandValue: 30
+                queryOperator: LESS_THAN_OR_EQUAL
+                queryOperatorName: startedWithin
+            display_name: Query by
+            id: results_filter
+            type: test_monitor_result_query
+          version: 2
+      - path: _shared/reports/Failure Rate.ipynb
+        createdAt: '2026-03-23T17:49:06Z'
+        updatedAt: '2026-03-23T17:49:06Z'
+        parameters:
+          group_by: Day
+          products_filter: ''
+          results_filter: startedWithin <= "30.0:0:0"
+        metadata:
+          namespaces:
+          - ni-testmanagement
+          outputs:
+          - display_name: Failure Rate
+            id: failure_rate_graph
+            type: data_frame
+          parameters:
+          - display_name: Group By
+            id: group_by
+            options:
+            - Day
+            - System
+            - Test Program
+            - Operator
+            - Part Number
+            - Workspace
+            type: string
+          - default_display:
+              products_filter: []
+              results_filter:
+              - queryOperandUnit: DAYS
+                queryOperandValue: 30
+                queryOperator: LESS_THAN_OR_EQUAL
+                queryOperatorName: startedWithin
+            display_name: Query by
+            id: results_filter
+            type: test_monitor_result_query
+          version: 2
+      - path: _shared/reports/First Pass Yield.ipynb
+        createdAt: '2026-03-23T17:49:06Z'
+        updatedAt: '2026-03-23T17:49:06Z'
+        parameters:
+          group_by: Day
+          products_filter: ''
+          results_filter: startedWithin <= "30.0:0:0"
+        metadata:
+          namespaces:
+          - ni-testmanagement
+          outputs:
+          - display_name: First Pass Yield
+            id: first_pass_yield_graph
+            type: data_frame
+          parameters:
+          - display_name: Group By
+            id: group_by
+            options:
+            - Day
+            - System
+            - Test Program
+            - Operator
+            - Part Number
+            - Workspace
+            type: string
+          - default_display:
+              products_filter: []
+              results_filter:
+              - queryOperandUnit: DAYS
+                queryOperandValue: 30
+                queryOperator: LESS_THAN_OR_EQUAL
+                queryOperatorName: startedWithin
+            display_name: Query by
+            id: results_filter
+            type: test_monitor_result_query
+          version: 2
+      - path: _shared/reports/OEE Availability.ipynb
+        createdAt: '2026-03-23T17:49:06Z'
+        updatedAt: '2026-03-23T17:49:06Z'
+        parameters:
+          group_by: Day
+          products_filter: ''
+          results_filter: startedWithin <= "30.0:0:0"
+        metadata:
+          namespaces:
+          - ni-testmanagement
+          outputs:
+          - display_name: Availability
+            id: availability_graph
+            type: data_frame
+          parameters:
+          - display_name: Group By
+            id: group_by
+            options:
+            - Day
+            - System
+            - Test Program
+            - Operator
+            - Part Number
+            - Workspace
+            type: string
+          - default_display:
+              products_filter: []
+              results_filter:
+              - queryOperandUnit: DAYS
+                queryOperandValue: 30
+                queryOperator: LESS_THAN_OR_EQUAL
+                queryOperatorName: startedWithin
+            display_name: Query by
+            id: results_filter
+            type: test_monitor_result_query
+          version: 2
+      - path: _shared/reports/OEE Health V1.ipynb
+        createdAt: '2026-03-23T17:49:06Z'
+        updatedAt: '2026-03-23T17:49:06Z'
+        parameters:
+          group_by: Day
+          products_filter: ''
+          results_filter: startedWithin <= "30.0:0:0"
+        metadata:
+          available_group_by:
+          - Day
+          - System
+          - Test Program
+          - Operator
+          - Part Number
+          - Workspace
+          namespaces:
+          - ni-testmanagement
+          products_filter: []
+          results_filter:
+          - queryOperandUnit: DAYS
+            queryOperandValue: 30
+            queryOperator: LESS_THAN_OR_EQUAL
+            queryOperatorName: startedWithin
+      - path: _shared/reports/OEE Health.ipynb
+        createdAt: '2026-03-23T17:49:06Z'
+        updatedAt: '2026-03-23T17:49:06Z'
+        parameters:
+          group_by: Day
+          products_filter: ''
+          results_filter: startedWithin <= "30.0:0:0"
+        metadata:
+          namespaces:
+          - ni-testmanagement
+          outputs:
+          - display_name: Availability
+            id: availability_graph
+            type: data_frame
+          - display_name: Availability
+            id: availability_scalar
+            type: scalar
+          - display_name: Performance
+            id: performance_graph
+            type: data_frame
+          - display_name: Performance
+            id: performance_scalar
+            type: scalar
+          - display_name: Quality
+            id: quality_graph
+            type: data_frame
+          - display_name: Quality
+            id: quality_scalar
+            type: scalar
+          - display_name: Health
+            id: health_graph
+            type: data_frame
+          - display_name: Health
+            id: health_scalar
+            type: scalar
+          - display_name: Combined
+            id: combined_graph
+            type: data_frame
+          parameters:
+          - display_name: Group By
+            id: group_by
+            options:
+            - Day
+            - System
+            - Test Program
+            - Operator
+            - Part Number
+            - Workspace
+            type: string
+          - default_display:
+              products_filter: []
+              results_filter:
+              - queryOperandUnit: DAYS
+                queryOperandValue: 30
+                queryOperator: LESS_THAN_OR_EQUAL
+                queryOperatorName: startedWithin
+            display_name: Query by
+            id: results_filter
+            type: test_monitor_result_query
+          version: 2
+      - path: _shared/reports/OEE Performance.ipynb
+        createdAt: '2026-03-23T17:49:06Z'
+        updatedAt: '2026-03-23T17:49:06Z'
+        parameters:
+          group_by: Day
+          products_filter: ''
+          results_filter: startedWithin <= "30.0:0:0"
+        metadata:
+          namespaces:
+          - ni-testmanagement
+          outputs:
+          - display_name: Performance
+            id: performance_graph
+            type: data_frame
+          parameters:
+          - display_name: Group By
+            id: group_by
+            options:
+            - Day
+            - System
+            - Test Program
+            - Operator
+            - Part Number
+            - Workspace
+            type: string
+          - default_display:
+              products_filter: []
+              results_filter:
+              - queryOperandUnit: DAYS
+                queryOperandValue: 30
+                queryOperator: LESS_THAN_OR_EQUAL
+                queryOperatorName: startedWithin
+            display_name: Query by
+            id: results_filter
+            type: test_monitor_result_query
+          version: 2
+      - path: _shared/reports/OEE Quality.ipynb
+        createdAt: '2026-03-23T17:49:06Z'
+        updatedAt: '2026-03-23T17:49:06Z'
+        parameters:
+          group_by: Day
+          products_filter: ''
+          results_filter: startedWithin <= "30.0:0:0"
+        metadata:
+          namespaces:
+          - ni-testmanagement
+          outputs:
+          - display_name: Quality
+            id: quality_graph
+            type: data_frame
+          parameters:
+          - display_name: Group By
+            id: group_by
+            options:
+            - Day
+            - System
+            - Test Program
+            - Operator
+            - Part Number
+            - Workspace
+            type: string
+          - default_display:
+              products_filter: []
+              results_filter:
+              - queryOperandUnit: DAYS
+                queryOperandValue: 30
+                queryOperator: LESS_THAN_OR_EQUAL
+                queryOperatorName: startedWithin
+            display_name: Query by
+            id: results_filter
+            type: test_monitor_result_query
+          version: 2
+      - path: _shared/reports/Pass Rate.ipynb
+        createdAt: '2026-03-23T17:49:06Z'
+        updatedAt: '2026-03-23T17:49:06Z'
+        parameters:
+          group_by: Day
+          products_filter: ''
+          results_filter: startedWithin <= "30.0:0:0"
+        metadata:
+          namespaces:
+          - ni-testmanagement
+          outputs:
+          - display_name: Pass Rate
+            id: pass_rate_graph
+            type: data_frame
+          parameters:
+          - display_name: Group By
+            id: group_by
+            options:
+            - Day
+            - System
+            - Test Program
+            - Operator
+            - Part Number
+            - Workspace
+            type: string
+          - default_display:
+              products_filter: []
+              results_filter:
+              - queryOperandUnit: DAYS
+                queryOperandValue: 30
+                queryOperator: LESS_THAN_OR_EQUAL
+                queryOperatorName: startedWithin
+            display_name: Query by
+            id: results_filter
+            type: test_monitor_result_query
+          version: 2
+      - path: _shared/reports/Process Capability.ipynb
+        createdAt: '2026-03-23T17:49:06Z'
+        updatedAt: '2026-03-23T17:49:06Z'
+        parameters:
+          channels:
+          - {}
+        metadata:
+          namespaces:
+          - ni-testmanagement-parametric-data-statistics
+          outputs:
+          - display_name: Cpk
+            id: cpk
+            type: data_frame
+          - display_name: Cp
+            id: cp
+            type: data_frame
+          parameters:
+            channels:
+            - {}
+          version: 2
+      - path: _shared/reports/System Utilization.ipynb
+        createdAt: '2026-03-23T17:49:06Z'
+        updatedAt: '2026-03-23T17:49:06Z'
+        parameters:
+          group_by: System
+          products_filter: ''
+          results_filter: startedWithin <= "30.0:0:0"
+        metadata:
+          namespaces:
+          - ni-testmanagement
+          outputs:
+          - display_name: System Utilization
+            id: system_utilization_graph
+            type: data_frame
+          parameters:
+          - display_name: Group By
+            id: group_by
+            options:
+            - Day
+            - System
+            - Test Program
+            - Operator
+            - Part Number
+            - Workspace
+            type: string
+          - default_display:
+              products_filter: []
+              results_filter:
+              - queryOperandUnit: DAYS
+                queryOperandValue: 30
+                queryOperator: LESS_THAN_OR_EQUAL
+                queryOperatorName: startedWithin
+            display_name: Query by
+            id: results_filter
+            type: test_monitor_result_query
+          version: 2
+      - path: _shared/reports/Test Times.ipynb
+        createdAt: '2026-03-23T17:49:06Z'
+        updatedAt: '2026-03-23T17:49:06Z'
+        parameters:
+          group_by: None
+          products_filter: ''
+          results_filter: startedWithin <= "30.0:0:0"
+        metadata:
+          namespaces:
+          - ni-testmanagement
+          outputs:
+          - display_name: Elapsed Time
+            id: test_times_graph
+            type: data_frame
+          parameters:
+          - display_name: Group By
+            id: group_by
+            options:
+            - None
+            - Day
+            - System
+            - Test Program
+            - Operator
+            - Part Number
+            - Workspace
+            type: string
+          - default_display:
+              products_filter: []
+              results_filter:
+              - queryOperandUnit: DAYS
+                queryOperandValue: 30
+                queryOperator: LESS_THAN_OR_EQUAL
+                queryOperatorName: startedWithin
+            display_name: Query by
+            id: results_filter
+            type: test_monitor_result_query
+          version: 2
+      - path: _shared/reports/Throughput.ipynb
+        createdAt: '2026-03-23T17:49:06Z'
+        updatedAt: '2026-03-23T17:49:06Z'
+        parameters:
+          group_by: Day
+          products_filter: ''
+          results_filter: startedWithin <= "30.0:0:0"
+        metadata:
+          namespaces:
+          - ni-testmanagement
+          outputs:
+          - display_name: Throughput
+            id: throughput_graph
+            type: data_frame
+          parameters:
+          - display_name: Group By
+            id: group_by
+            options:
+            - Day
+            - System
+            - Test Program
+            - Operator
+            - Part Number
+            - Workspace
+            type: string
+          - default_display:
+              products_filter: []
+              results_filter:
+              - queryOperandUnit: DAYS
+                queryOperandValue: 30
+                queryOperator: LESS_THAN_OR_EQUAL
+                queryOperatorName: startedWithin
+            display_name: Query by
+            id: results_filter
+            type: test_monitor_result_query
+          version: 2
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source

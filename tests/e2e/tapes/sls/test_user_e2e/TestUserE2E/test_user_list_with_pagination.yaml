@@ -1,0 +1,37 @@
+exchanges:
+- request: POST /niuser/v1/users/query
+  body:
+    take: 5
+    sortby: firstName
+    order: ascending
+    filter: status = "active"
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      continuationToken: null
+      users:
+      - acceptedToS: true
+        created: '2026-09-02T20:37:19.115Z'
+        email: e2e-user@example.invalid
+        entitlements:
+          entitled: 'no'
+          entitlements: []
+          evaluation:
+            expiresOn: null
+            used: false
+          expiresOn: null
+        firstName: Test
+        id: 00000000-0000-4000-8000-000000000001
+        keywords: []
+        lastName: User
+        login: e2e-user
+        niuaId: e2e-user
+        orgId: 8ef9d741-74fe-4dc6-b343-0c4ba4c5807f
+        phone: null
+        policies:
+        - add94bfd-0c0f-4ffe-a959-c6848c32956b
+        properties: {}
+        status: active
+        updated: '2026-11-20T19:20:46.415Z'
+  note: VM and user metadata replaced with synthetic values.

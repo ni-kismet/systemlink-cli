@@ -1,0 +1,12 @@
+exchanges:
+- request: GET /nitestmonitor/v2/results/nonexistent-result-id-e2e-12345
+  response:
+    status: 404
+    contentType: application/json
+    body:
+      error:
+        name: SkylineWebServices.NotFound
+        code: -252217
+        message: The requested URI was not found.
+        args: []
+        innerErrors: []

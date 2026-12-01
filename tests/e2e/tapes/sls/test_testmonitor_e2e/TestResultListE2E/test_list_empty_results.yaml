@@ -1,0 +1,16 @@
+exchanges:
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    take: 1
+    returnCount: true
+    descending: true
+    filter: programName.Contains(@0)
+    substitutions:
+    - nonexistent-program-e2e-99999
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results: []
+      continuationToken: null
+      totalCount: 0

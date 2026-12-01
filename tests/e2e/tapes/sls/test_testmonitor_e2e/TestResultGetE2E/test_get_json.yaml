@@ -1,0 +1,139 @@
+exchanges:
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    take: 1
+    returnCount: true
+    descending: true
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results:
+      - status:
+          statusType: FAILED
+          statusName: null
+        startedAt: '2026-09-03T18:24:38.736Z'
+        updatedAt: '2026-09-03T18:25:40.22513Z'
+        programName: Mobile Device Test.seq
+        id: 0cfda668-029c-45f9-b218-ded24c3f6f1c
+        systemId: e2e-inventory-system
+        hostName: WIN-E2E
+        operator: e2e-operator
+        partNumber: null
+        serialNumber: e2e-device-serial
+        totalTimeInSeconds: 3.6912789
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:24:38.7360000Z'
+        fileIds:
+        - 6a99bb6b4b069ed30a8c7b1f
+        - 6a99bb6d4b069ed30a8c7b20
+        - 6a99bb6d4b069ed30a8c7b21
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 0
+          FAILED: 3
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      continuationToken: MGNmZGE2NjgtMDI5Yy00NWY5LWIyMTgtZGVkMjRjM2Y2ZjFj
+      totalCount: 20
+  note: Machine and operator identifiers replaced with synthetic values.
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    take: 1
+    descending: true
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results:
+      - status:
+          statusType: FAILED
+          statusName: null
+        startedAt: '2026-09-03T18:24:38.736Z'
+        updatedAt: '2026-09-03T18:25:40.22513Z'
+        programName: Mobile Device Test.seq
+        id: 0cfda668-029c-45f9-b218-ded24c3f6f1c
+        systemId: e2e-inventory-system
+        hostName: WIN-E2E
+        operator: e2e-operator
+        partNumber: null
+        serialNumber: e2e-device-serial
+        totalTimeInSeconds: 3.6912789
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:24:38.7360000Z'
+        fileIds:
+        - 6a99bb6b4b069ed30a8c7b1f
+        - 6a99bb6d4b069ed30a8c7b20
+        - 6a99bb6d4b069ed30a8c7b21
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 0
+          FAILED: 3
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      continuationToken: MGNmZGE2NjgtMDI5Yy00NWY5LWIyMTgtZGVkMjRjM2Y2ZjFj
+  note: Machine and operator identifiers replaced with synthetic values.
+- request: GET /nitestmonitor/v2/results/0cfda668-029c-45f9-b218-ded24c3f6f1c
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      status:
+        statusType: FAILED
+        statusName: null
+      startedAt: '2026-09-03T18:24:38.736Z'
+      updatedAt: '2026-09-03T18:25:40.22513Z'
+      programName: Mobile Device Test.seq
+      id: 0cfda668-029c-45f9-b218-ded24c3f6f1c
+      systemId: e2e-inventory-system
+      hostName: WIN-E2E
+      operator: e2e-operator
+      partNumber: null
+      serialNumber: e2e-device-serial
+      totalTimeInSeconds: 3.6912789
+      keywords: []
+      properties:
+        nitmSource: niteststand
+        nitmProcessModel: Sequential
+        nitmTestSocketCount: '1'
+        nitmTestStandStartTime: '2026-09-03T18:24:38.7360000Z'
+      fileIds:
+      - 6a99bb6b4b069ed30a8c7b1f
+      - 6a99bb6d4b069ed30a8c7b20
+      - 6a99bb6d4b069ed30a8c7b21
+      statusTypeSummary:
+        LOOPING: 0
+        SKIPPED: 0
+        CUSTOM: 0
+        DONE: 3
+        PASSED: 0
+        FAILED: 3
+        RUNNING: 0
+        WAITING: 0
+        TERMINATED: 0
+        ERRORED: 0
+        TIMED_OUT: 0
+      workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+  note: Machine and operator identifiers replaced with synthetic values.

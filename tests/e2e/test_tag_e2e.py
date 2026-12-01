@@ -70,6 +70,7 @@ class TestTagE2E:
                 )
                 cli_helper.assert_success(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_tag_list_basic(
         self, cli_runner: Any, cli_helper: Any, configured_workspace: str
     ) -> None:
@@ -82,15 +83,17 @@ class TestTagE2E:
         tags = cli_helper.get_json_output(result)
         assert isinstance(tags, list)
 
+    @pytest.mark.e2e_sls_replay
     def test_tag_list_with_filter(
-        self, cli_runner: Any, cli_helper: Any, configured_workspace: str
+        self, cli_runner: Any, cli_helper: Any, configured_workspace: str, e2e_unique_id: str
     ) -> None:
         """Test tag listing with path filter."""
-        unique_id = uuid.uuid4().hex[:8]
+        unique_id = e2e_unique_id
         tag_path_prefix = f"e2e.test.filter.{unique_id}"
         tag_path1 = f"{tag_path_prefix}.tag1"
         tag_path2 = f"{tag_path_prefix}.tag2"
-        tag_path3 = f"e2e.other.{uuid.uuid4().hex[:8]}"
+        tag_path3 = f"e2e.other.{unique_id}"
+        created = []
 
         try:
             # Create test tags
@@ -106,6 +109,7 @@ class TestTagE2E:
                         configured_workspace,
                     ]
                 )
+                created.append(path)
 
             # List with filter, retrying to account for eventual consistency in indexing
             tags = []
@@ -149,18 +153,21 @@ class TestTagE2E:
 
         finally:
             # Cleanup
-            for path in [tag_path1, tag_path2, tag_path3]:
-                cli_runner(
-                    ["tag", "delete", path, "--workspace", configured_workspace],
+            for path in created:
+                result = cli_runner(
+                    ["tag", "delete", path, "--workspace", configured_workspace, "--yes"],
                     check=False,
                 )
+                cli_helper.assert_success(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_tag_list_with_keywords(
-        self, cli_runner: Any, cli_helper: Any, configured_workspace: str
+        self, cli_runner: Any, cli_helper: Any, configured_workspace: str, e2e_unique_id: str
     ) -> None:
         """Test tag listing with keyword filter."""
-        tag_path = f"e2e.test.keywords.{uuid.uuid4().hex[:8]}"
-        keyword = f"e2e-test-{uuid.uuid4().hex[:8]}"
+        tag_path = f"e2e.test.keywords.{e2e_unique_id}"
+        keyword = f"e2e-test-{e2e_unique_id}"
+        created = False
 
         try:
             # Create tag with keyword
@@ -178,6 +185,7 @@ class TestTagE2E:
                 ]
             )
             cli_helper.assert_success(result)
+            created = True
 
             # Give server time to index
             time.sleep(1)
@@ -204,11 +212,14 @@ class TestTagE2E:
 
         finally:
             # Cleanup
-            cli_runner(
-                ["tag", "delete", tag_path, "--workspace", configured_workspace],
-                check=False,
-            )
+            if created:
+                result = cli_runner(
+                    ["tag", "delete", tag_path, "--workspace", configured_workspace, "--yes"],
+                    check=False,
+                )
+                cli_helper.assert_success(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_tag_list_table_format(
         self, cli_runner: Any, cli_helper: Any, configured_workspace: str
     ) -> None:
@@ -232,11 +243,13 @@ class TestTagE2E:
         assert "Path" in result.stdout
         assert "Type" in result.stdout
 
+    @pytest.mark.e2e_sls_replay
     def test_tag_create_with_keywords_and_properties(
-        self, cli_runner: Any, cli_helper: Any, configured_workspace: str
+        self, cli_runner: Any, cli_helper: Any, configured_workspace: str, e2e_unique_id: str
     ) -> None:
         """Test creating tag with keywords and properties."""
-        tag_path = f"e2e.test.metadata.{uuid.uuid4().hex[:8]}"
+        tag_path = f"e2e.test.metadata.{e2e_unique_id}"
+        created = False
 
         try:
             result = cli_runner(
@@ -257,6 +270,7 @@ class TestTagE2E:
                 ]
             )
             cli_helper.assert_success(result)
+            created = True
             assert "Tag created" in result.stdout
 
             # Verify tag details
@@ -269,16 +283,20 @@ class TestTagE2E:
             assert "owner" in result.stdout
 
         finally:
-            cli_runner(
-                ["tag", "delete", tag_path, "--workspace", configured_workspace],
-                check=False,
-            )
+            if created:
+                result = cli_runner(
+                    ["tag", "delete", tag_path, "--workspace", configured_workspace, "--yes"],
+                    check=False,
+                )
+                cli_helper.assert_success(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_tag_update_metadata(
-        self, cli_runner: Any, cli_helper: Any, configured_workspace: str
+        self, cli_runner: Any, cli_helper: Any, configured_workspace: str, e2e_unique_id: str
     ) -> None:
         """Test updating tag keywords and properties."""
-        tag_path = f"e2e.test.update.{uuid.uuid4().hex[:8]}"
+        tag_path = f"e2e.test.update.{e2e_unique_id}"
+        created = False
 
         try:
             # Create tag
@@ -296,6 +314,7 @@ class TestTagE2E:
                 ]
             )
             cli_helper.assert_success(result)
+            created = True
 
             # Update keywords
             result = cli_runner(
@@ -327,16 +346,20 @@ class TestTagE2E:
             cli_helper.assert_success(result)
 
         finally:
-            cli_runner(
-                ["tag", "delete", tag_path, "--workspace", configured_workspace],
-                check=False,
-            )
+            if created:
+                result = cli_runner(
+                    ["tag", "delete", tag_path, "--workspace", configured_workspace, "--yes"],
+                    check=False,
+                )
+                cli_helper.assert_success(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_tag_type_detection_boolean(
-        self, cli_runner: Any, cli_helper: Any, configured_workspace: str
+        self, cli_runner: Any, cli_helper: Any, configured_workspace: str, e2e_unique_id: str
     ) -> None:
         """Test automatic type detection for boolean values."""
-        tag_path = f"e2e.test.bool.{uuid.uuid4().hex[:8]}"
+        tag_path = f"e2e.test.bool.{e2e_unique_id}"
+        created = False
 
         try:
             # Create STRING tag (to test type detection on set-value)
@@ -352,6 +375,7 @@ class TestTagE2E:
                 ]
             )
             cli_helper.assert_success(result)
+            created = True
 
             # Set boolean value
             result = cli_runner(
@@ -373,16 +397,20 @@ class TestTagE2E:
             assert "true" in result.stdout.lower()
 
         finally:
-            cli_runner(
-                ["tag", "delete", tag_path, "--workspace", configured_workspace],
-                check=False,
-            )
+            if created:
+                result = cli_runner(
+                    ["tag", "delete", tag_path, "--workspace", configured_workspace, "--yes"],
+                    check=False,
+                )
+                cli_helper.assert_success(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_tag_type_detection_int(
-        self, cli_runner: Any, cli_helper: Any, configured_workspace: str
+        self, cli_runner: Any, cli_helper: Any, configured_workspace: str, e2e_unique_id: str
     ) -> None:
         """Test automatic type detection for integer values."""
-        tag_path = f"e2e.test.int.{uuid.uuid4().hex[:8]}"
+        tag_path = f"e2e.test.int.{e2e_unique_id}"
+        created = False
 
         try:
             result = cli_runner(
@@ -397,6 +425,7 @@ class TestTagE2E:
                 ]
             )
             cli_helper.assert_success(result)
+            created = True
 
             result = cli_runner(
                 [
@@ -415,16 +444,20 @@ class TestTagE2E:
             assert "42" in result.stdout
 
         finally:
-            cli_runner(
-                ["tag", "delete", tag_path, "--workspace", configured_workspace],
-                check=False,
-            )
+            if created:
+                result = cli_runner(
+                    ["tag", "delete", tag_path, "--workspace", configured_workspace, "--yes"],
+                    check=False,
+                )
+                cli_helper.assert_success(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_tag_type_detection_double(
-        self, cli_runner: Any, cli_helper: Any, configured_workspace: str
+        self, cli_runner: Any, cli_helper: Any, configured_workspace: str, e2e_unique_id: str
     ) -> None:
         """Test automatic type detection for double values."""
-        tag_path = f"e2e.test.double.{uuid.uuid4().hex[:8]}"
+        tag_path = f"e2e.test.double.{e2e_unique_id}"
+        created = False
 
         try:
             result = cli_runner(
@@ -439,6 +472,7 @@ class TestTagE2E:
                 ]
             )
             cli_helper.assert_success(result)
+            created = True
 
             result = cli_runner(
                 [
@@ -457,16 +491,20 @@ class TestTagE2E:
             assert "3.14" in result.stdout
 
         finally:
-            cli_runner(
-                ["tag", "delete", tag_path, "--workspace", configured_workspace],
-                check=False,
-            )
+            if created:
+                result = cli_runner(
+                    ["tag", "delete", tag_path, "--workspace", configured_workspace, "--yes"],
+                    check=False,
+                )
+                cli_helper.assert_success(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_tag_special_characters_in_path(
-        self, cli_runner: Any, cli_helper: Any, configured_workspace: str
+        self, cli_runner: Any, cli_helper: Any, configured_workspace: str, e2e_unique_id: str
     ) -> None:
         """Test tag with special characters in path (URL encoding)."""
-        tag_path = f"e2e/test/special-chars/{uuid.uuid4().hex[:8]}"
+        tag_path = f"e2e/test/special-chars/{e2e_unique_id}"
+        created = False
 
         try:
             result = cli_runner(
@@ -481,17 +519,21 @@ class TestTagE2E:
                 ]
             )
             cli_helper.assert_success(result)
+            created = True
 
             result = cli_runner(["tag", "get", tag_path, "--workspace", configured_workspace])
             cli_helper.assert_success(result)
             assert tag_path in result.stdout
 
         finally:
-            cli_runner(
-                ["tag", "delete", tag_path, "--workspace", configured_workspace],
-                check=False,
-            )
+            if created:
+                result = cli_runner(
+                    ["tag", "delete", tag_path, "--workspace", configured_workspace, "--yes"],
+                    check=False,
+                )
+                cli_helper.assert_success(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_tag_pagination(
         self, cli_runner: Any, cli_helper: Any, configured_workspace: str
     ) -> None:
@@ -515,6 +557,7 @@ class TestTagE2E:
         assert isinstance(tags, list)
         assert len(tags) <= 5
 
+    @pytest.mark.e2e_sls_replay
     def test_tag_error_handling_invalid_path(
         self, cli_runner: Any, cli_helper: Any, configured_workspace: str
     ) -> None:
@@ -526,16 +569,13 @@ class TestTagE2E:
                 "nonexistent.tag.path.12345",
                 "--workspace",
                 configured_workspace,
-                "--format",
-                "json",
             ],
             check=False,
         )
         cli_helper.assert_failure(result)
 
-    def test_tag_error_handling_invalid_type(
-        self, cli_runner: Any, cli_helper: Any, configured_workspace: str
-    ) -> None:
+    @pytest.mark.e2e_no_server
+    def test_tag_error_handling_invalid_type(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test error handling for invalid tag type."""
         result = cli_runner(
             [
@@ -544,8 +584,6 @@ class TestTagE2E:
                 f"e2e.test.invalid.{uuid.uuid4().hex[:8]}",
                 "--type",
                 "INVALID_TYPE",
-                "--workspace",
-                configured_workspace,
             ],
             check=False,
         )
@@ -567,11 +605,13 @@ class TestTagE2E:
         )
         cli_helper.assert_failure(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_tag_get_value_without_value(
-        self, cli_runner: Any, cli_helper: Any, configured_workspace: str
+        self, cli_runner: Any, cli_helper: Any, configured_workspace: str, e2e_unique_id: str
     ) -> None:
         """Test getting value from tag that has no current value."""
-        tag_path = f"e2e.test.novalue.{uuid.uuid4().hex[:8]}"
+        tag_path = f"e2e.test.novalue.{e2e_unique_id}"
+        created = False
 
         try:
             # Create tag without setting value
@@ -587,6 +627,7 @@ class TestTagE2E:
                 ]
             )
             cli_helper.assert_success(result)
+            created = True
 
             # Try to get value - should return "No value found" or empty JSON
             result = cli_runner(
@@ -601,11 +642,14 @@ class TestTagE2E:
             )
 
         finally:
-            cli_runner(
-                ["tag", "delete", tag_path, "--workspace", configured_workspace],
-                check=False,
-            )
+            if created:
+                result = cli_runner(
+                    ["tag", "delete", tag_path, "--workspace", configured_workspace, "--yes"],
+                    check=False,
+                )
+                cli_helper.assert_success(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_tag_list_format_json_no_pagination(
         self, cli_runner: Any, cli_helper: Any, configured_workspace: str
     ) -> None:

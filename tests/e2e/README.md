@@ -173,6 +173,8 @@ then select the desired tests with `--e2e-platform sls`. Record sequentially,
 inspect the resulting tapes for sensitive data, and replay them before committing.
 Use the same workspace configuration for replay as for recording; the recorded
 requests and responses are specific to that workspace.
+Replace sensitive values consistently in recorded requests and responses, and
+add an exchange `note` explaining each edit.
 The default mode is `live`; SLE and migration E2E configuration is unchanged.
 
 ```bash
