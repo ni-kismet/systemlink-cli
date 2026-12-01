@@ -336,11 +336,134 @@ def test_keyring_read_and_delete_errors(monkeypatch: Any) -> None:
     with pytest.raises(credentials.CredentialStoreError, match="Could not read"):
         credentials.get_credential("profile-id", "api-key")
 
+    backend.get_password.side_effect = None
+    backend.get_password.return_value = None
     backend.delete_password.side_effect = keyring.errors.PasswordDeleteError()
     credentials.delete_credential("profile-id", "api-key")
     backend.delete_password.side_effect = RuntimeError("backend delete failure")
     with pytest.raises(credentials.CredentialStoreError, match="Could not delete"):
         credentials.delete_credential("profile-id", "api-key")
+
+
+@pytest.mark.parametrize("system", ["Windows", "Linux"])
+def test_keyring_read_failure_suggests_recovery(monkeypatch: Any, system: str) -> None:
+    """An inaccessible store gives actionable guidance without exposing backend details."""
+    backend = MagicMock()
+    backend.get_password.side_effect = RuntimeError("sensitive backend details")
+    monkeypatch.setattr(credentials.platform, "system", lambda: system)
+    monkeypatch.setattr(credentials, "_get_keyring_module", lambda: backend)
+    credentials._cached_get.cache_clear()
+
+    with pytest.raises(credentials.CredentialStoreError) as error:
+        credentials.get_credential("profile-id", "api-key")
+
+    assert "SLCLI_API_KEY" in str(error.value)
+    assert "sensitive backend details" not in str(error.value)
+    assert ("Credential Manager" if system == "Windows" else "Secret Service") in str(error.value)
+
+
+@pytest.mark.parametrize("system", ["Windows", "Linux"])
+def test_keyring_initialization_failure_suggests_recovery(monkeypatch: Any, system: str) -> None:
+    """Backend initialization failure suggests a usable alternative."""
+    import keyring
+
+    monkeypatch.setattr(credentials.platform, "system", lambda: system)
+    monkeypatch.setattr(keyring, "get_keyring", MagicMock(side_effect=RuntimeError("unavailable")))
+
+    with pytest.raises(credentials.CredentialStoreUnavailable) as error:
+        credentials._get_keyring_module()
+
+    assert "--credential-store file" in str(error.value)
+    assert "SLCLI_API_KEY" in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("system", "operation"),
+    [
+        ("Windows", "api-key"),
+        ("Linux", "api-key"),
+        ("Windows", "legacy"),
+        ("Linux", "legacy"),
+        ("Windows", "windows-generation"),
+        ("Windows", "windows-pointer"),
+    ],
+)
+@pytest.mark.parametrize("read_fails", [False, True])
+def test_keyring_delete_error_does_not_claim_inaccessible_item_removed(
+    monkeypatch: Any, system: str, operation: str, read_fails: bool
+) -> None:
+    """A failed delete is not treated as missing when the item remains or cannot be read."""
+    import keyring.errors
+
+    backend = MagicMock()
+    backend.errors = keyring.errors
+    backend.delete_password.side_effect = keyring.errors.PasswordDeleteError("access denied")
+    if operation in ("windows-pointer", "windows-generation"):
+        pointer = (
+            '{"active": "generation", "pending": []}'
+            if operation == "windows-generation"
+            else '{"active": null, "pending": []}'
+        )
+        backend.get_password.side_effect = (
+            [pointer, RuntimeError("read denied")] if read_fails else [pointer, "still present"]
+        )
+    elif read_fails:
+        backend.get_password.side_effect = RuntimeError("read denied")
+    else:
+        backend.get_password.return_value = "still present"
+    monkeypatch.setattr(credentials.platform, "system", lambda: system)
+    monkeypatch.setattr(credentials, "_get_keyring_module", lambda: backend)
+
+    with pytest.raises(credentials.CredentialStoreError):
+        if operation == "legacy":
+            credentials._delete_legacy_pkce_account("PKCE:dev:access-token")
+        elif operation == "windows-generation":
+            credentials.delete_credential("profile-id", "pkce")
+        elif operation == "windows-pointer":
+            credentials.delete_credential("profile-id", "pkce")
+        else:
+            credentials.delete_credential("profile-id", "api-key")
+
+
+def test_windows_failed_pkce_delete_invalidates_cached_fields(monkeypatch: Any) -> None:
+    """A partial deletion does not leave removed token fields in the process cache."""
+    import keyring.errors
+
+    backend = MagicMock()
+    backend.errors = keyring.errors
+    pointer = credentials.credential_account("profile-id", "pkce:active")
+    access = credentials.credential_account("profile-id", "pkce:generation:access-token")
+    refresh = credentials.credential_account("profile-id", "pkce:generation:refresh-token")
+    values = {
+        pointer: '{"active": "generation", "pending": []}',
+        access: '"access"',
+        refresh: '"refresh"',
+    }
+
+    def get_password(_service: str, account: str) -> str | None:
+        return values.get(account)
+
+    def delete_password(_service: str, account: str) -> None:
+        if account == refresh:
+            raise keyring.errors.PasswordDeleteError("access denied")
+        values.pop(account, None)
+
+    backend.get_password.side_effect = get_password
+    backend.delete_password.side_effect = delete_password
+    monkeypatch.setattr(credentials.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(credentials, "_get_keyring_module", lambda: backend)
+    credentials._cached_get.cache_clear()
+    assert json.loads(credentials.get_credential("profile-id", "pkce") or "") == {
+        "access-token": "access",
+        "refresh-token": "refresh",
+    }
+
+    with pytest.raises(credentials.CredentialStoreError):
+        credentials.delete_credential("profile-id", "pkce")
+
+    assert json.loads(credentials.get_credential("profile-id", "pkce") or "") == {
+        "refresh-token": "refresh",
+    }
 
 
 def test_keyring_unavailable_on_write(monkeypatch: Any) -> None:

@@ -174,7 +174,8 @@ def _get_keyring_module() -> Any:
         backend = keyring.get_keyring()
     except Exception as exc:
         raise CredentialStoreUnavailable(
-            "No operating-system credential store is available."
+            "No operating-system credential store is available. Check that the store "
+            "is available and unlocked, use --credential-store file, or set SLCLI_API_KEY."
         ) from exc
 
     system = platform.system()
@@ -214,7 +215,11 @@ def _cached_get(profile_id: str, credential: str) -> Optional[str]:
     try:
         return keyring.get_password(KEYRING_SERVICE, credential_account(profile_id, credential))
     except Exception as exc:
-        raise CredentialStoreError("Could not read the credential from the OS store.") from exc
+        store = "Windows Credential Manager" if system == "Windows" else "Linux Secret Service"
+        raise CredentialStoreError(
+            f"Could not read the credential from {store}. "
+            "Check that the store is available and unlocked, or set SLCLI_API_KEY."
+        ) from exc
 
 
 def _find_profile(
@@ -260,6 +265,15 @@ def _windows_pkce_state_value(active: Optional[str], pending: list[str]) -> str:
     return json.dumps({"active": active, "pending": pending})
 
 
+def _delete_keyring_account(keyring: Any, account: str) -> None:
+    """Treat an ambiguous deletion failure as success only if the item is absent."""
+    try:
+        keyring.delete_password(KEYRING_SERVICE, account)
+    except keyring.errors.PasswordDeleteError:
+        if keyring.get_password(KEYRING_SERVICE, account) is not None:
+            raise
+
+
 def _delete_windows_pkce_generation(
     profile_id: str, generation: str, keyring: Any, ignore_errors: bool = False
 ) -> None:
@@ -267,9 +281,7 @@ def _delete_windows_pkce_generation(
     for field in WINDOWS_PKCE_FIELDS:
         account = _windows_pkce_generation_account(profile_id, generation, field)
         try:
-            keyring.delete_password(KEYRING_SERVICE, account)
-        except keyring.errors.PasswordDeleteError:
-            pass
+            _delete_keyring_account(keyring, account)
         except Exception:
             if not ignore_errors:
                 raise
@@ -450,21 +462,16 @@ def delete_credential(profile_id: str, credential: str, store: str = "os") -> No
                     generations.append(generation)
                 for stored_generation in generations:
                     _delete_windows_pkce_generation(profile_id, stored_generation, keyring)
-                try:
-                    keyring.delete_password(KEYRING_SERVICE, active_account)
-                except keyring.errors.PasswordDeleteError:
-                    pass
+                _delete_keyring_account(keyring, active_account)
             else:
-                try:
-                    keyring.delete_password(
-                        KEYRING_SERVICE, credential_account(profile_id, credential)
-                    )
-                except keyring.errors.PasswordDeleteError:
-                    pass
+                _delete_keyring_account(keyring, credential_account(profile_id, credential))
         except Exception as exc:
             raise CredentialStoreError(
-                "Could not delete the credential from the OS store."
+                "Could not delete the credential from the OS store. "
+                "Check that the store is available and unlocked, then retry cleanup."
             ) from exc
+        finally:
+            _cached_get.cache_clear()
     _cached_get.cache_clear()
 
 
@@ -476,11 +483,12 @@ def _delete_legacy_pkce_account(account: str) -> None:
 
     keyring = _get_keyring_module()
     try:
-        keyring.delete_password(KEYRING_SERVICE, account)
-    except keyring.errors.PasswordDeleteError:
-        pass
+        _delete_keyring_account(keyring, account)
     except Exception as exc:
-        raise CredentialStoreError("Could not delete an obsolete PKCE credential.") from exc
+        raise CredentialStoreError(
+            "Could not delete an obsolete PKCE credential. "
+            "Check that the store is available and unlocked, then retry cleanup."
+        ) from exc
 
 
 def delete_legacy_pkce_credentials(profile_name: str, store: str) -> None:
