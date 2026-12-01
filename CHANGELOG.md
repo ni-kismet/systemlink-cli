@@ -2,6 +2,66 @@
 
 <!-- towncrier release notes start -->
 
+## v3.6.0 (2026-12-01)
+
+### Features
+
+- Add workspace resolution and destination system dependency discovery for migration assets. (asset-migration-workspace-resolution)
+
+
+## v3.5.1 (2026-12-01)
+
+### Bug Fixes
+
+- Update Python runtime dependencies. (deps-renovate-python-runtime-dependencies)
+
+### Other Changes
+
+- Fix Renovate `gitIgnoredAuthors` so Renovate keeps rebasing dependency PRs after the fragment bot commits, and remove the unused fallback fragment step and its helper script. (renovate-towncrier-bot)
+
+
+## v3.5.0 (2026-12-01)
+
+### Features
+
+- Add foundational Asset Service discovery support for migrations. (asset-migration-discovery)
+
+
+## v3.4.3 (2026-11-30)
+
+### Bug Fixes
+
+- Update softprops/action-gh-release action to v3.0.4. (deps-renovate-github-actions)
+
+
+## v3.4.2 (2026-11-30)
+
+### Other Changes
+
+- Migration E2E tapes can record and replay binary downloads and multipart uploads, such as feed packages, storing the bytes in files beside the tape. (e2e-replay-files)
+
+
+## v3.4.1 (2026-11-24)
+
+### Other Changes
+
+- Migration E2E tests can record and replay HTTP tapes per side; pre-submit replays the source server. (e2e-replay)
+
+
+## v3.4.0 (2026-11-23)
+
+### Features
+
+- Transfer discovered SLS files and their properties to the mapped destination workspaces in parallel with Test Monitor migration, in batches of up to 256 MiB per workspace, using the pre-allocated destination file IDs. Each batch skips files whose planned IDs already exist on the destination, so resumed runs do not re-upload them. A failed upload is retried once, and a file that still fails is reported without stopping the others.
+  Create migrated test results with intended file IDs and annotate unresolved source IDs. Because the destination always keeps the intended file IDs, no post-transfer reference repair is needed.
+  Mark results COMPLETE once Test Monitor migration succeeds, so a later file transfer failure does not leave them INCOMPLETE. Ambiguous file annotations fail only the affected file rather than stopping unrelated transfers.
+  Save complete discovery before uploading any files so resumed runs reuse the same pre-allocated file IDs. (transfer-files)
+
+### Bug Fixes
+
+- Do not migrate results when file discovery is incomplete. Failed file discovery is retried on resume before a file ID map can be used to create results. (retry-incomplete-file-discovery)
+
+
 ## v3.3.9 (2026-11-20)
 
 ### Bug Fixes
