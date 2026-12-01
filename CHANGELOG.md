@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.6.4 (2026-12-01)
+
+### Other Changes
+
+- Run server-independent and recorded SLS E2E tests without the decommissioned server. (sls-local-e2e)
+
+
 ## v3.6.3 (2026-12-01)
 
 ### Bug Fixes
