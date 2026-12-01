@@ -201,6 +201,7 @@ def register_migrate_command(cli: click.Group) -> None:
 
         Use 'run' to plan and apply, or 'plan' then 'apply' to review discovery
         before writing. Pass --migration-id to 'run' or 'plan' to continue saved work.
+        Press Ctrl+C to stop, or twice to stop immediately.
 
         Test results use mapped file IDs. Unresolved source IDs are omitted and
         recorded in Migration.UnresolvedFileIds. Results stay INCOMPLETE until

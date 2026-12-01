@@ -1,5 +1,6 @@
 """Run migration flows against a Prefect server."""
 
+import logging
 from collections.abc import Generator
 from contextlib import contextmanager
 from typing import List, Optional
@@ -19,6 +20,8 @@ from slcli.migration.flows.migrate import MigrationOutcome, migrate_flow
 from slcli.migration.prefect_server import ManagedPrefectServer
 from slcli.migration.state import MigrationDiscovery, MigrationPlan, MigrationRun
 
+_logger = logging.getLogger("slcli.migration")
+
 
 @contextmanager
 def prefect_server(run: MigrationRun, api_url: Optional[str] = None) -> Generator[str, None, None]:
@@ -32,8 +35,11 @@ def prefect_server(run: MigrationRun, api_url: Optional[str] = None) -> Generato
     if api_url is not None:
         yield api_url
         return
-    with ManagedPrefectServer(run.server_home) as managed_api_url:
-        yield managed_api_url
+    try:
+        with ManagedPrefectServer(run.server_home) as managed_api_url:
+            yield managed_api_url
+    finally:
+        _logger.info("Shutdown: prefect_server=managed")
 
 
 @contextmanager
