@@ -17,6 +17,7 @@ from click.testing import CliRunner, Result
 from slcli import migrate_click
 from slcli.migrate_click import register_migrate_command
 from slcli.migration import command
+from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileTransfer
 from slcli.migration.flows.discover import MigrationDiscovery
 from slcli.migration.flows.migrate import MigrationOutcome
@@ -148,6 +149,7 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
                 workspaces=discovered,
                 files=fake.files_outcome,
                 test_monitor=fake.test_monitor_outcome,
+                feeds=FeedDiscovery(),
             ),
             test_monitor=fake.migration,
             files=FileTransfer(),
@@ -477,7 +479,10 @@ def test_destination_readonly_applies_to_workspace_creation(
         )
         return MigrationOutcome(
             discovery=MigrationDiscovery(
-                workspaces=discovered, files=FileDiscovery(), test_monitor=TEST_MONITOR_DISCOVERY
+                workspaces=discovered,
+                files=FileDiscovery(),
+                test_monitor=TEST_MONITOR_DISCOVERY,
+                feeds=FeedDiscovery(),
             ),
             mapping=mapping,
             test_monitor=fake_discovery.migration,

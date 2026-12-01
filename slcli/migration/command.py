@@ -164,20 +164,23 @@ def _migrate(
         )
         test_monitor = outcome.discovery.test_monitor
         files = outcome.discovery.files
+        feeds = outcome.discovery.feeds
         migration = outcome.test_monitor
         failed = len(failed_items(migration.products)) + len(failed_items(migration.results))
         _logger.info(
-            "Migration completed: products=%d results=%d files=%d failed_workspaces=%s "
-            "failed_file_workspaces=%s failed_items=%d",
+            "Migration completed: products=%d results=%d files=%d feeds_included=%d "
+            "feeds_excluded=%d failed_workspaces=%s failed_file_workspaces=%s failed_items=%d",
             len(test_monitor.products),
             len(test_monitor.results),
             len(files.files),
+            len(feeds.included),
+            len(feeds.feeds) - len(feeds.included),
             [failure.workspace for failure in test_monitor.failures],
             [failure.workspace for failure in files.failures],
             failed,
         )
     click.echo(format_workspace_mapping(outcome.mapping))
-    click.echo(format_summary(test_monitor, files))
+    click.echo(format_summary(test_monitor, files, feeds))
     click.echo(format_migration_summary(migration))
     click.echo(f"Log: {log_path}")
     if _all_workspaces_failed(test_monitor, files):

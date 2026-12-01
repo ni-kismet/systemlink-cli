@@ -124,7 +124,9 @@ def register_migrate_command(cli: click.Group) -> None:
 
         Test results use mapped file IDs. Unresolved source IDs are omitted and
         recorded in the Migration.UnresolvedFileIds property. Results stay
-        INCOMPLETE until Test Monitor migration succeeds.
+        INCOMPLETE until Test Monitor migration succeeds. Feeds and their packages
+        are discovered and planned against destination constraints; the summary
+        lists included feeds, excluded feeds with reasons, and renamed feeds.
         """
         new_run_options = (
             source_profile,
