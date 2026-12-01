@@ -50,10 +50,10 @@ def _newest_first(asset: DiscoveredAsset) -> Tuple[bool, float, str]:
     return (updated_at is None, -updated_at.timestamp() if updated_at else 0.0, asset.id)
 
 
-def source_system_workspaces(
+def map_systems_to_workspaces(
     systems: Iterable[System], workspace_names_by_id: Mapping[str, str]
 ) -> Dict[str, str]:
-    """Return source workspace names indexed by their owning system minion ID.
+    """Return workspace names indexed by system minion ID.
 
     Systems assigned to inaccessible or deleted workspaces are omitted so their
     assets receive the established Default workspace fallback during discovery.

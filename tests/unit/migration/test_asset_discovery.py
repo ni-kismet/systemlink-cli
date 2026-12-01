@@ -3,8 +3,8 @@
 from slcli.migration.assets.client import SourceAsset
 from slcli.migration.assets.discovery import (
     discover_assets,
+    map_systems_to_workspaces,
     plan_assets,
-    source_system_workspaces,
 )
 from slcli.migration.system_client import System
 
@@ -24,9 +24,9 @@ def _asset(asset_id: str, minion_id: str = "minion-1", **overrides: object) -> S
     return SourceAsset.model_validate(asset)
 
 
-def test_source_system_workspaces_resolves_workspace_ids_to_names() -> None:
+def test_map_systems_to_workspaces_resolves_workspace_ids_to_names() -> None:
     """Only systems with an accessible source workspace contribute ownership."""
-    workspaces = source_system_workspaces(
+    workspaces = map_systems_to_workspaces(
         [
             System(id="minion-1", workspace="workspace-1"),
             System(id="minion-2", workspace="missing-workspace"),
