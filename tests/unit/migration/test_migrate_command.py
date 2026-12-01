@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Tuple
 from unittest.mock import MagicMock
 
 import click
@@ -16,7 +16,11 @@ from click.testing import CliRunner, Result
 
 from slcli import migrate_click
 from slcli.migrate_click import register_migrate_command
-from slcli.migration import command, trust
+from slcli.migration import command, orchestration, trust
+from slcli.migration.authorization import (
+    MigrationPermissionReport,
+    PermissionRequirement,
+)
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileTransfer
 from slcli.migration.flows.discover import MigrationDiscovery
 from slcli.migration.flows.migrate import MigrationOutcome
@@ -124,10 +128,26 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
     def prefect_server(run: MigrationRun, api_url: Optional[str]) -> Generator[str, None, None]:
         yield api_url or "http://managed/api"
 
-    def run_migration(run: MigrationRun, api_url: str) -> MigrationOutcome:
+    def run_migration(
+        run: MigrationRun,
+        api_url: str,
+        before_apply: Optional[Callable[[MigrationDiscovery], None]] = None,
+    ) -> MigrationOutcome:
         inputs = run.inputs
         mappings = inputs.workspace_mappings
         workspaces = list(mappings) if mappings is not None else None
+        discovered = discover_workspaces(_named(fake.source_workspaces), workspaces)
+        if fake.test_monitor_outcome is None:
+            raise RuntimeError("discovery failed")
+        if fake.destination_error is not None:
+            raise fake.destination_error
+        migration_discovery = MigrationDiscovery(
+            workspaces=discovered,
+            files=fake.files_outcome,
+            test_monitor=fake.test_monitor_outcome,
+        )
+        if before_apply is not None:
+            before_apply(migration_discovery)
         fake.calls.append(
             {
                 "run": run,
@@ -137,11 +157,6 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
             }
         )
         fake.inputs.append(inputs)
-        discovered = discover_workspaces(_named(fake.source_workspaces), workspaces)
-        if fake.test_monitor_outcome is None:
-            raise RuntimeError("discovery failed")
-        if fake.destination_error is not None:
-            raise fake.destination_error
 
         def create_destination_workspace(name: str) -> Workspace:
             fake.created_destination_workspaces.append(name)
@@ -155,20 +170,85 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
         )
         return MigrationOutcome(
             mapping=mapping,
-            discovery=MigrationDiscovery(
-                workspaces=discovered,
-                files=fake.files_outcome,
-                test_monitor=fake.test_monitor_outcome,
-            ),
+            discovery=migration_discovery,
             test_monitor=fake.migration,
             files=FileTransfer(),
         )
 
+    monkeypatch.setattr(
+        command,
+        "check_migration_permissions",
+        lambda *args: MigrationPermissionReport(source_can_list_all_workspaces=True),
+    )
     monkeypatch.setattr(command, "prefect_server", prefect_server)
     monkeypatch.setattr(command, "run_migration", run_migration)
     monkeypatch.setattr(trust, "certificate_sha256", lambda url: fake.certificates.get(url))
     monkeypatch.setattr(command, "certificate_sha256", lambda url: fake.certificates.get(url))
     return fake
+
+
+def test_missing_permissions_require_confirmation_before_migration(
+    fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A missing permission prevents writes when the user declines to continue."""
+    missing = PermissionRequirement(
+        profile="destination",
+        system="https://destination",
+        workspace="Lab",
+        workspace_id="Lab-id",
+        operation="upload files",
+        action="file:Create",
+    )
+    monkeypatch.setattr(
+        command,
+        "check_migration_permissions",
+        lambda *args: MigrationPermissionReport(
+            missing=(missing,), source_can_list_all_workspaces=True
+        ),
+    )
+    monkeypatch.setattr(command, "is_interactive_environment", lambda: True)
+    monkeypatch.setattr(
+        command.questionary,
+        "confirm",
+        lambda *args, **kwargs: MagicMock(ask=MagicMock(return_value=False)),
+    )
+
+    result = _migrate("--source-profile", "source", "--destination-profile", "destination")
+
+    assert result.exit_code == 1
+    assert "permission=file:Create" in result.output
+    assert "Migration cancelled" in result.output
+    assert fake_discovery.calls == []
+
+
+def test_system_output_removes_url_credentials() -> None:
+    """Preflight output must not expose user information embedded in a system URL."""
+    assert command._safe_system("https://user:secret@example.com:8443/path") == (
+        "https://example.com:8443/path"
+    )
+
+
+def test_preflight_runs_before_incomplete_discovery_is_rejected(
+    fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Report source permission issues even when discovery found inaccessible workspaces."""
+    run = create_migration_run("source", "destination", None, fake_discovery.state_root)
+    discovery = MigrationDiscovery(
+        workspaces=discover_workspaces(_named(["Lab"]), None),
+        files=FileDiscovery(
+            workspaces=("Lab",),
+            failures=(WorkspaceFailure(workspace="Lab", error_type="HTTPError"),),
+        ),
+        test_monitor=TestMonitorDiscovery(workspaces=("Lab",)),
+    )
+    preflighted: List[MigrationDiscovery] = []
+    monkeypatch.setattr(orchestration, "run_discovery", lambda *args: discovery)
+
+    with pytest.raises(click.ClickException, match="Discovery did not produce"):
+        orchestration.run_plan(run, run.read_metadata(), "http://prefect/api", preflighted.append)
+
+    assert preflighted == [discovery]
+    assert not run.plan_path.exists()
 
 
 def test_unknown_mapped_workspace_fails_discovery(fake_discovery: FakeDiscovery) -> None:
@@ -495,16 +575,23 @@ def test_destination_readonly_applies_to_workspace_creation(
         MagicMock(return_value=session),
     )
 
-    def run_migration(run: MigrationRun, api_url: str) -> MigrationOutcome:
+    def run_migration(
+        run: MigrationRun,
+        api_url: str,
+        before_apply: Optional[Callable[[MigrationDiscovery], None]] = None,
+    ) -> MigrationOutcome:
         inputs = run.inputs
         discovered = discover_workspaces([Workspace(id="lab-id", name="Lab")], None)
+        migration_discovery = MigrationDiscovery(
+            workspaces=discovered, files=FileDiscovery(), test_monitor=TEST_MONITOR_DISCOVERY
+        )
+        if before_apply is not None:
+            before_apply(migration_discovery)
         mapping = synchronize_workspaces_task.fn(
             run.migration_id, inputs.destination_profile, discovered, inputs.workspace_mappings
         )
         return MigrationOutcome(
-            discovery=MigrationDiscovery(
-                workspaces=discovered, files=FileDiscovery(), test_monitor=TEST_MONITOR_DISCOVERY
-            ),
+            discovery=migration_discovery,
             mapping=mapping,
             test_monitor=fake_discovery.migration,
             files=FileTransfer(),

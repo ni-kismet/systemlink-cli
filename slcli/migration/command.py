@@ -8,10 +8,13 @@ from typing import Callable, Dict, Optional, Tuple, TypeVar
 from urllib.parse import urlparse
 
 import click
+import questionary
 import requests
 from pydantic import ValidationError
 
 from slcli._version import __version__
+from slcli.cli_utils import is_interactive_environment
+from slcli.migration.authorization import check_migration_permissions
 from slcli.migration.connection import (
     MigrationConnection,
     migration_base_url,
@@ -28,7 +31,9 @@ from slcli.migration.orchestration import (
 from slcli.migration.state import (
     DEFAULT_PRODUCT_BATCH_SIZE,
     DEFAULT_RESULT_BATCH_SIZE,
+    MigrationDiscovery,
     MigrationRun,
+    RunInputs,
     create_migration_run,
     open_migration_run,
 )
@@ -217,7 +222,7 @@ def _all_workspaces_failed(discovery: TestMonitorDiscovery, files: FileDiscovery
 
 def _echo_connections(source: MigrationConnection, destination: MigrationConnection) -> None:
     for role, connection in (("Source", source), ("Destination", destination)):
-        click.echo(f"{role}: {connection.profile_name} ({connection.base_url})")
+        click.echo(f"{role}: {connection.profile_name} ({_safe_system(connection.base_url)})")
         if urlparse(connection.base_url).scheme.lower() != "https":
             click.echo(f"Warning: {role.lower()} connection does not use HTTPS.", err=True)
         if connection.ssl_verify is False:
@@ -300,11 +305,25 @@ def _apply(
     source: MigrationConnection,
     destination: MigrationConnection,
     prefect_api_url: Optional[str],
-    work: Callable[[MigrationRun, str], MigrationOutcome],
+    work: Callable[
+        [MigrationRun, str, Optional[Callable[[MigrationDiscovery], None]]], MigrationOutcome
+    ],
 ) -> None:
     log_path = run.directory / MIGRATION_LOG
     with _run_log(log_path):
-        outcome = _execute(run, source, destination, prefect_api_url, work)
+        outcome = _execute(
+            run,
+            source,
+            destination,
+            prefect_api_url,
+            lambda run, api_url: work(
+                run,
+                api_url,
+                lambda discovery: _preflight_permissions(
+                    source, destination, run.inputs, discovery
+                ),
+            ),
+        )
         _logger.info(
             "Workspace mapping: %s",
             [
@@ -339,3 +358,67 @@ def _apply(
 def _log_failure(exc: BaseException, log_path: Path) -> None:
     _logger.error("Migration failed: %s: %s", type(exc).__name__, exc)
     click.echo(f"Log: {log_path}", err=True)
+
+
+def _preflight_permissions(
+    source: MigrationConnection,
+    destination: MigrationConnection,
+    metadata: RunInputs,
+    discovery: MigrationDiscovery,
+) -> None:
+    """Display missing permission warnings and require confirmation before writes."""
+    report = check_migration_permissions(
+        source, destination, discovery, metadata.workspace_mappings
+    )
+    workspace_count = len(discovery.workspaces.selected)
+    click.echo(
+        f"Authorization preflight checked {workspace_count} source and "
+        f"{workspace_count} destination workspace(s)."
+    )
+    if report.missing:
+        click.echo("Migration authorization preflight found missing permissions:", err=True)
+        for requirement in report.missing:
+            click.echo(
+                f"  profile={requirement.profile} system={_safe_system(requirement.system)} "
+                f"workspace={requirement.workspace} operation={requirement.operation} "
+                f"permission={requirement.action}",
+                err=True,
+            )
+    else:
+        click.echo("No missing permissions were found among verifiable checks.")
+
+    for finding in report.unverified:
+        requirement = finding.requirement
+        click.echo(
+            f"Warning: could not verify permissions for profile={requirement.profile} "
+            f"system={_safe_system(requirement.system)} "
+            f"operation={requirement.operation}: {finding.reason}",
+            err=True,
+        )
+
+    if not report.source_can_list_all_workspaces:
+        click.echo(
+            "Warning: the source profile's access to all workspaces could not be confirmed; "
+            "there may be workspaces that are not migrated.",
+            err=True,
+        )
+    else:
+        click.echo("Source workspace listing is available; selected workspaces were checked.")
+
+    if not report.missing:
+        return
+    if not is_interactive_environment():
+        raise click.ClickException(
+            "Missing permissions were found. Run interactively to review them and confirm "
+            "whether to continue."
+        )
+    if not questionary.confirm(
+        "Continue with the migration despite these missing permissions?", default=False
+    ).ask():
+        raise click.ClickException("Migration cancelled after authorization preflight.")
+
+
+def _safe_system(system: str) -> str:
+    """Return a system URL without any embedded user information."""
+    parsed = urlparse(system)
+    return parsed._replace(netloc=parsed.netloc.rsplit("@", 1)[-1]).geturl()

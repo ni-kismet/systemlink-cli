@@ -2,7 +2,7 @@
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import List, Optional
+from typing import Callable, List, Optional
 
 import click
 from prefect.events.worker import EventsWorker
@@ -76,17 +76,26 @@ def run_discovery(
 def run_migration(
     run: MigrationRun,
     api_url: str,
+    before_apply: Optional[Callable[[MigrationDiscovery], None]] = None,
 ) -> MigrationOutcome:
     """Apply a saved plan, finishing discovery first if the run has no plan yet.
 
     Args:
         run: Migration run that provides the client home and result storage.
         api_url: Prefect API URL from :func:`prefect_server`.
+        before_apply: Optional authorization preflight run after discovery and before writes.
     """
-    return _execute_plan(run, api_url, finish_plan(run, api_url))
+    plan = finish_plan(run, api_url)
+    if before_apply is not None:
+        before_apply(plan.discovery)
+    return _execute_plan(run, api_url, plan)
 
 
-def apply_saved_plan(run: MigrationRun, api_url: str) -> MigrationOutcome:
+def apply_saved_plan(
+    run: MigrationRun,
+    api_url: str,
+    before_apply: Optional[Callable[[MigrationDiscovery], None]] = None,
+) -> MigrationOutcome:
     """Apply a completed plan from disk, never running discovery."""
     try:
         plan = _read_plan(run)
@@ -94,6 +103,8 @@ def apply_saved_plan(run: MigrationRun, api_url: str) -> MigrationOutcome:
         raise click.ClickException(
             f"Migration '{run.migration_id}' has no completed plan."
         ) from exc
+    if before_apply is not None:
+        before_apply(plan.discovery)
     return _execute_plan(run, api_url, plan)
 
 
