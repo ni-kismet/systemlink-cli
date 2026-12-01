@@ -373,6 +373,7 @@ class TestResultGetE2E:
 
 @pytest.mark.e2e
 @pytest.mark.testmonitor
+@pytest.mark.e2e_no_server
 class TestTestmonitorHelpE2E:
     """End-to-end tests for testmonitor command help text."""
 

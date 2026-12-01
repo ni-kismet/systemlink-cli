@@ -271,6 +271,7 @@ class TestSystemJobE2E:
 
 @pytest.mark.e2e
 @pytest.mark.system
+@pytest.mark.e2e_no_server
 class TestSystemHelpE2E:
     """End-to-end tests for system command help text."""
 

@@ -10,6 +10,7 @@ import pytest
 class TestWorkspaceE2E:
     """End-to-end tests for workspace commands."""
 
+    @pytest.mark.e2e_sls_replay
     def test_workspace_list_basic(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test basic workspace list functionality."""
         result = cli_runner(["workspace", "list", "--format", "json"])
@@ -19,6 +20,7 @@ class TestWorkspaceE2E:
         assert isinstance(workspaces, list)
         assert len(workspaces) > 0  # Should have at least Default workspace
 
+    @pytest.mark.e2e_sls_replay
     def test_workspace_list_table_format(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test workspace list with table format."""
         result = cli_runner(["workspace", "list", "--format", "table"])
@@ -27,6 +29,7 @@ class TestWorkspaceE2E:
         # Should show table headers
         assert "Workspace" in result.stdout or "Name" in result.stdout
 
+    @pytest.mark.e2e_sls_replay
     def test_workspace_get_by_name(
         self, cli_runner: Any, cli_helper: Any, configured_workspace: str
     ) -> None:
@@ -41,6 +44,7 @@ class TestWorkspaceE2E:
         assert "workspace" in workspace_info
         assert workspace_info["workspace"]["name"] == workspace_name
 
+    @pytest.mark.e2e_sls_replay
     def test_workspace_get_by_id(
         self, cli_runner: Any, cli_helper: Any, configured_workspace: str
     ) -> None:
@@ -67,6 +71,7 @@ class TestWorkspaceE2E:
         assert workspace_info["workspace"]["id"] == workspace_id
         assert workspace_info["workspace"]["name"] == workspace_name
 
+    @pytest.mark.e2e_sls_replay
     def test_workspace_pagination(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test workspace list pagination."""
         result = cli_runner(["workspace", "list", "--take", "5", "--format", "json"])

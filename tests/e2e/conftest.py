@@ -7,19 +7,99 @@ import tempfile
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, Generator, List, Optional
-from urllib.parse import urlsplit
+from typing import Any, Dict, Generator, List, Literal, Optional
+from urllib.parse import quote, urlsplit
 
 import pytest
 
 from tests.replay.pytest_plugin import (  # noqa: F401 - pytest discovers these by name
+    SIDES,
+    TAPES_DIR,
+    FakedSide,
+    _upstream,
     recorded_migration_ids,
     replay_decks,
     replay_fakes,
     replay_misses,
 )
+from tests.replay.server import Deck, FakeServer
 
 _RATE_LIMIT_RETRIES = 3
+_SLS_DECK = pytest.StashKey[Deck]()
+_SLS_CALL_PASSED = pytest.StashKey[bool]()
+
+
+def _sls_mode() -> str:
+    mode = os.getenv("SLCLI_E2E_SLS_MODE", "live").strip().lower()
+    if mode not in {"live", "record", "replay"}:
+        raise pytest.UsageError("SLCLI_E2E_SLS_MODE must be one of: live, record, replay")
+    return mode
+
+
+@pytest.fixture(scope="session")
+def sls_replay_server(pytestconfig: Any) -> Generator[Optional[FakedSide], None, None]:
+    """Provide an SLS recording or replay server when explicitly requested."""
+    mode = _sls_mode()
+    platform = _get_requested_platform(pytestconfig)
+    if mode != "live" and platform == "auto":
+        raise pytest.UsageError("SLS record/replay requires --e2e-platform sls")
+    if platform != "sls" or mode == "live":
+        yield None
+        return
+    upstream = _upstream(SIDES["source"]) if mode == "record" else None
+    server = FakedSide(FakeServer().start(), upstream)
+    try:
+        yield server
+    finally:
+        server.fake.stop()
+
+
+@pytest.fixture(autouse=True)
+def sls_replay_deck(
+    request: pytest.FixtureRequest, sls_replay_server: Optional[FakedSide]
+) -> Generator[None, None, None]:
+    """Load a separate tape for each opted-in SLS E2E test."""
+    if sls_replay_server is None or request.node.get_closest_marker("e2e_sls_replay") is None:
+        yield
+        return
+    module = request.module.__name__.rsplit(".", 1)[-1]
+    directory = TAPES_DIR / "sls" / module
+    if request.cls is not None:
+        directory /= request.cls.__name__
+    path = directory / f"{quote(request.node.name, safe='')}.yaml"
+    if _sls_mode() == "replay" and not path.is_file():
+        pytest.fail(f"Missing SLS replay tape: {path}", pytrace=False)
+    deck = Deck(path, sls_replay_server.upstream)
+    sls_replay_server.fake.deck = deck
+    request.node.stash[_SLS_DECK] = deck
+    try:
+        yield
+    finally:
+        sls_replay_server.fake.deck = None
+        if deck.misses:
+            pytest.fail("SLS replay misses:\n" + "\n".join(deck.misses), pytrace=False)
+
+
+@pytest.fixture
+def e2e_unique_id(request: pytest.FixtureRequest, sls_replay_deck: None) -> str:
+    """Generate a unique test identifier, reusing it when replaying an SLS tape."""
+    deck = request.node.stash.get(_SLS_DECK, None)
+    if deck is None:
+        return uuid.uuid4().hex[:8]
+    return deck.generated("uniqueId", lambda: uuid.uuid4().hex[:8])
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item: Any, call: Any) -> Generator[None, Any, None]:
+    """Save recorded tapes only after their test and teardown both pass."""
+    outcome = yield
+    report = outcome.get_result()
+    if report.when == "call":
+        item.stash[_SLS_CALL_PASSED] = report.passed
+    elif report.when == "teardown" and report.passed and item.stash.get(_SLS_CALL_PASSED, False):
+        deck = item.stash.get(_SLS_DECK, None)
+        if deck is not None and deck.recording:
+            deck.save()
 
 
 def _get_requested_platform(pytest_config: Optional[Any] = None) -> str:
@@ -92,12 +172,22 @@ def pytest_addoption(parser: Any) -> None:
 
 
 @pytest.fixture(scope="session")
-def e2e_config() -> Dict[str, Any]:
+def e2e_config(sls_replay_server: Optional[FakedSide]) -> Dict[str, Any]:
     """Load E2E test configuration from environment or config file.
 
     Supports both legacy flat config and new multi-platform config.
     """
     file_config = _load_config_file()
+    if sls_replay_server is not None:
+        sls_config = file_config.get("sls", {})
+        file_config = {
+            **file_config,
+            "sls": {
+                **sls_config,
+                "base_url": sls_replay_server.fake.base_url,
+                "api_key": "replay",
+            },
+        }
 
     # Check for new multi-platform config structure
     if "sle" in file_config or "sls" in file_config:
@@ -340,7 +430,15 @@ def sls_cli_runner(sls_config: Dict[str, Any], e2e_config: Dict[str, Any]) -> An
     return _make_cli_runner(config, timeout)
 
 
-@pytest.fixture(scope="session")
+def _configured_workspace_scope(
+    fixture_name: str, config: pytest.Config
+) -> Literal["function", "session"]:
+    if _get_requested_platform(config) == "sls" and _sls_mode() != "live":
+        return "function"
+    return "session"
+
+
+@pytest.fixture(scope=_configured_workspace_scope)
 def configured_workspace(e2e_config: Dict[str, Any], selected_platform: str) -> str:
     """Return a configured workspace name that exists in the target environment.
 
@@ -551,6 +649,8 @@ def sls_cli_helper(sls_cli_runner: Any) -> CLITestHelper:
 def pytest_configure(config: Any) -> None:
     """Configure pytest with custom markers."""
     config.addinivalue_line("markers", "e2e: mark test as end-to-end test")
+    config.addinivalue_line("markers", "e2e_no_server: mark test as independent of SystemLink")
+    config.addinivalue_line("markers", "e2e_sls_replay: mark test as having an SLS replay tape")
     config.addinivalue_line(
         "markers",
         "e2e_migration: mark migration end-to-end tests",
@@ -613,10 +713,15 @@ def pytest_collection_modifyitems(config: Any, items: List[Any]) -> None:
         and urlsplit(sls_base_url).hostname == "demo.systemlink.io"
     )
     skip_demo_sls = pytest.mark.skip(reason="demo.systemlink.io has been decommissioned")
+    use_sls_replay = active_platform == "sls" and _sls_mode() != "live"
+    skip_unrecorded_sls = pytest.mark.skip(reason="Test not yet enabled for offline SLS runs")
 
     for item in items:
-        if skip_decommissioned_sls and item.get_closest_marker("e2e"):
-            item.add_marker(skip_demo_sls)
+        if item.get_closest_marker("e2e") and not item.get_closest_marker("e2e_no_server"):
+            if use_sls_replay and not item.get_closest_marker("e2e_sls_replay"):
+                item.add_marker(skip_unrecorded_sls)
+            elif skip_decommissioned_sls and not use_sls_replay:
+                item.add_marker(skip_demo_sls)
         if active_platform == "sle" and item.get_closest_marker("sls"):
             item.add_marker(skip_sls)
         if active_platform == "sls" and item.get_closest_marker("sle"):
