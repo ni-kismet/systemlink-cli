@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.6.0 (2026-12-01)
+
+### Features
+
+- Add workspace resolution and destination system dependency discovery for migration assets. (asset-migration-workspace-resolution)
+
+
 ## v3.5.1 (2026-12-01)
 
 ### Bug Fixes
