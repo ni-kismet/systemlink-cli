@@ -2,6 +2,14 @@
 
 <!-- towncrier release notes start -->
 
+## v3.6.3 (2026-12-01)
+
+### Bug Fixes
+
+- Update Python packages. (deps-renovate-python)
+- Increase the local Prefect server startup timeout for `slcli migrate` from 30 to 120 seconds to avoid spurious startup failures on slow machines. (increase-startup-timeout-seconds)
+
+
 ## v3.6.2 (2026-12-01)
 
 ### Other Changes
