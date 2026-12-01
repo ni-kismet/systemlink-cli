@@ -21,6 +21,7 @@ class TestStateE2E:
             return None
         return states[0].get("id")
 
+    @pytest.mark.e2e_sls_replay
     def test_state_list_basic(self, cli_runner: Any, cli_helper: Any) -> None:
         """State list should return JSON arrays."""
         result = cli_runner(["state", "list", "--format", "json", "--take", "5"])
@@ -28,6 +29,7 @@ class TestStateE2E:
         states = cli_helper.get_json_output(result)
         assert isinstance(states, list)
 
+    @pytest.mark.e2e_sls_replay
     def test_state_list_table_format(self, cli_runner: Any, cli_helper: Any) -> None:
         """State list should render table output or an empty-state message."""
         result = cli_runner(["state", "list", "--format", "table", "--take", "5"])
@@ -70,6 +72,7 @@ class TestStateE2E:
         cli_helper.assert_success(result)
         assert output_path.is_file()
 
+    @pytest.mark.e2e_no_server
     def test_state_help(self, cli_runner: Any, cli_helper: Any) -> None:
         """State commands should expose help text."""
         result = cli_runner(["state", "--help"])
