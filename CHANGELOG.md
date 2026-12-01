@@ -2,6 +2,17 @@
 
 <!-- towncrier release notes start -->
 
+## v3.5.1 (2026-12-01)
+
+### Bug Fixes
+
+- Update Python runtime dependencies. (deps-renovate-python-runtime-dependencies)
+
+### Other Changes
+
+- Fix Renovate `gitIgnoredAuthors` so Renovate keeps rebasing dependency PRs after the fragment bot commits, and remove the unused fallback fragment step and its helper script. (renovate-towncrier-bot)
+
+
 ## v3.5.0 (2026-12-01)
 
 ### Features
