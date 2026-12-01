@@ -388,7 +388,7 @@ def secure_profile_credentials(
         Sorted secured profile names and nonfatal cleanup warnings.
 
     Raises:
-        ProfileCredentialError: Staging or metadata persistence failed.
+        ProfileCredentialError: Staging, verification, or metadata persistence failed.
     """
     pending: list[tuple[Profile, str, str]] = []
     for requested in profiles:
@@ -412,10 +412,30 @@ def secure_profile_credentials(
         for original, credential, value in pending:
             profile = replacements[original.name]
             staged.append((profile, credential))
-            set_credential(profile.credential_id, credential, value, "os")
+            try:
+                set_credential(profile.credential_id, credential, value, "os")
+            except CredentialStoreUnavailable:
+                staged.pop()
+                raise
+            stored = credentials.get_credential(profile.credential_id, credential, "os")
+            if credential == "pkce" and stored is not None:
+                try:
+                    stored_bundle = json.loads(stored)
+                except json.JSONDecodeError as exc:
+                    raise CredentialStoreError("Could not verify the stored credential.") from exc
+                expected_bundle = original.pkce_credentials
+                if credentials.platform.system() == "Windows":
+                    expected_bundle = {
+                        field: field_value
+                        for field, field_value in expected_bundle.items()
+                        if field_value is not None
+                    }
+                matches = stored_bundle == expected_bundle
+            else:
+                matches = stored == value
+            if not matches:
+                raise CredentialStoreError("Could not verify the stored credential.")
     except CredentialStoreError as exc:
-        if isinstance(exc, CredentialStoreUnavailable):
-            staged.pop()
         failures = _remove_staged_credentials(config, staged)
         raise ProfileCredentialError(
             f"Could not secure profile credentials: {exc}. "
