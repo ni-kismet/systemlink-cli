@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.5.0 (2026-12-01)
+
+### Features
+
+- Add foundational Asset Service discovery support for migrations. (asset-migration-discovery)
+
+
 ## v3.4.3 (2026-11-30)
 
 ### Bug Fixes
