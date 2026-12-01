@@ -2,19 +2,22 @@
 
 import pytest
 
+from slcli.migration.assets.client import SourceAsset
 from slcli.migration.assets.discovery_task import discover_assets_task
 from slcli.migration.system_client import System
 from slcli.migration.workspaces import MappedWorkspace, WorkspaceMapping
 
 
 class _FakeAssetClient:
-    def query_assets(self) -> list[dict[str, object]]:
+    def query_assets(self) -> list[SourceAsset]:
         return [
-            {
-                "id": "asset-1",
-                "fileIds": ["file-1"],
-                "location": {"minionId": "minion-1"},
-            }
+            SourceAsset.model_validate(
+                {
+                    "id": "asset-1",
+                    "fileIds": ["file-1"],
+                    "location": {"minionId": "minion-1"},
+                }
+            )
         ]
 
 
@@ -29,7 +32,7 @@ class _FakeSystemClient:
 def test_discovers_assets_with_resolved_workspace_and_destination_systems(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The task resolves each profile and blocks files until a file map exists."""
+    """The task resolves each profile and records file links as unmapped until a map exists."""
     source_connection = object()
     destination_connection = object()
     connections = {"source": source_connection, "destination": destination_connection}
@@ -64,5 +67,6 @@ def test_discovers_assets_with_resolved_workspace_and_destination_systems(
     assert len(discovery.assets) == 1
     asset = discovery.assets[0]
     assert (asset.workspace, asset.destination_workspace) == ("Source", "Destination")
-    assert asset.decision == "block"
-    assert asset.block_reason == "missing destination files: file-1"
+    assert asset.decision == "include"
+    assert asset.missing_destination_system is False
+    assert [link.file_id for link in asset.unmapped_file_links] == ["file-1"]

@@ -4,7 +4,11 @@ from prefect import task
 from prefect.cache_policies import INPUTS
 
 from slcli.migration.assets.client import AssetClient
-from slcli.migration.assets.discovery import discover_assets, source_system_workspaces
+from slcli.migration.assets.discovery import (
+    discover_assets,
+    plan_assets,
+    source_system_workspaces,
+)
 from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.system_client import SystemClient
@@ -24,18 +28,18 @@ def discover_assets_task(
     destination_profile: str,
     workspace_mapping: WorkspaceMapping,
 ) -> AssetDiscovery:
-    """Discover source assets and validate destination system dependencies.
+    """Discover source assets and plan them against destination systems.
 
     Inputs are references, never credentials. ``migration_id`` is unused by the
     body but scopes the cache key to one migration. File migration does not yet
-    provide a durable source-to-destination file map, so linked assets remain
-    blocked until that map is available.
+    provide a durable source-to-destination file map to this task, so every file
+    link is recorded as unmapped until that map is available.
     """
     source = resolve_migration_connection(source_profile)
     destination = resolve_migration_connection(destination_profile)
     source_systems = SystemClient(source).query_systems()
     destination_minion_ids = {system.id for system in SystemClient(destination).query_systems()}
-    return discover_assets(
+    discovery = discover_assets(
         AssetClient(source).query_assets(),
         source_system_workspaces(
             source_systems,
@@ -44,10 +48,14 @@ def discover_assets_task(
                 for workspace in workspace_mapping.workspaces
             },
         ),
-        destination_minion_ids,
-        destination_file_ids_by_source_id={},
+        selected_workspaces={workspace.source_name for workspace in workspace_mapping.workspaces},
+    )
+    return plan_assets(
+        discovery,
         workspace_mappings={
             workspace.source_name: workspace.destination_name
             for workspace in workspace_mapping.workspaces
         },
+        destination_minion_ids=destination_minion_ids,
+        destination_file_ids_by_source_id={},
     )
