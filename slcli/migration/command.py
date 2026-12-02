@@ -59,7 +59,6 @@ def start_migration(
         workspace_mappings,
         product_batch_size,
         result_batch_size,
-        plan_only=False,
     )
     _apply(run, source, destination, prefect_api_url, run_migration)
 
@@ -80,7 +79,6 @@ def plan_migration(
         workspace_mappings,
         product_batch_size,
         result_batch_size,
-        plan_only=True,
     )
     _plan(run, source, destination, prefect_api_url)
 
@@ -90,23 +88,23 @@ def apply_migration(migration_id: str, prefect_api_url: Optional[str]) -> None:
     run = _open_run(migration_id)
     inputs = run.inputs
     source, destination = _connections(inputs.source_profile, inputs.destination_profile)
-    if inputs.plan_only:
-        run.write_inputs(inputs.model_copy(update={"plan_only": False}))
     _apply(run, source, destination, prefect_api_url, apply_saved_plan)
 
 
-def resume_migration(migration_id: str, prefect_api_url: Optional[str]) -> None:
-    """Finish a run with its original inputs, reusing cached work and any saved plan.
-
-    A run started by ``plan`` and not yet applied stops after saving its plan.
-    """
+def continue_migration(migration_id: str, prefect_api_url: Optional[str]) -> None:
+    """Finish planning and applying a run with its original inputs and cached work."""
     run = _open_run(migration_id)
     inputs = run.inputs
     source, destination = _connections(inputs.source_profile, inputs.destination_profile)
-    if inputs.plan_only:
-        _plan(run, source, destination, prefect_api_url)
-    else:
-        _apply(run, source, destination, prefect_api_url, run_migration)
+    _apply(run, source, destination, prefect_api_url, run_migration)
+
+
+def continue_plan(migration_id: str, prefect_api_url: Optional[str]) -> None:
+    """Finish planning a run with its original inputs, without applying it."""
+    run = _open_run(migration_id)
+    inputs = run.inputs
+    source, destination = _connections(inputs.source_profile, inputs.destination_profile)
+    _plan(run, source, destination, prefect_api_url)
 
 
 def _plan(
@@ -116,15 +114,19 @@ def _plan(
     prefect_api_url: Optional[str],
 ) -> None:
     log_path = run.directory / MIGRATION_LOG
+    reused = run.plan_path.is_file()
     with _run_log(log_path):
         plan = _execute(run, source, destination, prefect_api_url, finish_plan)
         discovery = plan.discovery
+        status = "Plan reused" if reused else "Plan saved"
         _logger.info(
-            "Plan saved: products=%d results=%d files=%d",
+            "%s: products=%d results=%d files=%d",
+            status,
             len(discovery.test_monitor.products),
             len(discovery.test_monitor.results),
             len(discovery.files.files),
         )
+    click.echo(f"{status}.")
     click.echo(format_summary(discovery.test_monitor, discovery.files))
     click.echo(f"Log: {log_path}")
     click.echo(f"Apply the plan with: slcli migrate apply --migration-id {run.migration_id}")
@@ -145,8 +147,6 @@ def _create_run(
     workspace_mappings: Optional[Dict[str, str]],
     product_batch_size: int,
     result_batch_size: int,
-    *,
-    plan_only: bool,
 ) -> MigrationRun:
     return create_migration_run(
         source_profile,
@@ -154,7 +154,6 @@ def _create_run(
         workspace_mappings,
         product_batch_size=product_batch_size,
         result_batch_size=result_batch_size,
-        plan_only=plan_only,
     )
 
 

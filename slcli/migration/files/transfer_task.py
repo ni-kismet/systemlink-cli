@@ -135,6 +135,6 @@ def transfer_files_task(
     if failures:
         raise click.ClickException(
             f"{len(failures)} of {len(files.files)} files failed to transfer. "
-            f"Retry them with: slcli migrate resume --migration-id {migration_id}"
+            f"Retry them with: slcli migrate run --migration-id {migration_id}"
         )
     return FileTransfer(transferred=transferred, already_present=already_present)

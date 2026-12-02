@@ -63,8 +63,6 @@ class RunInputs(VersionedModel):
     source_profile: str
     destination_profile: str
     workspace_mappings: Optional[Dict[str, str]]
-    plan_only: bool = False
-    """Started by ``plan`` and not yet applied; resuming it only finishes the plan."""
     product_batch_size: int = DEFAULT_PRODUCT_BATCH_SIZE
     result_batch_size: int = DEFAULT_RESULT_BATCH_SIZE
     """Batch sizes define task cache identity, so a run keeps them for its lifetime."""
@@ -174,7 +172,6 @@ def create_migration_run(
     root: Optional[Path] = None,
     product_batch_size: int = DEFAULT_PRODUCT_BATCH_SIZE,
     result_batch_size: int = DEFAULT_RESULT_BATCH_SIZE,
-    plan_only: bool = False,
 ) -> MigrationRun:
     """Create a new run directory, readable only by the current user, and its inputs."""
     root = root or get_migration_root()
@@ -189,7 +186,6 @@ def create_migration_run(
         source_profile=source_profile,
         destination_profile=destination_profile,
         workspace_mappings=workspace_mappings,
-        plan_only=plan_only,
         product_batch_size=product_batch_size,
         result_batch_size=result_batch_size,
         created_at=datetime.now(timezone.utc),

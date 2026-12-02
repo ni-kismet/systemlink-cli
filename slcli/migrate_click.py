@@ -102,17 +102,21 @@ def _command_module() -> ModuleType:
 def _migration_input_options(func: _F) -> _F:
     """Add the profile, mapping, and batch options that a new migration saves.
 
-    Only ``run`` and ``plan`` take them; ``apply`` and ``resume`` reuse the saved values.
+    ``run`` and ``plan`` reuse saved inputs when ``--migration-id`` is supplied.
     """
     for option in reversed(
         (
             click.option(
-                "--source-profile", required=True, help="Named source SystemLink profile."
+                "--source-profile",
+                help="Named source SystemLink profile (required without --migration-id).",
             ),
             click.option(
                 "--destination-profile",
-                required=True,
-                help="Named destination SystemLink profile.",
+                help="Named destination SystemLink profile (required without --migration-id).",
+            ),
+            click.option(
+                "--migration-id",
+                help="Continue an existing migration using its saved inputs.",
             ),
             click.option(
                 "--workspace-mappings",
@@ -135,6 +139,30 @@ def _migration_input_options(func: _F) -> _F:
     ):
         func = option(func)
     return func
+
+
+def _param_name_to_option_name(name: str) -> str:
+    return "--" + name.replace("_", "-")
+
+
+def _validate_migration_inputs(ctx: click.Context) -> None:
+    inputs = (
+        "source_profile",
+        "destination_profile",
+        "workspace_mappings",
+        "product_batch_size",
+        "result_batch_size",
+    )
+    if ctx.params["migration_id"] is not None:
+        for name in inputs:
+            if ctx.params[name] is not None:
+                option = _param_name_to_option_name(name)
+                raise click.UsageError(f"{option} cannot be used with --migration-id.")
+    else:
+        for name in ("source_profile", "destination_profile"):
+            if ctx.params[name] is None:
+                option = _param_name_to_option_name(name)
+                raise click.UsageError(f"Missing option '{option}'.")
 
 
 _migration_id_option = click.option(
@@ -167,25 +195,37 @@ def register_migrate_command(cli: click.Group) -> None:
     def migrate() -> None:
         """Migrate resources from a SystemLink Server to another SystemLink.
 
-        Use 'run' to plan and apply in one step, or 'plan' then 'apply' to review
-        discovery before writing to the destination. Resume an interrupted run with
-        'resume'. Test results use mapped file IDs. Unresolved source IDs are omitted
-        and recorded in the Migration.UnresolvedFileIds property. Results stay
-        INCOMPLETE until Test Monitor migration succeeds.
+        Use 'run' to plan and apply, or 'plan' then 'apply' to review discovery
+        before writing. Pass --migration-id to 'run' or 'plan' to continue saved work.
+
+        Test results use mapped file IDs. Unresolved source IDs are omitted and
+        recorded in Migration.UnresolvedFileIds. Results stay INCOMPLETE until
+        Test Monitor migration succeeds.
         """
 
     @migrate.command(name="run")
     @_migration_input_options
     @_prefect_api_url_option
+    @click.pass_context
     def run_command(
-        source_profile: str,
-        destination_profile: str,
+        ctx: click.Context,
+        source_profile: Optional[str],
+        destination_profile: Optional[str],
+        migration_id: Optional[str],
         workspace_mappings: Optional[Dict[str, str]],
         product_batch_size: Optional[int],
         result_batch_size: Optional[int],
         prefect_api_url: Optional[str],
     ) -> None:
-        """Plan and apply a new migration in one step."""
+        """Plan and apply a migration.
+
+        With --migration-id, reuse saved inputs and any completed plan.
+        Finish planning if needed, then apply, reusing completed tasks.
+        """
+        _validate_migration_inputs(ctx)
+        if migration_id is not None:
+            _command_module().continue_migration(migration_id, prefect_api_url)
+            return
         _command_module().start_migration(
             source_profile,
             destination_profile,
@@ -197,15 +237,27 @@ def register_migrate_command(cli: click.Group) -> None:
     @migrate.command(name="plan")
     @_migration_input_options
     @_prefect_api_url_option
+    @click.pass_context
     def plan_command(
-        source_profile: str,
-        destination_profile: str,
+        ctx: click.Context,
+        source_profile: Optional[str],
+        destination_profile: Optional[str],
+        migration_id: Optional[str],
         workspace_mappings: Optional[Dict[str, str]],
         product_batch_size: Optional[int],
         result_batch_size: Optional[int],
         prefect_api_url: Optional[str],
     ) -> None:
-        """Discover source resources and save a plan without changing the destination."""
+        """Save a plan without changing the destination.
+
+        With --migration-id, finish planning or reuse the completed plan.
+        A completed plan is never refreshed. This does not continue or undo
+        an earlier apply.
+        """
+        _validate_migration_inputs(ctx)
+        if migration_id is not None:
+            _command_module().continue_plan(migration_id, prefect_api_url)
+            return
         _command_module().plan_migration(
             source_profile,
             destination_profile,
@@ -220,14 +272,3 @@ def register_migrate_command(cli: click.Group) -> None:
     def apply_command(migration_id: str, prefect_api_url: Optional[str]) -> None:
         """Apply a saved plan using its profiles and mappings; never rediscovers the source."""
         _command_module().apply_migration(migration_id, prefect_api_url)
-
-    @migrate.command(name="resume")
-    @_migration_id_option
-    @_prefect_api_url_option
-    def resume_command(migration_id: str, prefect_api_url: Optional[str]) -> None:
-        """Finish an interrupted run, reusing completed work.
-
-        A run started by 'plan' and not yet applied stops after saving its plan.
-        Other runs finish discovery if needed, then apply.
-        """
-        _command_module().resume_migration(migration_id, prefect_api_url)

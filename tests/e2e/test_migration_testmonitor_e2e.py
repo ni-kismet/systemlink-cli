@@ -268,7 +268,7 @@ def test_resume_does_not_duplicate(
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv(STATE_DIR_ENV, str(planned_run.state))
         rerun = _invoke(
-            ["resume", "--migration-id", _migration_id(planned_run.apply)], test_prefect_server
+            ["run", "--migration-id", _migration_id(planned_run.apply)], test_prefect_server
         )
 
     assert rerun.exit_code == 0, rerun.output

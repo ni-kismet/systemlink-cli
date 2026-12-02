@@ -39,7 +39,6 @@ def test_new_run_persists_non_secret_versioned_metadata(tmp_path: Path) -> None:
         "sourceProfile",
         "destinationProfile",
         "workspaceMappings",
-        "planOnly",
         "productBatchSize",
         "resultBatchSize",
         "createdAt",
@@ -70,21 +69,21 @@ def test_opens_existing_run(tmp_path: Path) -> None:
 
 
 def test_writing_inputs_updates_the_run_and_disk(tmp_path: Path) -> None:
-    """Applying a plan updates the cached inputs as well as their persisted value."""
-    run = create_migration_run("source", "destination", None, tmp_path, plan_only=True)
-    updated = run.inputs.model_copy(update={"plan_only": False})
+    """Writing inputs updates the cache as well as their persisted value."""
+    run = create_migration_run("source", "destination", None, tmp_path)
+    updated = run.inputs.model_copy(update={"workspace_mappings": {"Lab": "Destination"}})
 
     run.write_inputs(updated)
 
     assert run.inputs is updated
-    assert not open_migration_run(run.migration_id, tmp_path).inputs.plan_only
+    assert open_migration_run(run.migration_id, tmp_path).inputs == updated
 
 
 def test_failed_write_preserves_cached_inputs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A failed atomic replacement must not make the run report an unpersisted update."""
-    run = create_migration_run("source", "destination", None, tmp_path, plan_only=True)
+    run = create_migration_run("source", "destination", None, tmp_path)
     previous = run.inputs
 
     def fail_replace(path: Path, target: Path) -> Path:
@@ -92,10 +91,10 @@ def test_failed_write_preserves_cached_inputs(
 
     monkeypatch.setattr(Path, "replace", fail_replace)
     with pytest.raises(OSError, match="replacement failed"):
-        run.write_inputs(previous.model_copy(update={"plan_only": False}))
+        run.write_inputs(previous.model_copy(update={"workspace_mappings": {"Lab": "Dest"}}))
 
     assert run.inputs is previous
-    assert open_migration_run(run.migration_id, tmp_path).inputs.plan_only
+    assert open_migration_run(run.migration_id, tmp_path).inputs == previous
 
 
 def test_cannot_write_another_runs_inputs(tmp_path: Path) -> None:
