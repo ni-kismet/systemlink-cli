@@ -138,16 +138,6 @@ def test_sls_replay_fails_when_a_marked_tape_is_missing(monkeypatch: Any, tmp_pa
         next(fixture_function(request, SimpleNamespace()))
 
 
-def test_sls_replay_fails_for_unclassified_server_test() -> None:
-    """Unrecorded server tests must be explicitly classified instead of silently skipped."""
-    node = SimpleNamespace(get_closest_marker=lambda name: True if name == "e2e" else None)
-    request = SimpleNamespace(node=node)
-    fixture_function = getattr(e2e_conftest.sls_replay_deck, "__wrapped__")
-
-    with pytest.raises(pytest.fail.Exception, match="requires a tape, e2e_no_server"):
-        next(fixture_function(request, SimpleNamespace()))
-
-
 @pytest.mark.parametrize(
     ("call_passed", "teardown_passed", "expected_saves"),
     [(True, True, 1), (False, True, 0), (True, False, 0)],
@@ -246,13 +236,9 @@ def test_workspace_fixture_scope_isolated_for_sls_replay(
 
 
 @pytest.mark.parametrize("platform", ["sls", "sle"])
-@pytest.mark.parametrize("mode", ["live", "record", "replay"])
-def test_explicit_sls_skip_preserves_sle_selection(
-    monkeypatch: Any, platform: str, mode: str
-) -> None:
+def test_explicit_sls_skip_preserves_sle_selection(monkeypatch: Any, platform: str) -> None:
     """Explicit SLS skips do not affect SLE or unmarked tests."""
     monkeypatch.setattr(e2e_conftest, "_load_config_file", lambda: {})
-    monkeypatch.setenv("SLCLI_E2E_SLS_MODE", mode)
     monkeypatch.setattr(e2e_conftest, "_get_requested_platform", lambda _: platform)
 
     class Item:

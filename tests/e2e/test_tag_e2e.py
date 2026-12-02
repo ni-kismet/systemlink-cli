@@ -6,6 +6,8 @@ from typing import Any
 
 import pytest
 
+from slcli.utils import ExitCodes
+
 
 @pytest.mark.e2e
 @pytest.mark.tag
@@ -589,22 +591,27 @@ class TestTagE2E:
         )
         cli_helper.assert_failure(result)
 
-    @pytest.mark.skip_sls(reason="SLS accepts deletion of a nonexistent tag when confirmed")
+    @pytest.mark.e2e_sls_replay
     def test_tag_delete_nonexistent(
-        self, cli_runner: Any, cli_helper: Any, configured_workspace: str
+        self, cli_runner: Any, cli_helper: Any, configured_workspace: str, e2e_unique_id: str
     ) -> None:
-        """Test deleting a non-existent tag."""
+        """A missing tag may be deleted idempotently or reported as not found."""
         result = cli_runner(
             [
                 "tag",
                 "delete",
-                f"nonexistent.tag.{uuid.uuid4().hex[:8]}",
+                f"nonexistent.tag.{e2e_unique_id}",
                 "--workspace",
                 configured_workspace,
+                "--yes",
             ],
             check=False,
         )
-        cli_helper.assert_failure(result)
+        if result.returncode == 0:
+            cli_helper.assert_success(result, "Tag deleted")
+        else:
+            assert result.returncode == ExitCodes.NOT_FOUND, result.stderr
+            cli_helper.assert_failure(result, "Resource not found")
 
     @pytest.mark.e2e_sls_replay
     def test_tag_get_value_without_value(

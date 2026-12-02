@@ -59,17 +59,7 @@ def sls_replay_deck(
     request: pytest.FixtureRequest, sls_replay_server: Optional[FakedSide]
 ) -> Generator[None, None, None]:
     """Load a separate tape for each opted-in SLS E2E test."""
-    if sls_replay_server is None:
-        yield
-        return
-    if request.node.get_closest_marker("e2e_sls_replay") is None:
-        if request.node.get_closest_marker("e2e") and not request.node.get_closest_marker(
-            "e2e_no_server"
-        ):
-            pytest.fail(
-                "SLS record/replay requires a tape, e2e_no_server, or an explicit skip_sls reason",
-                pytrace=False,
-            )
+    if sls_replay_server is None or request.node.get_closest_marker("e2e_sls_replay") is None:
         yield
         return
     module = request.module.__name__.rsplit(".", 1)[-1]

@@ -160,8 +160,7 @@ The SLS CI job uses `SLCLI_E2E_SLS_MODE=replay` and needs no server or API
 key. Tests marked `e2e_sls_replay` use individual tapes in
 `tests/e2e/tapes/sls/`; tests marked `e2e_no_server` run without tapes.
 Tests marked `skip_sls` are skipped on SLS with a reason, but still run on SLE
-when selected. SLS record/replay fails if a server-backed test has neither a
-tape nor an explicit skip.
+when selected. A missing tape for a test marked `e2e_sls_replay` fails the run.
 
 SLS record/replay does not support flat E2E configuration or the
 `SLCLI_E2E_BASE_URL`, `SLCLI_E2E_API_KEY`, and `SLCLI_E2E_WORKSPACE`
