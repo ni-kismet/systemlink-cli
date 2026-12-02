@@ -149,6 +149,7 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
                 workspaces=discovered,
                 files=fake.files_outcome,
                 test_monitor=fake.test_monitor_outcome,
+                assets=AssetDiscovery(),
             ),
             test_monitor=fake.migration,
             files=FileTransfer(),
@@ -479,7 +480,10 @@ def test_destination_readonly_applies_to_workspace_creation(
         )
         return MigrationOutcome(
             discovery=MigrationDiscovery(
-                workspaces=discovered, files=FileDiscovery(), test_monitor=TEST_MONITOR_DISCOVERY
+                workspaces=discovered,
+                files=FileDiscovery(),
+                test_monitor=TEST_MONITOR_DISCOVERY,
+                assets=AssetDiscovery(),
             ),
             mapping=mapping,
             test_monitor=fake_discovery.migration,

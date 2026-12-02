@@ -4,6 +4,7 @@ from typing import List, Optional
 
 from prefect import flow
 
+from slcli.migration.assets.discovery_task import discover_assets_task
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.state import MigrationDiscovery
 from slcli.migration.testmonitor.discovery_task import discover_test_monitor_task
@@ -40,4 +41,5 @@ def discover_flow(
         workspaces=workspaces,
         files=discover_files_task(migration_id, source_profile, destination_profile, workspaces),
         test_monitor=discover_test_monitor_task(migration_id, source_profile, workspaces),
+        assets=discover_assets_task(migration_id, source_profile, workspaces),
     )

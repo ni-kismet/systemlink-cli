@@ -7,8 +7,8 @@ import click
 from prefect import flow
 from pydantic import ConfigDict
 
-from slcli.migration.assets.discovery_task import discover_assets_task
 from slcli.migration.assets.models import AssetDiscovery
+from slcli.migration.assets.planning_task import plan_assets_task
 from slcli.migration.files.models import FileTransfer
 from slcli.migration.files.transfer_task import transfer_files_task
 from slcli.migration.flows.service import migration_task_runner
@@ -62,9 +62,9 @@ def migrate_flow(
 ) -> MigrationOutcome:
     """Apply previously discovered resources to the destination.
 
-    File transfer, Test Monitor migration, and asset discovery and planning run in
-    parallel after workspace synchronization. Results are marked COMPLETE once Test
-    Monitor migration completes.
+    File transfer, Test Monitor migration, and asset planning run in parallel after
+    workspace synchronization. Results are marked COMPLETE once Test Monitor
+    migration completes.
 
     Args:
         migration_id: Migration that scopes task cache keys.
@@ -84,11 +84,10 @@ def migrate_flow(
     files_future = transfer_files_task.submit(
         migration_id, source_profile, destination_profile, discovery.files, mapping
     )
-    assets_future = discover_assets_task.submit(
+    assets_future = plan_assets_task.submit(
         migration_id,
-        source_profile,
         destination_profile,
-        discovery.workspaces,
+        discovery.assets,
         mapping,
         discovery.files.source_to_destination_id_map,
     )

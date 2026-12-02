@@ -34,17 +34,19 @@ class _FakeTask:
         return _Completed(self._value)
 
 
-def test_discovers_assets_after_synchronizing_workspaces(
+def test_plans_assets_after_synchronizing_workspaces(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Asset discovery receives the workspaces, resolved mapping, and file ID map."""
+    """Asset planning receives the saved asset discovery, resolved mapping, and file ID map."""
     discovered = DiscoveredWorkspaces(
         source={"Source": Workspace(id="source-id", name="Source")}, selected=("Source",)
     )
+    discovered_assets = AssetDiscovery(out_of_scope_count=1)
     discovery = MigrationDiscovery(
         workspaces=discovered,
         files=FileDiscovery(source_to_destination_id_map={"file-1": "destination-file-1"}),
         test_monitor=TestMonitorDiscovery(),
+        assets=discovered_assets,
     )
     mapping = WorkspaceMapping(
         workspaces=(
@@ -83,7 +85,7 @@ def test_discovers_assets_after_synchronizing_workspaces(
         "slcli.migration.flows.migrate.migrate_test_monitor_task",
         _FakeTask(TestMonitorMigration()),
     )
-    monkeypatch.setattr("slcli.migration.flows.migrate.discover_assets_task", assets_task)
+    monkeypatch.setattr("slcli.migration.flows.migrate.plan_assets_task", assets_task)
 
     outcome = migrate_flow.fn(
         "migration-id", "source", "destination", {"Source": "Destination"}, 10, 10, discovery
@@ -92,9 +94,8 @@ def test_discovers_assets_after_synchronizing_workspaces(
     assert assets_task.calls == [
         (
             "migration-id",
-            "source",
             "destination",
-            discovered,
+            discovered_assets,
             mapping,
             {"file-1": "destination-file-1"},
         ),

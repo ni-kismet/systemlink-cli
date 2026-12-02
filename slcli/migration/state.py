@@ -12,6 +12,7 @@ from pydantic import ConfigDict, model_validator
 from pydantic.alias_generators import to_camel
 
 from slcli._version import __version__
+from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.files.models import FileDiscovery
 from slcli.migration.schema import VersionedModel
 from slcli.migration.testmonitor.models import TestMonitorDiscovery
@@ -31,6 +32,7 @@ class MigrationDiscovery(VersionedModel):
     workspaces: DiscoveredWorkspaces
     files: FileDiscovery
     test_monitor: TestMonitorDiscovery
+    assets: AssetDiscovery
 
 
 class MigrationPlan(VersionedModel):
