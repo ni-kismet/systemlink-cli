@@ -1,6 +1,7 @@
 """Tests for the migration flow composition."""
 
 from typing import Any, Dict, List, Optional, Tuple
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -16,6 +17,8 @@ from slcli.migration.workspaces import DiscoveredWorkspaces, MappedWorkspace, Wo
 class _Completed:
     def __init__(self, value: Any) -> None:
         self._value = value
+        self.state = MagicMock()
+        self.state.is_completed.return_value = True
 
     def wait(self) -> None:
         pass
@@ -78,6 +81,8 @@ def test_plans_assets_after_synchronizing_workspaces(
     monkeypatch.setattr(
         "slcli.migration.flows.migrate.synchronize_workspaces_task", synchronize_workspaces_task
     )
+    monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", lambda *_: None)
+    monkeypatch.setattr("slcli.migration.flows.migrate.migrate_users_task", _FakeTask(None))
     monkeypatch.setattr(
         "slcli.migration.flows.migrate.transfer_files_task", _FakeTask(FileTransfer())
     )

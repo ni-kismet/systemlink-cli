@@ -1,0 +1,14 @@
+exchanges:
+- request: GET /nisysmgmt/v1/get-systems-summary
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      connectedCount: 0
+      disconnectedCount: 1
+- request: GET /nisysmgmt/v1/get-pending-systems-summary
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      pendingCount: 0

@@ -53,6 +53,7 @@ def _find_published_webapp(
 
 
 @pytest.mark.e2e
+@pytest.mark.skip_sls(reason="Generated webapp package bytes vary between recording and replay")
 def test_webapp_publish_and_list(
     cli_runner: Any, cli_helper: Any, configured_workspace: str
 ) -> None:
@@ -85,10 +86,5 @@ def test_webapp_publish_and_list(
     finally:
         # Always attempt to delete the created webapp regardless of test outcome
         if webapp_id:
-            del_res = cli_runner(["webapp", "delete", "--id", webapp_id], check=False)
-            if del_res.returncode != 0:
-                print(
-                    "Warning: failed to delete webapp during cleanup",
-                    del_res.stdout,
-                    del_res.stderr,
-                )
+            del_res = cli_runner(["webapp", "delete", "--id", webapp_id, "--yes"], check=False)
+            cli_helper.assert_success(del_res)

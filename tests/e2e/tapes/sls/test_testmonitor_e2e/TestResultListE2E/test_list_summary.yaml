@@ -1,0 +1,166 @@
+exchanges:
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    filter: status.statusType == @0
+    substitutions:
+    - PASSED
+    take: 0
+    returnCount: true
+    descending: true
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results: []
+      continuationToken: null
+      totalCount: 12
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    filter: status.statusType == @0
+    substitutions:
+    - FAILED
+    take: 0
+    returnCount: true
+    descending: true
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results: []
+      continuationToken: null
+      totalCount: 7
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    filter: status.statusType == @0
+    substitutions:
+    - RUNNING
+    take: 0
+    returnCount: true
+    descending: true
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results: []
+      continuationToken: null
+      totalCount: 0
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    filter: status.statusType == @0
+    substitutions:
+    - WAITING
+    take: 0
+    returnCount: true
+    descending: true
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results: []
+      continuationToken: null
+      totalCount: 0
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    filter: status.statusType == @0
+    substitutions:
+    - TERMINATED
+    take: 0
+    returnCount: true
+    descending: true
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results: []
+      continuationToken: null
+      totalCount: 0
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    filter: status.statusType == @0
+    substitutions:
+    - ERRORED
+    take: 0
+    returnCount: true
+    descending: true
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results: []
+      continuationToken: null
+      totalCount: 0
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    filter: status.statusType == @0
+    substitutions:
+    - DONE
+    take: 0
+    returnCount: true
+    descending: true
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results: []
+      continuationToken: null
+      totalCount: 0
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    filter: status.statusType == @0
+    substitutions:
+    - LOOPING
+    take: 0
+    returnCount: true
+    descending: true
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results: []
+      continuationToken: null
+      totalCount: 0
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    filter: status.statusType == @0
+    substitutions:
+    - SKIPPED
+    take: 0
+    returnCount: true
+    descending: true
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results: []
+      continuationToken: null
+      totalCount: 0
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    filter: status.statusType == @0
+    substitutions:
+    - TIMEDOUT
+    take: 0
+    returnCount: true
+    descending: true
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results: []
+      continuationToken: null
+      totalCount: 1
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    filter: status.statusType == @0
+    substitutions:
+    - CUSTOM
+    take: 0
+    returnCount: true
+    descending: true
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results: []
+      continuationToken: null
+      totalCount: 0

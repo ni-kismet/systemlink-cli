@@ -141,6 +141,30 @@ def _require(value: Optional[str], profile: Profile, description: str) -> str:
     return value
 
 
+def _load_profile(profile_name: str, config: Optional[ProfileConfig]) -> Profile:
+    profile = (config or ProfileConfig.load()).get_profile(profile_name)
+    if profile is None:
+        raise click.ClickException(f"Profile '{profile_name}' not found")
+    return profile
+
+
+def _base_url(profile: Profile) -> str:
+    # PKCE bearer tokens are accepted by the Web Server route, not the API route.
+    if profile.auth_mode == "pkce":
+        return _require(profile.web_url, profile, "a Web UI URL").rstrip("/")
+    return _require(profile.server, profile, "a server URL").rstrip("/")
+
+
+def migration_base_url(profile_name: str, config: Optional[ProfileConfig] = None) -> str:
+    """Return the URL a profile's migration requests use, without resolving credentials.
+
+    Args:
+        profile_name: Name of the profile to read.
+        config: Profile configuration; loaded from the user config when None.
+    """
+    return _base_url(_load_profile(profile_name, config))
+
+
 def resolve_migration_connection(
     profile_name: str, config: Optional[ProfileConfig] = None
 ) -> MigrationConnection:
@@ -155,16 +179,8 @@ def resolve_migration_connection(
         profile_name: Name of the profile to resolve.
         config: Profile configuration; loaded from the user config when None.
     """
-    profile = (config or ProfileConfig.load()).get_profile(profile_name)
-    if profile is None:
-        raise click.ClickException(f"Profile '{profile_name}' not found")
-
-    # PKCE bearer tokens are accepted by the Web Server route, not the API route.
-    if profile.auth_mode == "pkce":
-        base_url = _require(profile.web_url, profile, "a Web UI URL")
-    else:
-        base_url = _require(profile.server, profile, "a server URL")
-    base_url = base_url.rstrip("/")
+    profile = _load_profile(profile_name, config)
+    base_url = _base_url(profile)
 
     # For PKCE, base_url is the Web URL, so refresh and requests share one TLS setting.
     ssl_verify = profile_ssl_verify(base_url, profile)

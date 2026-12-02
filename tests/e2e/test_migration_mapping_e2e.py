@@ -8,6 +8,7 @@ from click.testing import CliRunner, Result
 
 from slcli.main import cli
 from slcli.migration.state import STATE_DIR_ENV
+from slcli.migration.users.models import UserMigrationSelections
 from slcli.migration.workspace_client import Workspace, WorkspaceClient
 from slcli.migration.workspace_task import discover_workspaces_task
 from slcli.migration.workspaces import WorkspaceMappingError
@@ -59,6 +60,7 @@ def _migrate(endpoints: MigrationEndpoints, mapping: str, prefect_api_url: str) 
         cli,
         [
             "migrate",
+            "run",
             "--source-profile",
             endpoints.source.profile_name,
             "--destination-profile",
@@ -79,6 +81,10 @@ def test_mapping_to_existing_destination_workspace(
 ) -> None:
     """A mapping to an existing non-Default destination workspace is resolved and shown."""
     monkeypatch.setenv(STATE_DIR_ENV, str(tmp_path))
+    monkeypatch.setattr(
+        "slcli.migration.flows.migrate.select_users_task",
+        lambda *_args: UserMigrationSelections(users=[]),
+    )
 
     result = _migrate(
         endpoints, f"{SOURCE_WORKSPACE}:{endpoints.destination_workspace}", test_prefect_server

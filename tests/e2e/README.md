@@ -5,7 +5,8 @@ tests against configured SystemLink test environments and locally managed runtim
 
 ## Overview
 
-The E2E testing framework validates that CLI commands work correctly against non-mocked SystemLink services. This provides confidence that the CLI integrates properly with the actual SystemLink APIs.
+The E2E testing framework validates CLI commands against SystemLink services or
+recorded SystemLink API interactions.
 
 Native credential lifecycle tests use actual macOS Keychain, Windows Credential
 Manager, or Linux Secret Service entries under unique IDs and isolated configs:
@@ -108,8 +109,10 @@ Notes:
 - `test_notebook_path` is used by the SLS notebook execution tests.
 - Use `--e2e-platform sle|sls` or `SLCLI_E2E_PLATFORM=sle|sls` to choose which
   platform the generic `cli_runner` and `configured_workspace` fixtures target.
-- Explicit platform selection requires an E2E URL and API key; it does not fall
-  back to the active CLI profile. Set the SLS workspace to `SLCLI-Test` locally.
+- In live mode, explicit platform selection requires an E2E URL and API key; it
+  does not fall back to the active CLI profile. Set the SLS workspace to
+  `SLCLI-Test` locally. SLS replay needs neither a URL nor an API key, while
+  recording uses the named source profile.
 - The configured SLS workspace must be accessible; tests do not fall back to
   another workspace.
 - In `auto` mode, the generic fixtures still prefer SLE when both `sle` and
@@ -146,9 +149,45 @@ poetry run pytest tests/e2e/ -m "e2e and not sle" --e2e-platform sls -v
 poetry run pytest tests/e2e/ -m "e2e and not sls" --e2e-platform sle -v
 ```
 
-The `e2e` family covers server-backed tests; `sls` and `sle` are exclusivity
-markers. Tests without either exclusivity marker are included in both backend
-jobs.
+The `e2e` family includes server-backed and local runtime tests; `sls` and `sle`
+are exclusivity markers. Tests without either exclusivity marker are included in
+both backend jobs. Tests marked `e2e_no_server` do not require a SystemLink
+server.
+
+### Record and Replay SLS E2E Tests
+
+The SLS CI job uses `SLCLI_E2E_SLS_MODE=replay` and needs no server or API
+key. Tests marked `e2e_sls_replay` use individual tapes in
+`tests/e2e/tapes/sls/`; tests marked `e2e_no_server` run without tapes.
+Tests marked `skip_sls` are skipped on SLS with a reason, but still run on SLE
+when selected. A missing tape for a test marked `e2e_sls_replay` fails the run.
+
+SLS record/replay does not support flat E2E configuration or the
+`SLCLI_E2E_BASE_URL`, `SLCLI_E2E_API_KEY`, and `SLCLI_E2E_WORKSPACE`
+environment variables. Use a multi-platform config with an `sls` section to
+set the workspace, or omit configuration to use `Default`.
+
+To record marked tests against a local SLS profile, set
+`SLCLI_E2E_SLS_MODE=record` and `SLCLI_E2E_SOURCE_PROFILE` to that profile,
+then select the desired tests with `--e2e-platform sls`. Record sequentially,
+inspect the resulting tapes for sensitive data, and replay them before committing.
+Use the same workspace configuration for replay as for recording; the recorded
+requests and responses are specific to that workspace.
+Replace sensitive values consistently in recorded requests and responses, and
+add an exchange `note` explaining each edit.
+The default mode is `live`; SLE and migration E2E configuration is unchanged.
+
+```bash
+SLCLI_E2E_SLS_MODE=record SLCLI_E2E_SOURCE_PROFILE=sls-vm \
+  poetry run pytest tests/e2e/test_workspace_e2e.py -m e2e_sls_replay --e2e-platform sls
+SLCLI_E2E_SLS_MODE=replay \
+  poetry run pytest tests/e2e/test_workspace_e2e.py -m e2e_sls_replay --e2e-platform sls
+```
+
+Tapes are loaded per test. The configured-workspace fixture is function-scoped
+during SLS record/replay so its requests belong to the test's tape; its live
+and SLE behavior is unchanged. Tests can use `e2e_unique_id` for a fresh
+identifier during recording and the same identifier during replay.
 
 ### Run Migration Tests
 
@@ -307,6 +346,13 @@ serve it with `python -m tests.replay tests/e2e/tapes/source/<module>.yaml`.
 This repository is public: commit source (SLS) tapes only.
 `tests/e2e/tapes/destination/` is listed in `.gitignore`, so destination tapes
 stay local; record them yourself before replaying the destination.
+
+Workspace-mapping, Test Monitor migration, and manual workspace-creation tests
+bypass user review with an empty selection, avoiding interactive prompts and
+unrelated user grants.
+The dedicated user-migration module covers source discovery with a sanitized
+source tape (including multiple Super Users and the special `-` email account)
+and destination creation/reuse with ownership-scoped cleanup.
 
 #### Manually Test Destination Workspace Creation
 
@@ -536,10 +582,9 @@ The framework uses pytest markers to categorize tests:
 
 ### Local-First, CI-Optional
 
-The E2E testing framework is designed first for local development and manual debugging
-against real SystemLink environments. Selected E2E slices can also run in CI when
-dedicated SLS/SLE test environments, credentials, and stable seed data are available.
-If those CI prerequisites are not configured, the GitHub Actions E2E jobs are skipped.
+The E2E testing framework supports local development against real SystemLink
+environments and selected CI runs. The SLS job uses replay; SLE and migration
+jobs require a live SLE environment and credentials.
 
 ### Environment Setup
 
@@ -553,7 +598,7 @@ Configure these environment variables for local E2E testing:
 
 ## CI Configuration
 
-The GitHub Actions pipeline can run the E2E suite in four separate jobs:
+The GitHub Actions pipeline runs these E2E jobs:
 
 - `E2E (SLS)` runs `poetry run pytest tests/e2e/ -m "e2e and not sle" --e2e-platform sls -n auto --timeout=300`
 - `E2E (SLE)` runs `poetry run pytest tests/e2e/ -m "e2e and not sls" --e2e-platform sle -n auto --timeout=300`
@@ -561,23 +606,17 @@ The GitHub Actions pipeline can run the E2E suite in four separate jobs:
 - `E2E (Migration)` runs all other `e2e_migration` tests.
 - `Native credentials` runs `poetry run pytest tests/e2e/test_credentials_e2e.py -k test_native_secure_read_logout --timeout=120 --no-cov -q` on Ubuntu, macOS, and Windows.
 
-The CI jobs use `SLCLI_E2E_SLS_BASE_URL` for SLS and
-`https://test-api.lifecyclesolutions.ni.com` for SLE. Set the SLS URL to the
-new server reachable by GitHub-hosted runners and update the SLS API key secret
-for that server before running CI. The migration job needs no SLS server: it
+The SLS job uses replay, while the SLE job uses
+`https://test-api.lifecyclesolutions.ni.com`. The migration job needs no SLS server: it
 replays the committed source tapes and runs the destination live against SLE
 with `SLCLI_E2E_SLE_API_KEY`, using the fixed migration fixture workspaces.
 
 ### Required GitHub Secrets
 
-- `SLCLI_E2E_SLS_API_KEY` - API key for the SystemLink Server (SLS) test user
 - `SLCLI_E2E_SLE_API_KEY` - API key for the SystemLink Enterprise (SLE) test user
 
 ### GitHub Repository Variables
 
-- `SLCLI_E2E_SLS_BASE_URL` - SLS API URL (required when the SLS API key is configured)
-- `SLCLI_E2E_SLS_WORKSPACE` - Workspace for the SLS test user (optional, defaults to `SLCLI-Test`)
-- `SLCLI_E2E_SLS_TEST_NOTEBOOK_PATH` - Notebook path used by SLS notebook execution tests (optional, enables more SLS coverage)
 - `SLCLI_E2E_SLE_WORKSPACE` - Workspace for the SLE test user (optional, defaults to `Default`)
 - `SLCLI_E2E_SLE_TEST_NOTEBOOK_ID` - Notebook ID used by SLE routine/notebook tests (optional, enables more SLE coverage)
 - `SLCLI_E2E_TIMEOUT` - Global E2E timeout in seconds (optional, defaults to `60`)
@@ -585,12 +624,11 @@ with `SLCLI_E2E_SLE_API_KEY`, using the fixed migration fixture workspaces.
 
 ### API Key Scope Recommendations
 
-Create two separate test-user API keys, one per environment:
+Create a test-user API key for the live SLE environment:
 
-- `SLCLI_E2E_SLS_API_KEY`: an SLS test user with access to the target workspace plus any SLS notebook execution resources referenced by `SLCLI_E2E_SLS_TEST_NOTEBOOK_PATH`
 - `SLCLI_E2E_SLE_API_KEY`: an SLE test user with access to the target workspace and the services covered by the SLE suite, including notebooks, routines, work items, comments, feeds, files, tags, users, workspaces, and test monitor resources
 
-The jobs are skipped automatically when the matching API key secret is not configured.
+The live SLE and migration jobs are skipped when the SLE API key is not configured.
 
 ## Test Design Principles
 

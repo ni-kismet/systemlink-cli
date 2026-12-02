@@ -1,0 +1,76 @@
+exchanges:
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: POST /niapm/v1/query-assets
+  body:
+    skip: 0
+    take: 5
+    descending: true
+    returnCount: true
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      assets:
+      - modelName: Virtual Machine
+        modelNumber: 0
+        serialNumber: e2e-machine-serial
+        vendorName: Microsoft Corporation
+        vendorNumber: 0
+        busType: BUILT_IN_SYSTEM
+        name: Win-E2E
+        assetType: SYSTEM
+        discoveryType: AUTOMATIC
+        firmwareVersion: Hyper-V UEFI Release v4.1
+        hardwareVersion: Hyper-V UEFI Release v4.1
+        visaResourceName: ''
+        temperatureSensors: []
+        supportsSelfCalibration: false
+        supportsExternalCalibration: false
+        isNIAsset: false
+        id: 4efb9e10-437d-4d8a-ba4d-a27d85509ac2
+        location:
+          minionId: e2e-inventory-system
+          parent: ''
+          resourceUri: system
+          slotNumber: -1
+          systemName: Win-E2E
+          state:
+            assetPresence: PRESENT
+            systemConnection: DISCONNECTED
+        calibrationStatus: OK
+        isSystemController: true
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        properties: {}
+        keywords: []
+        lastUpdatedTimestamp: '2026-09-04T21:24:14.780Z'
+        fileIds: []
+        supportsSelfTest: false
+        supportsReset: false
+      totalCount: 1
+  note: Machine and operator identifiers replaced with synthetic values.

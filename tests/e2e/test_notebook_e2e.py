@@ -14,6 +14,7 @@ import pytest
 class TestNotebookE2E:
     """End-to-end tests for notebook commands."""
 
+    @pytest.mark.e2e_sls_replay
     def test_notebook_list_basic(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test basic notebook list functionality."""
         result = cli_runner(["notebook", "manage", "list", "--format", "json"])
@@ -21,6 +22,7 @@ class TestNotebookE2E:
         notebooks = cli_helper.get_json_output(result)
         assert isinstance(notebooks, list)
 
+    @pytest.mark.e2e_sls_replay
     def test_notebook_list_with_workspace_filter(
         self, cli_runner: Any, cli_helper: Any, configured_workspace: str
     ) -> None:
@@ -302,6 +304,7 @@ class TestNotebookE2E:
             Path(temp_file).unlink(missing_ok=True)
 
     @pytest.mark.slow
+    @pytest.mark.e2e_sls_replay
     def test_notebook_pagination(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test notebook list pagination."""
         # Test with small take value to trigger pagination
@@ -316,6 +319,7 @@ class TestNotebookE2E:
             or "No notebooks found" in result.stdout
         )
 
+    @pytest.mark.e2e_sls_replay
     def test_notebook_error_handling(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test error handling for invalid operations."""
         # Test download with invalid ID
@@ -335,7 +339,8 @@ class TestNotebookE2E:
 
         # Test delete with invalid ID
         result = cli_runner(
-            ["notebook", "manage", "delete", "--id", "invalid-notebook-id-12345"], check=False
+            ["notebook", "manage", "delete", "--id", "invalid-notebook-id-12345", "--yes"],
+            check=False,
         )
         cli_helper.assert_failure(result)
 
@@ -386,6 +391,7 @@ class TestNotebookExecutionSLSE2E:
     instead of notebookId.
     """
 
+    @pytest.mark.e2e_sls_replay
     def test_notebook_execute_list_basic(
         self, sls_cli_runner: Any, sls_cli_helper: Any, require_sls: Any
     ) -> None:
@@ -395,6 +401,7 @@ class TestNotebookExecutionSLSE2E:
         executions = sls_cli_helper.get_json_output(result)
         assert isinstance(executions, list)
 
+    @pytest.mark.e2e_sls_replay
     def test_notebook_execute_list_with_status_filter(
         self, sls_cli_runner: Any, sls_cli_helper: Any, require_sls: Any
     ) -> None:
@@ -408,6 +415,7 @@ class TestNotebookExecutionSLSE2E:
             executions = sls_cli_helper.get_json_output(result)
             assert isinstance(executions, list)
 
+    @pytest.mark.e2e_sls_replay
     def test_notebook_execute_list_table_format(
         self, sls_cli_runner: Any, sls_cli_helper: Any, require_sls: Any
     ) -> None:
@@ -418,6 +426,7 @@ class TestNotebookExecutionSLSE2E:
         # Either shows executions or "No notebook executions found"
         assert "Notebook Path" in result.stdout or "No notebook executions found" in result.stdout
 
+    @pytest.mark.skip_sls(reason="Requires a configured executable notebook")
     def test_notebook_execute_start_with_path(
         self, sls_cli_runner: Any, sls_cli_helper: Any, require_sls: Any, sls_config: Any
     ) -> None:
@@ -454,6 +463,7 @@ class TestNotebookExecutionSLSE2E:
                 check=False,
             )
 
+    @pytest.mark.skip_sls(reason="Requires an existing notebook execution")
     def test_notebook_execute_get_details(
         self, sls_cli_runner: Any, sls_cli_helper: Any, require_sls: Any
     ) -> None:
@@ -481,6 +491,7 @@ class TestNotebookExecutionSLSE2E:
         assert "status" in details
         assert "notebookPath" in details, "SLS execution should have notebookPath"
 
+    @pytest.mark.skip_sls(reason="Requires an existing notebook execution")
     def test_notebook_execute_get_table_format(
         self, sls_cli_runner: Any, sls_cli_helper: Any, require_sls: Any
     ) -> None:
@@ -503,6 +514,7 @@ class TestNotebookExecutionSLSE2E:
         # SLS table should show "Notebook Path" not "Notebook ID"
         assert "Notebook Path:" in result.stdout
 
+    @pytest.mark.skip_sls(reason="Requires a configured executable notebook")
     def test_notebook_execute_cancel(
         self, sls_cli_runner: Any, sls_cli_helper: Any, require_sls: Any, sls_config: Any
     ) -> None:
@@ -536,6 +548,7 @@ class TestNotebookExecutionSLSE2E:
         result = sls_cli_runner(["notebook", "execute", "cancel", "--id", execution_id])
         sls_cli_helper.assert_success(result, "cancellation requested")
 
+    @pytest.mark.e2e_no_server
     def test_notebook_execute_retry_not_available_on_sls(
         self, sls_cli_runner: Any, sls_cli_helper: Any, require_sls: Any
     ) -> None:
@@ -554,6 +567,7 @@ class TestNotebookExecutionSLSE2E:
         # Verify correct exit code (INVALID_INPUT = 2)
         assert result.returncode == 2, f"Expected exit code 2, got {result.returncode}"
 
+    @pytest.mark.e2e_sls_replay
     def test_notebook_execute_invalid_status_filter(
         self, sls_cli_runner: Any, sls_cli_helper: Any, require_sls: Any
     ) -> None:

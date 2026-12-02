@@ -1,0 +1,163 @@
+generated:
+  uniqueId:
+  - b90514dd
+exchanges:
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: POST /niapm/v1/assets
+  body:
+    assets:
+    - modelName: E2E-Props-b90514dd
+      location:
+        state:
+          assetPresence: UNKNOWN
+      serialNumber: E2E-SN-P-b90514dd
+      vendorName: E2E Test Vendor
+      assetType: DEVICE_UNDER_TEST
+      workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      properties:
+        TestKey: TestValue-b90514dd
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      assets:
+      - modelName: E2E-Props-b90514dd
+        modelNumber: 0
+        serialNumber: E2E-SN-P-b90514dd
+        vendorName: E2E Test Vendor
+        vendorNumber: 0
+        busType: BUILT_IN_SYSTEM
+        assetType: DEVICE_UNDER_TEST
+        discoveryType: MANUAL
+        firmwareVersion: ''
+        hardwareVersion: ''
+        visaResourceName: ''
+        temperatureSensors: []
+        supportsSelfCalibration: false
+        supportsExternalCalibration: false
+        isNIAsset: false
+        id: d9527652-debe-49d1-b8a3-c3baa3c25cb2
+        location:
+          minionId: ''
+          parent: ''
+          resourceUri: d9527652-debe-49d1-b8a3-c3baa3c25cb2
+          slotNumber: -1
+          systemName: ''
+          state:
+            assetPresence: UNKNOWN
+            systemConnection: DISCONNECTED
+        calibrationStatus: OK
+        isSystemController: false
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        properties:
+          TestKey: TestValue-b90514dd
+        keywords: []
+        lastUpdatedTimestamp: '2026-12-01T19:28:32.139Z'
+        fileIds: []
+        supportsSelfTest: false
+        supportsReset: false
+      failed: []
+- request: GET /niapm/v1/assets/d9527652-debe-49d1-b8a3-c3baa3c25cb2
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      modelName: E2E-Props-b90514dd
+      modelNumber: 0
+      serialNumber: E2E-SN-P-b90514dd
+      vendorName: E2E Test Vendor
+      vendorNumber: 0
+      busType: BUILT_IN_SYSTEM
+      assetType: DEVICE_UNDER_TEST
+      discoveryType: MANUAL
+      firmwareVersion: ''
+      hardwareVersion: ''
+      visaResourceName: ''
+      temperatureSensors: []
+      supportsSelfCalibration: false
+      supportsExternalCalibration: false
+      isNIAsset: false
+      id: d9527652-debe-49d1-b8a3-c3baa3c25cb2
+      location:
+        minionId: ''
+        parent: ''
+        resourceUri: d9527652-debe-49d1-b8a3-c3baa3c25cb2
+        slotNumber: -1
+        systemName: ''
+        state:
+          assetPresence: UNKNOWN
+          systemConnection: DISCONNECTED
+      calibrationStatus: OK
+      isSystemController: false
+      workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      properties:
+        TestKey: TestValue-b90514dd
+      keywords: []
+      lastUpdatedTimestamp: '2026-12-01T19:28:32.139Z'
+      fileIds: []
+      supportsSelfTest: false
+      supportsReset: false
+- request: POST /niapm/v1/delete-assets
+  body:
+    ids:
+    - d9527652-debe-49d1-b8a3-c3baa3c25cb2
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      ids:
+      - d9527652-debe-49d1-b8a3-c3baa3c25cb2
+      failed: []

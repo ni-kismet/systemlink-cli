@@ -1,0 +1,38 @@
+exchanges:
+- request: GET /nisysmgmt/v1/systems?id=nonexistent-e2e-12345
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body: []
+- request: POST /nisysmgmt/v1/materialized/search-systems
+  body:
+    skip: 0
+    take: 2
+    projection:
+    - id
+    - alias
+    - workspace
+    - connected
+    - advancedGrains.host
+    - advancedGrains.os
+    filter: alias:"nonexistent-e2e-12345"
+  response:
+    status: 404
+    contentType: application/json
+    body:
+      error:
+        name: Skyline.NotFound
+        code: -251038
+        message: Not found.
+        args: []
+        innerErrors: []
+- request: POST /nisysmgmt/v1/query-systems
+  body:
+    filter: alias = "nonexistent-e2e-12345"
+    take: 2
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      count: 0
+      data: []

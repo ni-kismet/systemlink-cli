@@ -80,6 +80,7 @@ def _assert_native_item_absent(profile_id: str, credential: str, env: dict[str, 
     assert result.returncode == 0, "The native credential remains after logout."
 
 
+@pytest.mark.e2e_no_server
 @pytest.mark.parametrize("auth_mode", ["api-key", "pkce"])
 def test_native_secure_read_logout(tmp_path: Path, auth_mode: str) -> None:
     """Secure, read, and remove API-key and PKCE secrets using the actual OS backend."""
@@ -125,6 +126,7 @@ def test_native_secure_read_logout(tmp_path: Path, auth_mode: str) -> None:
         _run_cli(["logout", "--all", "--force"], env)
 
 
+@pytest.mark.skip_sls(reason="Requires a native credential store and live SLS authentication")
 def test_native_login_authenticated_command_logout(
     tmp_path: Path, selected_platform_config: Optional[dict[str, Any]]
 ) -> None:

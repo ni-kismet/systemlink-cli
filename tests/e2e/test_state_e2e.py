@@ -21,6 +21,7 @@ class TestStateE2E:
             return None
         return states[0].get("id")
 
+    @pytest.mark.e2e_sls_replay
     def test_state_list_basic(self, cli_runner: Any, cli_helper: Any) -> None:
         """State list should return JSON arrays."""
         result = cli_runner(["state", "list", "--format", "json", "--take", "5"])
@@ -28,12 +29,14 @@ class TestStateE2E:
         states = cli_helper.get_json_output(result)
         assert isinstance(states, list)
 
+    @pytest.mark.e2e_sls_replay
     def test_state_list_table_format(self, cli_runner: Any, cli_helper: Any) -> None:
         """State list should render table output or an empty-state message."""
         result = cli_runner(["state", "list", "--format", "table", "--take", "5"])
         cli_helper.assert_success(result)
         assert "Name" in result.stdout or "No states found" in result.stdout
 
+    @pytest.mark.skip_sls(reason="Requires an existing system state")
     def test_state_get_first_available(self, cli_runner: Any, cli_helper: Any) -> None:
         """State get should succeed for an existing state when one is available."""
         state_id = self._get_first_state_id(cli_runner, cli_helper)
@@ -46,6 +49,7 @@ class TestStateE2E:
         assert isinstance(state, dict)
         assert state.get("id") == state_id
 
+    @pytest.mark.skip_sls(reason="Requires an existing system state")
     def test_state_history_first_available(self, cli_runner: Any, cli_helper: Any) -> None:
         """State history should return JSON arrays when a state is available."""
         state_id = self._get_first_state_id(cli_runner, cli_helper)
@@ -57,6 +61,7 @@ class TestStateE2E:
         history = cli_helper.get_json_output(result)
         assert isinstance(history, list)
 
+    @pytest.mark.skip_sls(reason="Requires an existing system state")
     def test_state_export_first_available(
         self, cli_runner: Any, cli_helper: Any, tmp_path: Path
     ) -> None:
@@ -70,6 +75,7 @@ class TestStateE2E:
         cli_helper.assert_success(result)
         assert output_path.is_file()
 
+    @pytest.mark.e2e_no_server
     def test_state_help(self, cli_runner: Any, cli_helper: Any) -> None:
         """State commands should expose help text."""
         result = cli_runner(["state", "--help"])

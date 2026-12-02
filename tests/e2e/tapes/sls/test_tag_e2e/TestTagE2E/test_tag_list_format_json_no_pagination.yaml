@@ -1,0 +1,1172 @@
+exchanges:
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: POST /nitag/v2/query-tags-with-values
+  body:
+    filter: workspace = "b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5"
+    take: 100
+    orderBy: TIMESTAMP
+    descending: true
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      tagsWithValues:
+      - tag:
+          path: localhost.Health.CPU.0.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU 0 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.0.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '89.099999999999994'
+        aggregates:
+          count: 20935
+          avg: 7.847284451874818
+          min: '0'
+          max: '100'
+      - tag:
+          path: localhost.Health.CPU.1.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU 1 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.1.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '84.299999999999997'
+        aggregates:
+          count: 20935
+          avg: 0.4067399092428939
+          min: '0'
+          max: '100'
+      - tag:
+          path: localhost.Health.CPU.10.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU 10 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.10.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '88.900000000000006'
+        aggregates:
+          count: 20935
+          avg: 1.3746835443038086
+          min: '0'
+          max: '100'
+      - tag:
+          path: localhost.Health.CPU.11.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU 11 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.11.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '94.700000000000003'
+        aggregates:
+          count: 20935
+          avg: 7.585507523286348
+          min: '0'
+          max: '100'
+      - tag:
+          path: localhost.Health.CPU.2.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU 2 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.2.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '84.5'
+        aggregates:
+          count: 20935
+          avg: 5.030021495103868
+          min: '0'
+          max: '100'
+      - tag:
+          path: localhost.Health.CPU.3.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU 3 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.3.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '93.099999999999994'
+        aggregates:
+          count: 20935
+          avg: 0.8734320515882508
+          min: '0'
+          max: '100'
+      - tag:
+          path: localhost.Health.CPU.4.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU 4 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.4.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '80.799999999999997'
+        aggregates:
+          count: 20935
+          avg: 1.9418629090040513
+          min: '0'
+          max: '100'
+      - tag:
+          path: localhost.Health.CPU.5.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU 5 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.5.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '90.200000000000003'
+        aggregates:
+          count: 20935
+          avg: 0.4567184141390035
+          min: '0'
+          max: '100'
+      - tag:
+          path: localhost.Health.CPU.6.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU 6 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.6.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '93.900000000000006'
+        aggregates:
+          count: 20935
+          avg: 1.299589204681158
+          min: '0'
+          max: '100'
+      - tag:
+          path: localhost.Health.CPU.7.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU 7 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.7.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '95.299999999999997'
+        aggregates:
+          count: 20935
+          avg: 7.693814186768593
+          min: '0'
+          max: '100'
+      - tag:
+          path: localhost.Health.CPU.8.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU 8 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.8.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '84.299999999999997'
+        aggregates:
+          count: 20935
+          avg: 0.8365464533078554
+          min: '0'
+          max: '100'
+      - tag:
+          path: localhost.Health.CPU.9.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU 9 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.9.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '78.900000000000006'
+        aggregates:
+          count: 20935
+          avg: 6.865903988535937
+          min: '0'
+          max: '100'
+      - tag:
+          path: localhost.Health.CPU.Count
+          type: INT
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU COUNT
+            units: ''
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.Count'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: INT
+            value: '12'
+        aggregates:
+          count: 20935
+          avg: 12.0
+          min: '12'
+          max: '12'
+      - tag:
+          path: localhost.Health.CPU.MeanUsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E CPU USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.CPU.MeanUsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '88.200000000000003'
+        aggregates:
+          count: 20935
+          avg: 3.513178887031295
+          min: '0.29999999999999999'
+          max: '100'
+      - tag:
+          path: localhost.Health.Disk.Free
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E DISK FREE
+            units: BYTES
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.Disk.Free'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '38756454400'
+        aggregates:
+          count: 20935
+          avg: 40024296728.321785
+          min: '34462793728'
+          max: '44353859584'
+      - tag:
+          path: localhost.Health.Disk.Total
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E DISK TOTAL
+            units: BYTES
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.Disk.Total'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '133661978624'
+        aggregates:
+          count: 20935
+          avg: 133661978624.0
+          min: '133661978624'
+          max: '133661978624'
+      - tag:
+          path: localhost.Health.Disk.Used
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E DISK USED
+            units: BYTES
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.Disk.Used'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '94905524224'
+        aggregates:
+          count: 20935
+          avg: 93637681895.67796
+          min: '89308119040'
+          max: '99199184896'
+      - tag:
+          path: localhost.Health.Disk.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E DISK USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.Disk.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '71.004129372478857'
+        aggregates:
+          count: 20935
+          avg: 70.05558563448061
+          min: '66.81639757198991'
+          max: '74.216457003867859'
+      - tag:
+          path: localhost.Health.Memory.Available
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E MEMORY AVAILABLE
+            units: BYTES
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.Memory.Available'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '1884651520'
+        aggregates:
+          count: 20935
+          avg: 6335578638.69848
+          min: '378662912'
+          max: '21734957056'
+      - tag:
+          path: localhost.Health.Memory.Free
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E MEMORY FREE
+            units: BYTES
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.Memory.Free'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '1884651520'
+        aggregates:
+          count: 20935
+          avg: 6335578638.69848
+          min: '378662912'
+          max: '21734957056'
+      - tag:
+          path: localhost.Health.Memory.Total
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E MEMORY TOTAL
+            units: BYTES
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.Memory.Total'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '8720949248'
+        aggregates:
+          count: 20935
+          avg: 14776761686.735481
+          min: '6339108864'
+          max: '46064934912'
+      - tag:
+          path: localhost.Health.Memory.Used
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E MEMORY USED
+            units: BYTES
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.Memory.Used'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '6836297728'
+        aggregates:
+          count: 20935
+          avg: 8441183048.037056
+          min: '4165218304'
+          max: '26919333888'
+      - tag:
+          path: localhost.Health.Memory.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: master
+            displayName: Win-E2E MEMORY USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/localhost.Health.Memory.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-12-01T17:57:34.1682692Z'
+          value:
+            type: DOUBLE
+            value: '78.389376357943917'
+        aggregates:
+          count: 20935
+          avg: 56.84125367085287
+          min: '30.282083024115209'
+          max: '94.792385539260309'
+      - tag:
+          path: e2e-inventory-system.Health.CPU.0.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E CPU 0 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.CPU.0.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '3.1000000000000001'
+        aggregates:
+          count: 569
+          avg: 11.518277680140594
+          min: '0'
+          max: '54.5'
+      - tag:
+          path: e2e-inventory-system.Health.CPU.1.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E CPU 1 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.CPU.1.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '0'
+        aggregates:
+          count: 569
+          avg: 1.115289982425308
+          min: '0'
+          max: '23.100000000000001'
+      - tag:
+          path: e2e-inventory-system.Health.CPU.10.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E CPU 10 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.CPU.10.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '3.8999999999999999'
+        aggregates:
+          count: 569
+          avg: 5.241476274165207
+          min: '0'
+          max: '29.5'
+      - tag:
+          path: e2e-inventory-system.Health.CPU.11.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E CPU 11 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.CPU.11.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '7.7999999999999998'
+        aggregates:
+          count: 569
+          avg: 10.89613356766257
+          min: '0'
+          max: '45.100000000000001'
+      - tag:
+          path: e2e-inventory-system.Health.CPU.2.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E CPU 2 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.CPU.2.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '1.6000000000000001'
+        aggregates:
+          count: 569
+          avg: 16.026889279437608
+          min: '0'
+          max: '65.599999999999994'
+      - tag:
+          path: e2e-inventory-system.Health.CPU.3.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E CPU 3 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.CPU.3.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '0'
+        aggregates:
+          count: 569
+          avg: 2.5050966608084324
+          min: '0'
+          max: '23.800000000000001'
+      - tag:
+          path: e2e-inventory-system.Health.CPU.4.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E CPU 4 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.CPU.4.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '1.6000000000000001'
+        aggregates:
+          count: 569
+          avg: 6.155887521968368
+          min: '0'
+          max: '45'
+      - tag:
+          path: e2e-inventory-system.Health.CPU.5.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E CPU 5 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.CPU.5.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '0'
+        aggregates:
+          count: 569
+          avg: 1.565026362038664
+          min: '0'
+          max: '24.800000000000001'
+      - tag:
+          path: e2e-inventory-system.Health.CPU.6.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E CPU 6 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.CPU.6.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '0.80000000000000004'
+        aggregates:
+          count: 569
+          avg: 4.499121265377856
+          min: '0'
+          max: '35.200000000000003'
+      - tag:
+          path: e2e-inventory-system.Health.CPU.7.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E CPU 7 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.CPU.7.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '14'
+        aggregates:
+          count: 569
+          avg: 11.002636203866416
+          min: '0'
+          max: '45'
+      - tag:
+          path: e2e-inventory-system.Health.CPU.8.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E CPU 8 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.CPU.8.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '0.80000000000000004'
+        aggregates:
+          count: 569
+          avg: 2.6655536028119524
+          min: '0'
+          max: '29'
+      - tag:
+          path: e2e-inventory-system.Health.CPU.9.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E CPU 9 USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.CPU.9.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '5.4000000000000004'
+        aggregates:
+          count: 569
+          avg: 8.0854130052724
+          min: '0'
+          max: '43.100000000000001'
+      - tag:
+          path: e2e-inventory-system.Health.CPU.Count
+          type: INT
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E CPU COUNT
+            units: ''
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.CPU.Count'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: INT
+            value: '12'
+        aggregates:
+          count: 569
+          avg: 12.0
+          min: '12'
+          max: '12'
+      - tag:
+          path: e2e-inventory-system.Health.CPU.MeanUsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E CPU USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.CPU.MeanUsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '3.2000000000000002'
+        aggregates:
+          count: 569
+          avg: 6.767838312829524
+          min: '2'
+          max: '30.199999999999999'
+      - tag:
+          path: e2e-inventory-system.Health.Disk.Free
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E DISK FREE
+            units: BYTES
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.Disk.Free'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '42734895104'
+        aggregates:
+          count: 569
+          avg: 43397244650.854065
+          min: '42667622400'
+          max: '44357664768'
+      - tag:
+          path: e2e-inventory-system.Health.Disk.Total
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E DISK TOTAL
+            units: BYTES
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.Disk.Total'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '133661978624'
+        aggregates:
+          count: 569
+          avg: 133661978624.0
+          min: '133661978624'
+          max: '133661978624'
+      - tag:
+          path: e2e-inventory-system.Health.Disk.Used
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E DISK USED
+            units: BYTES
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.Disk.Used'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '90927083520'
+        aggregates:
+          count: 569
+          avg: 90264733973.14584
+          min: '89304313856'
+          max: '90994356224'
+      - tag:
+          path: e2e-inventory-system.Health.Disk.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E DISK USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.Disk.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '68.027635424868222'
+        aggregates:
+          count: 569
+          avg: 67.53209469318618
+          min: '66.813550701070312'
+          max: '68.077965896325054'
+      - tag:
+          path: e2e-inventory-system.Health.Memory.Available
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E MEMORY AVAILABLE
+            units: BYTES
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.Memory.Available'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '7318192128'
+        aggregates:
+          count: 569
+          avg: 7228940467.964851
+          min: '5585219584'
+          max: '8250822656'
+      - tag:
+          path: e2e-inventory-system.Health.Memory.Free
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E MEMORY FREE
+            units: BYTES
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.Memory.Free'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '7318192128'
+        aggregates:
+          count: 569
+          avg: 7228940467.964851
+          min: '5585219584'
+          max: '8250822656'
+      - tag:
+          path: e2e-inventory-system.Health.Memory.Total
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E MEMORY TOTAL
+            units: BYTES
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.Memory.Total'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '18585952256'
+        aggregates:
+          count: 569
+          avg: 18195583443.90861
+          min: '12890087424'
+          max: '19397550080'
+      - tag:
+          path: e2e-inventory-system.Health.Memory.Used
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E MEMORY USED
+            units: BYTES
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.Memory.Used'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '11267760128'
+        aggregates:
+          count: 569
+          avg: 10966642975.943768
+          min: '7304867840'
+          max: '11808161792'
+      - tag:
+          path: e2e-inventory-system.Health.Memory.UsePercentage
+          type: DOUBLE
+          properties:
+            nitagRetention: DURATION
+            nitagHistoryTTLDays: '30'
+            nitagMaxHistoryCount: '10000'
+            minionId: e2e-inventory-system
+            displayName: Win-E2E MEMORY USED
+            units: '%'
+            hyperlink: '#tagviewer/tag/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e-inventory-system.Health.Memory.UsePercentage'
+          keywords: null
+          collectAggregates: true
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current:
+          timestamp: '2026-09-04T21:35:31.7413687Z'
+          value:
+            type: DOUBLE
+            value: '60.625142972496825'
+        aggregates:
+          count: 569
+          avg: 60.27181519601421
+          min: '56.670428987154089'
+          max: '63.331389016616825'
+      continuationToken: null
+  note: VM and user metadata replaced with synthetic values.

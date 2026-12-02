@@ -1,0 +1,6 @@
+exchanges:
+- request: GET /nisysmgmt/v1/systems?id=nonexistent-system-id-e2e-12345
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body: []

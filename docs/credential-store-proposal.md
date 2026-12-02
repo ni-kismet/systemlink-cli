@@ -108,7 +108,7 @@ The same order applies to URL and web URL, minus the store step (they aren't sec
   - If the OS store isn't usable, it falls back to `file` and prints a one-line warning.
 - **View:** `config view` shows `API Key: stored in macOS Keychain` (or Credential Manager / Secret Service / config file) without reading the secret. `--show-secrets` reads it.
 - **Hand edits:** adding `"api-key": "…"` to `config.json` keeps working.
-- **`slcli config secure [--profile NAME | --all]`:** moves plaintext keys into the OS store and removes them from the file.
+- **`slcli config secure [--profile NAME | --all]`:** copies plaintext credentials into the OS store, verifies they can be retrieved, and then removes them from the file.
 - **Plaintext hint:** one line on stderr, TTY only, rate-limited (once per day, tracked in `settings`), suggesting `slcli config secure`.
 - **Lifecycle:** `config delete`, `slcli logout`, and `slcli logout --all` delete the profile's stored secrets. Rename keeps the `id`.
 - **Source visibility:** `slcli info` and `config view` show where each value came from (env, OS store, config file). This closes the existing source-visibility gap.

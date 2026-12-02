@@ -18,14 +18,10 @@ jobs:
 
       - name: Set up Python
         id: setup-python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.15'
+        uses: ni/python-actions/setup-python@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
 
       - name: Install Poetry
         uses: ni/python-actions/setup-poetry@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
-        env:
-          pythonVersion: ${{ steps.setup-python.outputs.python-version }}
 
       - name: Install dependencies
         run: poetry install --extras managed-client
@@ -63,6 +59,35 @@ jobs:
           name: slcli-binary
           path: dist/slcli/
 
+  unit-tests:
+    # The build interpreter comes from ni/python-actions/setup-python's default.
+    # This matrix covers the full range declared in pyproject.toml for PyPI users.
+    name: Unit tests (${{ matrix.os }}, Python ${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ['3.11', '3.12', '3.13', '3.14', '3.15']
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: ni/python-actions/setup-python@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install Poetry
+        uses: ni/python-actions/setup-poetry@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
+
+      - name: Install dependencies
+        run: poetry install --extras managed-client
+
+      - name: Run unit tests
+        run: poetry run pytest tests/unit --no-cov -q
+
   migration-full-os-matrix-e2e:
     name: E2E (Migration - full OS matrix) (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -77,14 +102,10 @@ jobs:
 
       - name: Set up Python
         id: setup-python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.15'
+        uses: ni/python-actions/setup-python@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
 
       - name: Install Poetry
         uses: ni/python-actions/setup-poetry@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
-        env:
-          pythonVersion: ${{ steps.setup-python.outputs.python-version }}
 
       - name: Install dependencies
         run: poetry install
@@ -102,14 +123,10 @@ jobs:
 
       - name: Set up Python
         id: setup-python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.15'
+        uses: ni/python-actions/setup-python@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
 
       - name: Install Poetry
         uses: ni/python-actions/setup-poetry@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
-        env:
-          pythonVersion: ${{ steps.setup-python.outputs.python-version }}
 
       - name: Install dependencies
         run: poetry install --extras managed-client
@@ -136,14 +153,10 @@ jobs:
 
       - name: Set up Python
         id: setup-python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.15'
+        uses: ni/python-actions/setup-python@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
 
       - name: Install Poetry
         uses: ni/python-actions/setup-poetry@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
-        env:
-          pythonVersion: ${{ steps.setup-python.outputs.python-version }}
 
       - name: Install dependencies
         run: poetry install
@@ -178,82 +191,22 @@ jobs:
     needs: build-test-lint
     timeout-minutes: 45
     env:
-      SLCLI_E2E_SLS_BASE_URL: ${{ vars.SLCLI_E2E_SLS_BASE_URL }}
+      SLCLI_E2E_SLS_MODE: replay
     steps:
-      - name: Check SLS E2E configuration
-        id: sls-config
-        env:
-          SLCLI_E2E_SLS_API_KEY: ${{ secrets.SLCLI_E2E_SLS_API_KEY }}
-        run: |
-          if [ -n "$SLCLI_E2E_SLS_API_KEY" ]; then
-            if [ -z "$SLCLI_E2E_SLS_BASE_URL" ]; then
-              echo "::error::Set the SLCLI_E2E_SLS_BASE_URL repository variable."
-              exit 1
-            fi
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "Skipping SLS E2E job because SLCLI_E2E_SLS_API_KEY is not configured."
-          fi
-
       - name: Checkout code
-        if: ${{ steps.sls-config.outputs.enabled == 'true' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Python
-        if: ${{ steps.sls-config.outputs.enabled == 'true' }}
         id: setup-python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.15'
+        uses: ni/python-actions/setup-python@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
 
       - name: Install Poetry
-        if: ${{ steps.sls-config.outputs.enabled == 'true' }}
         uses: ni/python-actions/setup-poetry@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
-        env:
-          pythonVersion: ${{ steps.setup-python.outputs.python-version }}
 
       - name: Install dependencies
-        if: ${{ steps.sls-config.outputs.enabled == 'true' }}
         run: poetry install
 
-      - name: Write SLS E2E config
-        if: ${{ steps.sls-config.outputs.enabled == 'true' }}
-        env:
-          SLCLI_E2E_SLS_API_KEY: ${{ secrets.SLCLI_E2E_SLS_API_KEY }}
-          SLCLI_E2E_SLS_WORKSPACE: ${{ vars.SLCLI_E2E_SLS_WORKSPACE }}
-          SLCLI_E2E_SLS_TEST_NOTEBOOK_PATH: ${{ vars.SLCLI_E2E_SLS_TEST_NOTEBOOK_PATH }}
-          SLCLI_E2E_TIMEOUT: ${{ vars.SLCLI_E2E_TIMEOUT }}
-          SLCLI_E2E_CLEANUP: ${{ vars.SLCLI_E2E_CLEANUP }}
-        run: |
-          python - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-
-          config = {
-              "sls": {
-                  "base_url": os.environ["SLCLI_E2E_SLS_BASE_URL"],
-                  "api_key": os.environ["SLCLI_E2E_SLS_API_KEY"],
-                  "workspace": os.environ.get("SLCLI_E2E_SLS_WORKSPACE") or "SLCLI-Test",
-                  "platform": "SLS",
-              },
-              "timeout": int(os.environ.get("SLCLI_E2E_TIMEOUT") or "60"),
-              "cleanup": (os.environ.get("SLCLI_E2E_CLEANUP") or "true").lower() == "true",
-          }
-
-          test_notebook_path = os.environ.get("SLCLI_E2E_SLS_TEST_NOTEBOOK_PATH")
-          if test_notebook_path:
-              config["sls"]["test_notebook_path"] = test_notebook_path
-
-          Path("tests/e2e/e2e_config.json").write_text(
-              json.dumps(config, indent=2) + "\n",
-              encoding="utf-8",
-          )
-          PY
-
       - name: Run SLS E2E tests
-        if: ${{ steps.sls-config.outputs.enabled == 'true' }}
         run: poetry run pytest tests/e2e/ -m "e2e and not sle" --e2e-platform sls -n auto --timeout=300
 
   e2e-migration:
@@ -293,15 +246,11 @@ jobs:
       - name: Set up Python
         id: setup-python
         if: ${{ steps.migration-config.outputs.enabled == 'true' }}
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.15'
+        uses: ni/python-actions/setup-python@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
 
       - name: Install Poetry
         if: ${{ steps.migration-config.outputs.enabled == 'true' }}
         uses: ni/python-actions/setup-poetry@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
-        env:
-          pythonVersion: ${{ steps.setup-python.outputs.python-version }}
 
       - name: Install dependencies
         if: ${{ steps.migration-config.outputs.enabled == 'true' }}
@@ -379,15 +328,11 @@ jobs:
       - name: Set up Python
         if: ${{ steps.sle-config.outputs.enabled == 'true' }}
         id: setup-python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.15'
+        uses: ni/python-actions/setup-python@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
 
       - name: Install Poetry
         if: ${{ steps.sle-config.outputs.enabled == 'true' }}
         uses: ni/python-actions/setup-poetry@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
-        env:
-          pythonVersion: ${{ steps.setup-python.outputs.python-version }}
 
       - name: Install dependencies
         if: ${{ steps.sle-config.outputs.enabled == 'true' }}

@@ -1,7 +1,7 @@
 """Test main CLI functionality."""
 
 import importlib
-from typing import Any
+from typing import Any, Optional
 from unittest.mock import patch
 
 import click
@@ -636,6 +636,66 @@ def test_logout_keeps_pending_record_when_credential_cleanup_fails(
     saved = json.loads(config_file.read_text())
     assert "test" not in saved.get("profiles", {})
     assert saved["pending-credential-deletions"][0]["id"] == "profile-id"
+
+
+def test_logout_retries_keyring_delete_failure(monkeypatch: Any, tmp_path: Any) -> None:
+    """A denied deletion retains its cleanup record until the native item is removed."""
+    import json
+    from unittest.mock import MagicMock
+
+    import keyring.errors
+
+    config_file = tmp_path / "config.json"
+    config_file.write_text(
+        json.dumps(
+            {
+                "current-profile": "test",
+                "profiles": {
+                    "test": {
+                        "id": "profile-id",
+                        "server": "https://example.test",
+                        "credential-store": "os",
+                    }
+                },
+            }
+        )
+    )
+    monkeypatch.setattr(
+        "slcli.profiles.ProfileConfig.get_config_path", classmethod(lambda cls: config_file)
+    )
+    monkeypatch.setattr("slcli.credentials.platform.system", lambda: "Linux")
+    backend = MagicMock()
+    backend.errors = keyring.errors
+    values = {"profile:profile-id:api-key": "secret-value"}
+    denied = True
+
+    def get_password(_service: str, account: str) -> Optional[str]:
+        return values.get(account)
+
+    def delete_password(_service: str, account: str) -> None:
+        if account not in values or denied:
+            raise keyring.errors.PasswordDeleteError("not removed")
+        del values[account]
+
+    backend.get_password.side_effect = get_password
+    backend.delete_password.side_effect = delete_password
+    monkeypatch.setattr("slcli.credentials._get_keyring_module", lambda: backend)
+
+    result = CliRunner().invoke(cli, ["logout", "--force"])
+
+    assert result.exit_code != 0
+    assert "secret-value" not in result.output
+    assert (
+        "profile-id" == json.loads(config_file.read_text())["pending-credential-deletions"][0]["id"]
+    )
+    assert values
+
+    denied = False
+    retry = CliRunner().invoke(cli, ["logout", "--profile", "test", "--force"])
+
+    assert retry.exit_code == 0, retry.output
+    assert not values
+    assert "pending-credential-deletions" not in json.loads(config_file.read_text())
 
 
 def test_logout_does_not_delete_credentials_when_config_save_fails(

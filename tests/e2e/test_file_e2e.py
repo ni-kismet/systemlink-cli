@@ -3,7 +3,6 @@
 import json
 import tempfile
 import time
-import uuid
 from pathlib import Path
 from typing import Any, Generator
 
@@ -11,23 +10,16 @@ import pytest
 
 
 @pytest.fixture
-def temp_test_file() -> Generator[Path, None, None]:
+def temp_test_file(tmp_path: Path, e2e_unique_id: str) -> Path:
     """Create a temporary test file for upload."""
-    with tempfile.NamedTemporaryFile(
-        mode="w", suffix=".txt", delete=False, prefix="e2e-test-"
-    ) as f:
-        f.write(f"E2E test file content - {uuid.uuid4().hex}\n")
-        f.write("This is a test file for file service E2E testing.\n")
-        temp_path = Path(f.name)
-
-    yield temp_path
-
-    # Cleanup
-    try:
-        temp_path.unlink()
-    except FileNotFoundError:
-        # File may have already been deleted; ignore error during cleanup.
-        pass
+    temp_path = tmp_path / "e2e-test.txt"
+    temp_path.write_bytes(
+        (
+            f"E2E test file content - {e2e_unique_id}\n"
+            "This is a test file for file service E2E testing.\n"
+        ).encode("utf-8")
+    )
+    return temp_path
 
 
 @pytest.fixture
@@ -42,6 +34,7 @@ def temp_download_dir() -> Generator[Path, None, None]:
 class TestFileE2E:
     """End-to-end tests for file commands."""
 
+    @pytest.mark.e2e_sls_replay
     def test_file_list_basic(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test basic file list functionality."""
         result = cli_runner(["file", "list", "--format", "json"])
@@ -49,6 +42,7 @@ class TestFileE2E:
         files = cli_helper.get_json_output(result)
         assert isinstance(files, list)
 
+    @pytest.mark.e2e_sls_replay
     def test_file_list_table_format(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test file list with table format."""
         result = cli_runner(["file", "list", "--format", "table", "--take", "5"])
@@ -56,6 +50,7 @@ class TestFileE2E:
         # Should show table headers or empty message
         assert "Name" in result.stdout or "No files found" in result.stdout
 
+    @pytest.mark.e2e_sls_replay
     def test_file_list_with_take(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test file list with take limit."""
         result = cli_runner(["file", "list", "--take", "3", "--format", "json"])
@@ -64,6 +59,7 @@ class TestFileE2E:
         assert isinstance(files, list)
         assert len(files) <= 3
 
+    @pytest.mark.e2e_sls_replay
     def test_file_list_with_workspace(
         self, cli_runner: Any, cli_helper: Any, configured_workspace: str
     ) -> None:
@@ -83,6 +79,7 @@ class TestFileE2E:
             files = cli_helper.get_json_output(result)
             assert isinstance(files, list)
 
+    @pytest.mark.e2e_sls_replay
     def test_file_list_with_filter(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test file list with name filter."""
         result = cli_runner(["file", "list", "--filter", "test", "--format", "json"])
@@ -90,6 +87,7 @@ class TestFileE2E:
         files = cli_helper.get_json_output(result)
         assert isinstance(files, list)
 
+    @pytest.mark.e2e_sls_replay
     def test_file_upload_download_delete_cycle(
         self,
         cli_runner: Any,
@@ -97,10 +95,11 @@ class TestFileE2E:
         temp_test_file: Path,
         temp_download_dir: Path,
         configured_workspace: str,
+        e2e_unique_id: str,
     ) -> None:
         """Test full file lifecycle: upload, get, download, delete."""
         workspace = configured_workspace
-        unique_name = f"e2e-test-{uuid.uuid4().hex[:8]}.txt"
+        unique_name = f"e2e-test-{e2e_unique_id}.txt"
 
         # Get workspace ID
         result = cli_runner(["workspace", "list", "--format", "json"])
@@ -168,21 +167,20 @@ class TestFileE2E:
         finally:
             # Cleanup if file was uploaded but not deleted
             if file_id:
-                try:
-                    cli_runner(["file", "delete", file_id, "--force"], check=False)
-                except Exception:
-                    # Ignore errors during test cleanup; file may already be deleted.
-                    pass
+                result = cli_runner(["file", "delete", "--id", file_id, "--force"], check=False)
+                cli_helper.assert_success(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_file_upload_with_properties(
         self,
         cli_runner: Any,
         cli_helper: Any,
         temp_test_file: Path,
         configured_workspace: str,
+        e2e_unique_id: str,
     ) -> None:
         """Test file upload with custom properties."""
-        unique_name = f"e2e-props-{uuid.uuid4().hex[:8]}.txt"
+        unique_name = f"e2e-props-{e2e_unique_id}.txt"
         properties = json.dumps({"TestKey": "TestValue", "Category": "E2E"})
 
         file_id = None
@@ -222,17 +220,20 @@ class TestFileE2E:
 
         finally:
             if file_id:
-                try:
-                    cli_runner(["file", "delete", file_id, "--force"], check=False)
-                except Exception:
-                    # Ignore errors during test cleanup; file may already be deleted.
-                    pass
+                result = cli_runner(["file", "delete", "--id", file_id, "--force"], check=False)
+                cli_helper.assert_success(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_file_query(
-        self, cli_runner: Any, cli_helper: Any, temp_test_file: Path, configured_workspace: str
+        self,
+        cli_runner: Any,
+        cli_helper: Any,
+        temp_test_file: Path,
+        configured_workspace: str,
+        e2e_unique_id: str,
     ) -> None:
         """Test file query with search filter."""
-        unique_prefix = f"e2e-query-{uuid.uuid4().hex[:8]}"
+        unique_prefix = f"e2e-query-{e2e_unique_id}"
         unique_name = f"{unique_prefix}.txt"
 
         file_id = None
@@ -280,18 +281,21 @@ class TestFileE2E:
 
         finally:
             if file_id:
-                try:
-                    cli_runner(["file", "delete", file_id, "--force"], check=False)
-                except Exception:
-                    # Ignore errors during test cleanup; file may already be deleted.
-                    pass
+                result = cli_runner(["file", "delete", "--id", file_id, "--force"], check=False)
+                cli_helper.assert_success(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_file_update_metadata(
-        self, cli_runner: Any, cli_helper: Any, temp_test_file: Path, configured_workspace: str
+        self,
+        cli_runner: Any,
+        cli_helper: Any,
+        temp_test_file: Path,
+        configured_workspace: str,
+        e2e_unique_id: str,
     ) -> None:
         """Test updating file metadata."""
-        original_name = f"e2e-meta-{uuid.uuid4().hex[:8]}.txt"
-        new_name = f"e2e-renamed-{uuid.uuid4().hex[:8]}.txt"
+        original_name = f"e2e-meta-{e2e_unique_id}.txt"
+        new_name = f"e2e-renamed-{e2e_unique_id}.txt"
 
         file_id = None
         try:
@@ -342,12 +346,10 @@ class TestFileE2E:
 
         finally:
             if file_id:
-                try:
-                    cli_runner(["file", "delete", file_id, "--force"], check=False)
-                except Exception:
-                    # Ignore errors during test cleanup; file may already be deleted.
-                    pass
+                result = cli_runner(["file", "delete", "--id", file_id, "--force"], check=False)
+                cli_helper.assert_success(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_file_error_handling(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test error handling for invalid file operations."""
         # Test get with invalid file ID
@@ -355,27 +357,33 @@ class TestFileE2E:
             ["file", "get", "invalid-file-id-12345", "--format", "json"],
             check=False,
         )
-        cli_helper.assert_failure(result)
+        cli_helper.assert_failure(result, "File not found")
 
         # Test download with invalid file ID
         result = cli_runner(
             ["file", "download", "invalid-file-id-12345"],
             check=False,
         )
-        cli_helper.assert_failure(result)
+        cli_helper.assert_failure(result, "File not found")
 
         # Test delete with invalid file ID
         result = cli_runner(
-            ["file", "delete", "invalid-file-id-12345", "--force"],
+            ["file", "delete", "--id", "invalid-file-id-12345", "--force"],
             check=False,
         )
-        cli_helper.assert_failure(result)
+        cli_helper.assert_failure(result, "File not found")
 
+    @pytest.mark.e2e_sls_replay
     def test_file_update_metadata_no_updates_error(
-        self, cli_runner: Any, cli_helper: Any, temp_test_file: Path, configured_workspace: str
+        self,
+        cli_runner: Any,
+        cli_helper: Any,
+        temp_test_file: Path,
+        configured_workspace: str,
+        e2e_unique_id: str,
     ) -> None:
         """Test update-metadata fails when no updates specified."""
-        unique_name = f"e2e-noupdate-{uuid.uuid4().hex[:8]}.txt"
+        unique_name = f"e2e-noupdate-{e2e_unique_id}.txt"
 
         file_id = None
         try:
@@ -409,12 +417,10 @@ class TestFileE2E:
 
         finally:
             if file_id:
-                try:
-                    cli_runner(["file", "delete", file_id, "--force"], check=False)
-                except Exception:
-                    # Ignore errors during test cleanup; file may already be deleted.
-                    pass
+                result = cli_runner(["file", "delete", "--id", file_id, "--force"], check=False)
+                cli_helper.assert_success(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_file_download_force_overwrite(
         self,
         cli_runner: Any,
@@ -422,9 +428,10 @@ class TestFileE2E:
         temp_test_file: Path,
         temp_download_dir: Path,
         configured_workspace: str,
+        e2e_unique_id: str,
     ) -> None:
         """Test downloading file with force overwrite."""
-        unique_name = f"e2e-overwrite-{uuid.uuid4().hex[:8]}.txt"
+        unique_name = f"e2e-overwrite-{e2e_unique_id}.txt"
 
         file_id = None
         try:
@@ -464,8 +471,5 @@ class TestFileE2E:
 
         finally:
             if file_id:
-                try:
-                    cli_runner(["file", "delete", file_id, "--force"], check=False)
-                except Exception:
-                    # Ignore errors during test cleanup; file may already be deleted.
-                    pass
+                result = cli_runner(["file", "delete", "--id", file_id, "--force"], check=False)
+                cli_helper.assert_success(result)
