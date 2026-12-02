@@ -13,6 +13,7 @@ from slcli.migration.workspace_task import discover_workspaces_task
 from slcli.migration.workspaces import WorkspaceMappingError
 from tests.e2e.migration_endpoints import (
     MigrationEndpoints,
+    get_or_create_disabled_workspace,
     get_or_create_workspace,
     resolve_endpoints,
 )
@@ -42,16 +43,11 @@ def disabled_workspace(
     else:
         connection, workspace = endpoints.destination, E2EWorkspace.DISABLED_DESTINATION
     name = workspace.value
-    workspace_id = get_or_create_workspace(connection, workspace)
-    url = f"{connection.base_url}/niuser/v1/workspaces/{workspace_id}"
-    with connection.create_session() as session:
-        try:
-            response = session.put(url, json={"name": name, "enabled": False}, timeout=30)
-            response.raise_for_status()
-            yield Workspace(id=workspace_id, name=name, enabled=False)
-        finally:
-            response = session.put(url, json={"name": name, "enabled": False}, timeout=30)
-            response.raise_for_status()
+    workspace_id = get_or_create_disabled_workspace(connection, workspace)
+    try:
+        yield Workspace(id=workspace_id, name=name, enabled=False)
+    finally:
+        get_or_create_disabled_workspace(connection, workspace)
 
 
 def _migrate(endpoints: MigrationEndpoints, mapping: str, prefect_api_url: str) -> Result:

@@ -8,7 +8,7 @@ exchanges:
       workspaces:
       - default: false
         enabled: true
-        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        id: 2cbf3420-7454-4158-82fd-ea9690c094e1
         name: e2e-slcli-migration-source
 - request: GET /niuser/v1/workspaces?take=100&skip=0
   response:
@@ -19,21 +19,57 @@ exchanges:
       workspaces:
       - default: true
         enabled: true
-        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        id: 83453433-fa08-424c-bac8-fce11946476d
         name: Default
       - default: false
         enabled: true
-        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        id: 2cbf3420-7454-4158-82fd-ea9690c094e1
         name: e2e-slcli-migration-source
       - default: false
         enabled: true
-        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        id: 218aac13-a1ba-493f-aa47-82be4522de07
         name: e2e-slcli-migration-source-other
       - default: false
         enabled: false
-        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        id: 9d6f2367-decf-4ac3-8025-ba335a29ff32
         name: e2e-slcli-migration-disabled-source
-- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=3aeed209-8f57-446c-9fb6-1b2b66866ca3
+- request: GET /nirepo/v1/feeds?omitPackageReferences=true
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      feeds:
+      - id: 6afe3e981301180055661766
+        feedName: Linux_
+        name: Linux_
+        directoryUri: /nirepo/v1/files/feeds/134cf11d-6441-46cf-a1f7-2e5a00ea2413
+        description: ''
+        platform: ni-linux-rt
+        workspace: 83453433-fa08-424c-bac8-fce11946476d
+        packageSources: []
+        lastUpdated: '2026-11-25T20:09:43.97Z'
+        ready: true
+      - id: 6aff5498b633e0c491401716
+        feedName: My LabVIEW feed
+        name: My LabVIEW feed
+        directoryUri: /nirepo/v1/files/feeds/8b482c93-b731-4e1d-886c-f688b924959f
+        description: Feed containing all the necessary packages for configuring LabVIEW 2015
+        platform: windows
+        workspace: 83453433-fa08-424c-bac8-fce11946476d
+        packageSources: []
+        lastUpdated: '2026-11-19T23:58:44.291Z'
+        ready: true
+      - id: 6afe35881301180055661762
+        feedName: The_E2E_testing_framework_validates_that_CLI_commands_work_correctly_against_non-mocked_SystemLink_services
+        name: The_E2E_testing_framework_validates_that_CLI_commands_work_correctly_against_non-mocked_SystemLink_services
+        directoryUri: /nirepo/v1/files/feeds/c6962d83-fc43-464b-9faf-6979a10d1384
+        description: ''
+        platform: windows
+        workspace: 83453433-fa08-424c-bac8-fce11946476d
+        packageSources: []
+        lastUpdated: '2026-11-18T23:32:24.824Z'
+        ready: true
+- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=2cbf3420-7454-4158-82fd-ea9690c094e1
   body: {}
   response:
     status: 200
@@ -56,7 +92,7 @@ exchanges:
   body:
     filter: workspace == @0
     substitutions:
-    - 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+    - 2cbf3420-7454-4158-82fd-ea9690c094e1
     take: 1000
     descending: false
   response:
@@ -73,16 +109,8 @@ exchanges:
     status: 200
     contentType: application/json
     body:
-      products:
-      - id: 438e63bd-682f-4d0e-8224-397ea46a5372
-        partNumber: probe
-        name: null
-        family: null
-        updatedAt: '2026-10-28T20:01:54.195931Z'
-        keywords: []
-        properties: {}
-        fileIds: []
-      continuationToken: NDM4ZTYzYmQtNjgyZi00ZDBlLTgyMjQtMzk3ZWE0NmE1Mzcy
+      products: []
+      continuationToken: null
 - request: GET /niuser/v1/workspaces?take=100&skip=0
   response:
     status: 200
@@ -92,21 +120,57 @@ exchanges:
       workspaces:
       - default: true
         enabled: true
-        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        id: 83453433-fa08-424c-bac8-fce11946476d
         name: Default
       - default: false
         enabled: true
-        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        id: 2cbf3420-7454-4158-82fd-ea9690c094e1
         name: e2e-slcli-migration-source
       - default: false
         enabled: true
-        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        id: 218aac13-a1ba-493f-aa47-82be4522de07
         name: e2e-slcli-migration-source-other
       - default: false
         enabled: false
-        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        id: 9d6f2367-decf-4ac3-8025-ba335a29ff32
         name: e2e-slcli-migration-disabled-source
-- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=3aeed209-8f57-446c-9fb6-1b2b66866ca3
+- request: GET /nirepo/v1/feeds?omitPackageReferences=true
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      feeds:
+      - id: 6afe3e981301180055661766
+        feedName: Linux_
+        name: Linux_
+        directoryUri: /nirepo/v1/files/feeds/134cf11d-6441-46cf-a1f7-2e5a00ea2413
+        description: ''
+        platform: ni-linux-rt
+        workspace: 83453433-fa08-424c-bac8-fce11946476d
+        packageSources: []
+        lastUpdated: '2026-11-25T20:09:43.97Z'
+        ready: true
+      - id: 6aff5498b633e0c491401716
+        feedName: My LabVIEW feed
+        name: My LabVIEW feed
+        directoryUri: /nirepo/v1/files/feeds/8b482c93-b731-4e1d-886c-f688b924959f
+        description: Feed containing all the necessary packages for configuring LabVIEW 2015
+        platform: windows
+        workspace: 83453433-fa08-424c-bac8-fce11946476d
+        packageSources: []
+        lastUpdated: '2026-11-19T23:58:44.291Z'
+        ready: true
+      - id: 6afe35881301180055661762
+        feedName: The_E2E_testing_framework_validates_that_CLI_commands_work_correctly_against_non-mocked_SystemLink_services
+        name: The_E2E_testing_framework_validates_that_CLI_commands_work_correctly_against_non-mocked_SystemLink_services
+        directoryUri: /nirepo/v1/files/feeds/c6962d83-fc43-464b-9faf-6979a10d1384
+        description: ''
+        platform: windows
+        workspace: 83453433-fa08-424c-bac8-fce11946476d
+        packageSources: []
+        lastUpdated: '2026-11-18T23:32:24.824Z'
+        ready: true
+- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=2cbf3420-7454-4158-82fd-ea9690c094e1
   body: {}
   response:
     status: 200
@@ -129,7 +193,7 @@ exchanges:
   body:
     filter: workspace == @0
     substitutions:
-    - 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+    - 2cbf3420-7454-4158-82fd-ea9690c094e1
     take: 1000
     descending: false
   response:
@@ -146,16 +210,8 @@ exchanges:
     status: 200
     contentType: application/json
     body:
-      products:
-      - id: 438e63bd-682f-4d0e-8224-397ea46a5372
-        partNumber: probe
-        name: null
-        family: null
-        updatedAt: '2026-10-28T20:01:54.195931Z'
-        keywords: []
-        properties: {}
-        fileIds: []
-      continuationToken: NDM4ZTYzYmQtNjgyZi00ZDBlLTgyMjQtMzk3ZWE0NmE1Mzcy
+      products: []
+      continuationToken: null
 - request: GET /niuser/v1/workspaces?name=e2e-slcli-migration-disabled-source
   response:
     status: 200
@@ -165,54 +221,7 @@ exchanges:
       workspaces:
       - default: false
         enabled: false
-        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
-        name: e2e-slcli-migration-disabled-source
-- request: PUT /niuser/v1/workspaces/1dca6c4a-7845-4298-b711-1b8700ebfc1e
-  body:
-    name: e2e-slcli-migration-disabled-source
-    enabled: true
-  response:
-    status: 200
-    contentType: application/json; charset=utf-8
-    body:
-      default: false
-      enabled: true
-      id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
-      name: e2e-slcli-migration-disabled-source
-- request: PUT /niuser/v1/workspaces/1dca6c4a-7845-4298-b711-1b8700ebfc1e
-  body:
-    name: e2e-slcli-migration-disabled-source
-    enabled: false
-  response:
-    status: 200
-    contentType: application/json; charset=utf-8
-    body:
-      default: false
-      enabled: false
-      id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
-      name: e2e-slcli-migration-disabled-source
-- request: GET /niuser/v1/workspaces?take=100&skip=0
-  response:
-    status: 200
-    contentType: application/json; charset=utf-8
-    body:
-      totalCount: 4
-      workspaces:
-      - default: true
-        enabled: true
-        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
-        name: Default
-      - default: false
-        enabled: true
-        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
-        name: e2e-slcli-migration-source
-      - default: false
-        enabled: true
-        id: 72e26583-0b36-4f77-99fb-50a6df279dda
-        name: e2e-slcli-migration-source-other
-      - default: false
-        enabled: false
-        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        id: 9d6f2367-decf-4ac3-8025-ba335a29ff32
         name: e2e-slcli-migration-disabled-source
 - request: GET /niuser/v1/workspaces?take=100&skip=0
   response:
@@ -223,19 +232,19 @@ exchanges:
       workspaces:
       - default: true
         enabled: true
-        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        id: 83453433-fa08-424c-bac8-fce11946476d
         name: Default
       - default: false
         enabled: true
-        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        id: 2cbf3420-7454-4158-82fd-ea9690c094e1
         name: e2e-slcli-migration-source
       - default: false
         enabled: true
-        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        id: 218aac13-a1ba-493f-aa47-82be4522de07
         name: e2e-slcli-migration-source-other
       - default: false
         enabled: false
-        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        id: 9d6f2367-decf-4ac3-8025-ba335a29ff32
         name: e2e-slcli-migration-disabled-source
 - request: GET /niuser/v1/workspaces?take=100&skip=0
   response:
@@ -246,29 +255,51 @@ exchanges:
       workspaces:
       - default: true
         enabled: true
-        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        id: 83453433-fa08-424c-bac8-fce11946476d
         name: Default
       - default: false
         enabled: true
-        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        id: 2cbf3420-7454-4158-82fd-ea9690c094e1
         name: e2e-slcli-migration-source
       - default: false
         enabled: true
-        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        id: 218aac13-a1ba-493f-aa47-82be4522de07
         name: e2e-slcli-migration-source-other
       - default: false
         enabled: false
-        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        id: 9d6f2367-decf-4ac3-8025-ba335a29ff32
         name: e2e-slcli-migration-disabled-source
-- request: PUT /niuser/v1/workspaces/1dca6c4a-7845-4298-b711-1b8700ebfc1e
-  body:
-    name: e2e-slcli-migration-disabled-source
-    enabled: false
+- request: GET /niuser/v1/workspaces?take=100&skip=0
   response:
     status: 200
     contentType: application/json; charset=utf-8
     body:
-      default: false
-      enabled: false
-      id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
-      name: e2e-slcli-migration-disabled-source
+      totalCount: 4
+      workspaces:
+      - default: true
+        enabled: true
+        id: 83453433-fa08-424c-bac8-fce11946476d
+        name: Default
+      - default: false
+        enabled: true
+        id: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 218aac13-a1ba-493f-aa47-82be4522de07
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 9d6f2367-decf-4ac3-8025-ba335a29ff32
+        name: e2e-slcli-migration-disabled-source
+- request: GET /niuser/v1/workspaces?name=e2e-slcli-migration-disabled-source
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 1
+      workspaces:
+      - default: false
+        enabled: false
+        id: 9d6f2367-decf-4ac3-8025-ba335a29ff32
+        name: e2e-slcli-migration-disabled-source
