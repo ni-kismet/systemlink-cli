@@ -36,6 +36,7 @@ class TestStateE2E:
         cli_helper.assert_success(result)
         assert "Name" in result.stdout or "No states found" in result.stdout
 
+    @pytest.mark.skip_sls(reason="Requires an existing system state")
     def test_state_get_first_available(self, cli_runner: Any, cli_helper: Any) -> None:
         """State get should succeed for an existing state when one is available."""
         state_id = self._get_first_state_id(cli_runner, cli_helper)
@@ -48,6 +49,7 @@ class TestStateE2E:
         assert isinstance(state, dict)
         assert state.get("id") == state_id
 
+    @pytest.mark.skip_sls(reason="Requires an existing system state")
     def test_state_history_first_available(self, cli_runner: Any, cli_helper: Any) -> None:
         """State history should return JSON arrays when a state is available."""
         state_id = self._get_first_state_id(cli_runner, cli_helper)
@@ -59,6 +61,7 @@ class TestStateE2E:
         history = cli_helper.get_json_output(result)
         assert isinstance(history, list)
 
+    @pytest.mark.skip_sls(reason="Requires an existing system state")
     def test_state_export_first_available(
         self, cli_runner: Any, cli_helper: Any, tmp_path: Path
     ) -> None:

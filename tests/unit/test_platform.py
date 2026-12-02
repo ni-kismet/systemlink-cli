@@ -740,7 +740,7 @@ class TestGetPlatform:
 
         profile = Profile(
             name="default",
-            server="https://demo.systemlink.io",
+            server="https://example.invalid",
             platform="sle",
         )
 

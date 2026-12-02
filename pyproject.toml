@@ -115,6 +115,7 @@ markers = [
     "e2e: marks tests as end-to-end tests (not run by default)",
     "e2e_no_server: marks E2E tests that do not need a SystemLink server",
     "e2e_sls_replay: marks E2E tests with SLS replay tapes",
+    "skip_sls(reason): skips a test on SystemLink Server",
     "e2e_migration: marks migration end-to-end tests",
     "e2e_migration_manual: marks opt-in migration E2E tests that must be run against a throw-away destination",
     "full_os_client_matrix: marks tests requiring full supported-OS client coverage",

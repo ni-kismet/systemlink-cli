@@ -589,6 +589,7 @@ class TestTagE2E:
         )
         cli_helper.assert_failure(result)
 
+    @pytest.mark.skip_sls(reason="SLS accepts deletion of a nonexistent tag when confirmed")
     def test_tag_delete_nonexistent(
         self, cli_runner: Any, cli_helper: Any, configured_workspace: str
     ) -> None:

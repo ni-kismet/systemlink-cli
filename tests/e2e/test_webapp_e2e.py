@@ -53,6 +53,7 @@ def _find_published_webapp(
 
 
 @pytest.mark.e2e
+@pytest.mark.skip_sls(reason="Generated webapp package bytes vary between recording and replay")
 def test_webapp_publish_and_list(
     cli_runner: Any, cli_helper: Any, configured_workspace: str
 ) -> None:

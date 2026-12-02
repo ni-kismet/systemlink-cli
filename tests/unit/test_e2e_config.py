@@ -138,6 +138,16 @@ def test_sls_replay_fails_when_a_marked_tape_is_missing(monkeypatch: Any, tmp_pa
         next(fixture_function(request, SimpleNamespace()))
 
 
+def test_sls_replay_fails_for_unclassified_server_test() -> None:
+    """Unrecorded server tests must be explicitly classified instead of silently skipped."""
+    node = SimpleNamespace(get_closest_marker=lambda name: True if name == "e2e" else None)
+    request = SimpleNamespace(node=node)
+    fixture_function = getattr(e2e_conftest.sls_replay_deck, "__wrapped__")
+
+    with pytest.raises(pytest.fail.Exception, match="requires a tape, e2e_no_server"):
+        next(fixture_function(request, SimpleNamespace()))
+
+
 @pytest.mark.parametrize(
     ("call_passed", "teardown_passed", "expected_saves"),
     [(True, True, 1), (False, True, 0), (True, False, 0)],
@@ -235,58 +245,43 @@ def test_workspace_fixture_scope_isolated_for_sls_replay(
     )
 
 
-@pytest.mark.parametrize(
-    ("base_url", "should_skip"),
-    [
-        ("https://demo.systemlink.io", True),
-        ("https://demo.systemlink.io.example.com", False),
-    ],
-)
-@pytest.mark.parametrize("multi_platform_config", [True, False])
-@pytest.mark.parametrize("mode", ["live", "replay"])
-def test_decommissioned_demo_sls_skips_server_e2e_only(
-    monkeypatch: Any, base_url: str, should_skip: bool, multi_platform_config: bool, mode: str
+@pytest.mark.parametrize("platform", ["sls", "sle"])
+@pytest.mark.parametrize("mode", ["live", "record", "replay"])
+def test_explicit_sls_skip_preserves_sle_selection(
+    monkeypatch: Any, platform: str, mode: str
 ) -> None:
-    """Only recorded or local tests run in replay mode; live demo tests still skip."""
-    e2e_config: Dict[str, Any] = (
-        {"sls": {"base_url": base_url}} if multi_platform_config else {"base_url": base_url}
-    )
-    monkeypatch.setattr(e2e_conftest, "_load_config_file", lambda: e2e_config)
-    monkeypatch.delenv("SLCLI_E2E_BASE_URL", raising=False)
-    monkeypatch.delenv("SLCLI_E2E_API_KEY", raising=False)
+    """Explicit SLS skips do not affect SLE or unmarked tests."""
+    monkeypatch.setattr(e2e_conftest, "_load_config_file", lambda: {})
     monkeypatch.setenv("SLCLI_E2E_SLS_MODE", mode)
-    monkeypatch.setattr(e2e_conftest, "_get_requested_platform", lambda _: "sls")
+    monkeypatch.setattr(e2e_conftest, "_get_requested_platform", lambda _: platform)
 
     class Item:
         def __init__(self, *markers: str) -> None:
             self.markers = markers
             self.added_markers: List[Any] = []
 
-        def get_closest_marker(self, name: str) -> object:
-            return object() if name in self.markers else None
+        def get_closest_marker(self, name: str) -> Any:
+            if name not in self.markers:
+                return None
+            return SimpleNamespace(kwargs={"reason": "Requires a registered system"})
 
         def add_marker(self, marker: Any) -> None:
             self.added_markers.append(marker)
 
-    server_e2e = Item("e2e")
+    skipped_e2e = Item("e2e", "skip_sls")
+    unmarked_e2e = Item("e2e")
     local_e2e = Item("e2e", "e2e_no_server")
     recorded_e2e = Item("e2e", "e2e_sls_replay")
     migration_e2e = Item("e2e_migration")
 
     e2e_conftest.pytest_collection_modifyitems(
-        None, [server_e2e, local_e2e, recorded_e2e, migration_e2e]
+        None, [skipped_e2e, unmarked_e2e, local_e2e, recorded_e2e, migration_e2e]
     )
 
-    reason = (
-        "Test not yet enabled for offline SLS runs"
-        if mode == "replay"
-        else "demo.systemlink.io has been decommissioned"
+    assert [marker.mark.kwargs["reason"] for marker in skipped_e2e.added_markers] == (
+        ["Requires a registered system"] if platform == "sls" else []
     )
-    assert [marker.mark.kwargs["reason"] for marker in server_e2e.added_markers] == (
-        [reason] if mode == "replay" or should_skip else []
-    )
+    assert unmarked_e2e.added_markers == []
     assert local_e2e.added_markers == []
-    assert [marker.mark.kwargs["reason"] for marker in recorded_e2e.added_markers] == (
-        ["demo.systemlink.io has been decommissioned"] if should_skip and mode == "live" else []
-    )
+    assert recorded_e2e.added_markers == []
     assert migration_e2e.added_markers == []
