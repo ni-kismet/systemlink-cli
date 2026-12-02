@@ -1,5 +1,6 @@
 """Interactive selection of users and their destination emails."""
 
+import re
 from dataclasses import replace
 from typing import List
 
@@ -50,19 +51,25 @@ def select_users(candidates: List[UserToMigrate]) -> List[UserToMigrate]:
 
 
 def resolve_emails(candidates: List[UserToMigrate]) -> List[UserToMigrate]:
-    """Resolve destination emails, prompting for missing ones."""
+    """Resolve destination emails, validating prompted addresses and allowing skips."""
     have_emails = []
     for candidate in candidates:
         email = (candidate.user.email or "").strip()
         if not email:
-            entered = click.prompt(
-                f"An email is required for authentication but was missing for user "
-                f"'{_formatted_name(candidate)}'. Enter it now, or leave blank to skip "
-                "migrating this user",
-                default="",
-                show_default=False,
-            )
-            email = entered.strip()
+            while True:
+                entered = click.prompt(
+                    f"An email is required for authentication but was missing for user "
+                    f"'{_formatted_name(candidate)}'. Enter it now, or leave blank to skip "
+                    "migrating this user",
+                    default="",
+                    show_default=False,
+                )
+                email = entered.strip()
+                if not email or re.fullmatch(
+                    r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}", email
+                ):
+                    break
+                click.echo("Invalid email format. Please try again.", err=True)
             if not email:
                 click.echo(f"Skipping user '{_formatted_name(candidate)}'.")
                 continue

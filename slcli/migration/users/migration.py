@@ -1,9 +1,8 @@
 """Reconcile destination users and their workspace permissions."""
 
 import logging
-from collections import Counter
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, Mapping, Optional, Set, Tuple
 
 import click
 
@@ -11,10 +10,13 @@ from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.users.client import AuthMapping, Policy, User, UserMigrationClient
 from slcli.migration.users.discovery import (
     is_superuser_policy,
-    is_workspace_auth_mapping,
     map_policies_to_in_scope_workspaces,
 )
-from slcli.migration.users.models import UserMigrationSelections, UserToMigrate
+from slcli.migration.users.models import (
+    UserMigrationSelections,
+    UserToMigrate,
+    validate_unique_user_emails,
+)
 from slcli.migration.workspaces import MappedWorkspace
 
 _logger = logging.getLogger("slcli.migration")
@@ -35,17 +37,7 @@ def _plan_user_migrations(
     existing_auth_mappings: List[AuthMapping],
     existing_policies: List[Policy],
 ) -> List[_UserMigrationTask]:
-    existing_users_by_email = _map_users_by_email(existing_users)
-    source_email_counts = Counter(
-        to_migrate.user.email.strip().casefold()
-        for to_migrate in users_to_migrate
-        if to_migrate.user.email
-    )
-    if any(count > 1 for count in source_email_counts.values()):
-        raise click.ClickException(
-            "Multiple selected source users have the same email. "
-            "Select only one user per email before migrating."
-        )
+    validate_unique_user_emails(users_to_migrate)
     existing_user_authorized_workspaces = _get_authorized_workspaces_by_user(existing_auth_mappings)
     destination_workspaces = {
         workspace.destination_id: workspace
@@ -60,6 +52,7 @@ def _plan_user_migrations(
     }
 
     tasks: List[_UserMigrationTask] = []
+    existing_users_by_email = _map_existing_users_by_email(existing_users)
     for to_migrate in users_to_migrate:
         assert to_migrate.user.email is not None
         normalized_email = to_migrate.user.email.strip().casefold()
@@ -96,29 +89,25 @@ def _plan_user_migrations(
     return tasks
 
 
-def _map_users_by_email(users: List[User]) -> Dict[str, List[User]]:
+def _map_existing_users_by_email(users: List[User]) -> Dict[str, List[User]]:
     by_email: Dict[str, List[User]] = {}
-    missing_email_count = 0
     for user in users:
-        if user.type.casefold() != "user":
-            continue
         normalized_email = (user.email or "").strip().casefold()
-        if not normalized_email or normalized_email == "-":
-            missing_email_count += 1
+        # We only care about users that could match a source user that we're migrating.
+        if user.type.casefold() != "user" or not normalized_email or normalized_email == "-":
             continue
         by_email.setdefault(normalized_email, []).append(user)
-    if missing_email_count:
-        _logger.warning(
-            "Ignoring %d destination users without a usable email address.", missing_email_count
-        )
     return by_email
 
 
 def _get_authorized_workspaces_by_user(auth_mappings: List[AuthMapping]) -> Dict[str, Set[str]]:
     authorized_workspaces: Dict[str, Set[str]] = {}
     for auth_mapping in auth_mappings:
-        if is_workspace_auth_mapping(auth_mapping):
-            assert auth_mapping.workspace is not None
+        if (
+            auth_mapping.type == "user-id"
+            and auth_mapping.selector.key == "user-id"
+            and auth_mapping.workspace is not None
+        ):
             authorized_workspaces.setdefault(auth_mapping.selector.value, set()).add(
                 auth_mapping.workspace
             )
@@ -163,11 +152,6 @@ def apply_user_migrations(destination_profile: str, selections: UserMigrationSel
     if not tasks:
         click.echo("Successfully migrated 0 users.")
         return 0
-
-    if destination_client.readonly and any(
-        task.existing_user_id is None or task.workspaces for task in tasks
-    ):
-        destination_client._ensure_writable("migrate users")
 
     collaborator_template_id = destination_client.collaborator_template_id()
     if collaborator_template_id is None:

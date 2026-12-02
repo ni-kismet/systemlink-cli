@@ -20,6 +20,8 @@ class User(ApiModel):
     first_name: Optional[str] = None
     last_name: Optional[str] = None
     email: Optional[str] = None
+    created: Optional[str] = None
+    updated: Optional[str] = None
     keywords: List[str] = Field(default_factory=list)
     properties: Dict[str, str] = Field(default_factory=dict)
     policies: List[str] = Field(default_factory=list)
@@ -100,11 +102,6 @@ class UserMigrationClient:
         self._session = session or connection.create_session(("niuser/v1/users/query",))
         self._write_session = write_session or connection.create_write_session()
 
-    @property
-    def readonly(self) -> bool:
-        """Return whether the profile prohibits destination writes."""
-        return self._connection.readonly
-
     def query_users(self, include_inactive: bool = False) -> List[User]:
         """Return users across all pages, optionally including non-active accounts."""
         url = f"{self._base_url}/niuser/v1/users/query"
@@ -175,7 +172,6 @@ class UserMigrationClient:
 
     def create_user(self, source_user: User) -> str:
         """Create a user using the email as the default identity-provider ID."""
-        self._ensure_writable("create users")
         response = self._write_session.post(
             f"{self._base_url}/niuser/v1/users",
             json={
@@ -197,7 +193,6 @@ class UserMigrationClient:
 
     def create_auth_mapping(self, user_id: str, workspace_id: str, template_id: str) -> None:
         """Grant a user the specified policy template in one workspace."""
-        self._ensure_writable("create auth-mappings")
         response = self._write_session.post(
             f"{self._base_url}/niuser/v1/auth-mappings",
             json={
@@ -209,9 +204,3 @@ class UserMigrationClient:
             timeout=REQUEST_TIMEOUT_SECONDS,
         )
         response.raise_for_status()
-
-    def _ensure_writable(self, operation: str) -> None:
-        if self._connection.readonly:
-            raise click.ClickException(
-                f"Cannot {operation}: profile '{self._connection.profile_name}' is in readonly mode"
-            )

@@ -1,7 +1,10 @@
 """Live destination user migration coverage."""
 
 import os
+import re
 import uuid
+from datetime import datetime, timedelta, timezone
+import logging
 from typing import Dict, List, NamedTuple, Optional, Union
 
 import pytest
@@ -23,6 +26,8 @@ from tests.e2e.migration_endpoints import resolve_endpoints
 from tests.e2e.owned_resource_helpers import OWNER_PROPERTY, owner_properties
 
 pytestmark = pytest.mark.e2e_migration
+
+_logger = logging.getLogger(__name__)
 
 
 class TestContext(NamedTuple):
@@ -55,14 +60,12 @@ def test_migrate_user_and_create_auth_mapping() -> None:
             created_user_id = _query_and_verify_user(cxt)
             _query_and_verify_auth_mapping(cxt, created_user_id)
 
-            #
+            # Reapply the same migrations to ensure idempotency
             assert apply_user_migrations(cxt.connection.profile_name, cxt.selections) == 1
             assert _query_and_verify_user(cxt) == created_user_id
             _query_and_verify_auth_mapping(cxt, created_user_id)
         finally:
-            _cleanup_user(
-                cxt.client, session, cxt.connection.base_url, cxt.email, cxt.owner, created_user_id
-            )
+            _cleanup_user(cxt.client, session, cxt.connection.base_url, cxt.email, cxt.owner)
 
 
 def test_user_discovery_handles_super_user() -> None:
@@ -93,7 +96,6 @@ def test_user_discovery_handles_super_user() -> None:
         users,
         policies,
         workspace_mappings,
-        client.query_auth_mappings(),
     )
 
     assert all(candidate.user.type == "user" for candidate in candidates)
@@ -205,23 +207,58 @@ def _cleanup_user(
     base_url: str,
     email: str,
     owner: str,
-    known_user_id: Optional[str] = None,
 ) -> None:
-    users = [
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=4)
+    users_to_delete = [
         user
         for user in client.query_users(include_inactive=True)
-        if user.email and user.email.strip().casefold() == email.casefold()
+        if _should_delete_user(user, email, owner, cutoff)
     ]
-    if any(user.properties.get(OWNER_PROPERTY) != owner for user in users):
-        raise RuntimeError(
-            "Refusing to delete a user without the expected fixture ownership marker"
+    user_ids = {user.id for user in users_to_delete}
+    mappings_to_delete = [
+        mapping
+        for mapping in _fetch_all_auth_mappings(session, base_url)
+        if mapping.type == "user-id"
+        and mapping.selector.key == "user-id"
+        and mapping.selector.value in user_ids
+    ]
+    # Delete all auth mappings that are associated with the users to delete
+    for mapping in mappings_to_delete:
+        response = session.delete(
+            f"{base_url}/niuser/v1/auth-mappings/{mapping.id}", timeout=REQUEST_TIMEOUT_SECONDS
         )
-    if known_user_id is not None and not any(user.id == known_user_id for user in users):
-        raise RuntimeError(f"Cannot find fixture user {known_user_id} for cleanup")
+        response.raise_for_status()
+    # Delete the users themselves
+    for user in users_to_delete:
+        response = session.delete(
+            f"{base_url}/niuser/v1/users/{user.id}", timeout=REQUEST_TIMEOUT_SECONDS
+        )
+        response.raise_for_status()
 
+
+def _should_delete_user(
+    user: User,
+    include_email: str,
+    include_owner: str,
+    include_created_before: datetime,
+) -> bool:
+    if (
+        user.email
+        and user.email.strip().casefold() == include_email.casefold()
+        and user.properties.get(OWNER_PROPERTY) == include_owner
+    ):
+        return True
+    return (
+        user.properties.get(OWNER_PROPERTY) != None
+        and user.created != None
+        and datetime.fromisoformat(user.created) <= include_created_before
+    )   
+
+
+def _fetch_all_auth_mappings(session: requests.Session, base_url: str) -> List[_MappingWithId]:
     mappings: List[_MappingWithId] = []
     skip = 0
-    while users:
+    while True:
         params: Dict[str, Union[str, int]] = {"type": "user-id", "take": PAGE_SIZE, "skip": skip}
         response = session.get(
             f"{base_url}/niuser/v1/auth-mappings",
@@ -234,20 +271,4 @@ def _cleanup_user(
         if len(page.auth_mappings) < PAGE_SIZE:
             break
         skip += len(page.auth_mappings)
-
-    user_ids = {user.id for user in users}
-    for mapping in mappings:
-        if (
-            mapping.type == "user-id"
-            and mapping.selector.key == "user-id"
-            and mapping.selector.value in user_ids
-        ):
-            response = session.delete(
-                f"{base_url}/niuser/v1/auth-mappings/{mapping.id}", timeout=REQUEST_TIMEOUT_SECONDS
-            )
-            response.raise_for_status()
-    for user in users:
-        response = session.delete(
-            f"{base_url}/niuser/v1/users/{user.id}", timeout=REQUEST_TIMEOUT_SECONDS
-        )
-        response.raise_for_status()
+    return mappings

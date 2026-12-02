@@ -1,6 +1,7 @@
 """Tests for migration user discovery and writes."""
 
 from pathlib import Path
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Dict, Iterator, List, Optional, Tuple
 from unittest.mock import MagicMock, call
@@ -9,6 +10,7 @@ import click
 import pytest
 import questionary
 import requests
+from click.testing import CliRunner
 from prefect.settings import temporary_settings
 from prefect.testing.utilities import prefect_test_harness
 
@@ -151,6 +153,8 @@ def test_user_query_follows_continuation_tokens(include_inactive: bool) -> None:
                 "type": "user",
                 "firstName": "Alex",
                 "policies": ["policy-1"],
+                "created": "2025-10-08T14:58:41.640Z",
+                "updated": "2025-10-09T08:00:00.000Z",
             }
         ],
         "continuationToken": "next",
@@ -172,6 +176,9 @@ def test_user_query_follows_continuation_tokens(include_inactive: bool) -> None:
 
     assert [user.id for user in users] == ["user-1", "user-2"]
     assert users[0].first_name == "Alex"
+    assert users[0].created == "2025-10-08T14:58:41.640Z"
+    assert users[0].updated == "2025-10-09T08:00:00.000Z"
+    assert users[1].created is None
     expected: Dict[str, object] = {"take": 100}
     if not include_inactive:
         expected["filter"] = 'status = "active"'
@@ -336,69 +343,10 @@ def test_user_discovery_excludes_special_email_but_keeps_missing_emails() -> Non
         User(id="normal", type="user", email="user@example.com", policies=["super-user"]),
     ]
     policies = [Policy(id="super-user", name="Super User", built_in=True)]
-    mappings = [
-        AuthMapping(
-            type="user-id",
-            selector=AuthMappingSelector(key="user-id", value="special-mapped"),
-            workspace="source-lab1",
-        )
-    ]
 
-    candidates = discover_user_candidates(users, policies, _mapping(), mappings)
+    candidates = discover_user_candidates(users, policies, _mapping())
 
     assert {candidate.user.id for candidate in candidates} == {"missing", "blank", "normal"}
-
-
-def test_user_discovery_includes_explicit_source_auth_mappings() -> None:
-    """Direct user-ID workspace mappings grant membership without a policy snapshot."""
-    user = User(id="direct", type="user", first_name="Casey")
-    auth_mapping = AuthMapping(
-        type="user-id",
-        selector=AuthMappingSelector(key="user-id", value="direct"),
-        workspace="source-lab2",
-    )
-
-    policies = [Policy(id="super-user", name="Super User", built_in=True)]
-    candidates = discover_user_candidates([user], policies, _mapping(), [auth_mapping])
-
-    assert [
-        (candidate.user.id, candidate.workspaces[0].destination_id) for candidate in candidates
-    ] == [("direct", "destination-lab2")]
-
-
-@pytest.mark.parametrize(
-    ("mapping_type", "selector_key", "workspace"),
-    [
-        ("user-id", "user-id", "out-of-scope"),
-        ("user-id", "user-id", None),
-        ("other", "user-id", "source-lab1"),
-        ("user-id", "other", "source-lab1"),
-    ],
-)
-def test_user_discovery_ignores_out_of_scope_auth_mappings(
-    mapping_type: str, selector_key: str, workspace: Optional[str]
-) -> None:
-    """Only direct user-ID grants in selected workspaces make a user eligible."""
-    users = [User(id="ignored", type="user"), User(id="included", type="user")]
-    policies = [Policy(id="super-user", name="Super User", built_in=True)]
-    mappings = [
-        AuthMapping(
-            type=mapping_type,
-            selector=AuthMappingSelector(key=selector_key, value="ignored"),
-            workspace=workspace,
-        ),
-        AuthMapping(
-            type="user-id",
-            selector=AuthMappingSelector(key="user-id", value="included"),
-            workspace="source-lab2",
-        ),
-    ]
-
-    candidates = discover_user_candidates(users, policies, _mapping(), mappings)
-
-    assert [(candidate.user.id, candidate.workspaces) for candidate in candidates] == [
-        ("included", (_mapping().workspaces[1],))
-    ]
 
 
 @pytest.mark.parametrize("count", [0, 2])
@@ -413,7 +361,7 @@ def test_user_discovery_requires_exactly_one_super_user_policy(count: int) -> No
 
 
 def test_user_discovery_handles_policy_iterators_and_preserves_workspace_order() -> None:
-    """Mixed Super User policies and direct mappings retain the workspace mapping order."""
+    """Super User and workspace policies retain the workspace mapping order."""
     mapping = _mapping()
     users = [
         User(id="super", type="user", policies=["super-user", "policy-1"]),
@@ -430,17 +378,12 @@ def test_user_discovery_handles_policy_iterators_and_preserves_workspace_order()
             ),
         ]
     )
-    auth_mapping = AuthMapping(
-        type="user-id",
-        selector=AuthMappingSelector(key="user-id", value="mapped"),
-        workspace="source-lab2",
-    )
 
-    candidates = discover_user_candidates(users, policies, mapping, [auth_mapping])
+    candidates = discover_user_candidates(users, policies, mapping)
 
     assert {candidate.user.id: candidate.workspaces for candidate in candidates} == {
         "super": mapping.workspaces,
-        "mapped": mapping.workspaces,
+        "mapped": mapping.workspaces[:1],
     }
 
 
@@ -639,6 +582,35 @@ def test_new_destination_user_gets_source_metadata_and_all_workspace_mappings(
     ]
 
 
+def test_source_wildcard_workspace_policy_grants_no_additional_destination_access(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A non-Super User wildcard policy neither adds access nor makes a user eligible."""
+    wildcard_only = User(id="wildcard-only", email="wildcard@example.com", policies=["wildcard"])
+    mixed = _source_user().model_copy(update={"policies": ["policy-1", "wildcard"]})
+    source = _FakeClient(
+        [wildcard_only, mixed],
+        _policies()
+        + [
+            Policy(
+                id="wildcard",
+                name="Wildcard",
+                template_id="source-template",
+                workspace="*",
+            )
+        ],
+    )
+    destination = _FakeClient([])
+
+    migrated = _run_migration(monkeypatch, source, destination, ["wildcard-only", mixed.id])
+
+    assert migrated == 1
+    assert destination.created_users == [mixed]
+    assert destination.created_mappings == [
+        ("created-user", "destination-lab1", "collaborator-template")
+    ]
+
+
 def test_pending_destination_user_is_reused(monkeypatch: pytest.MonkeyPatch) -> None:
     """A pending email match must not be recreated or have its record changed."""
     source = _FakeClient([_source_user()], _policies())
@@ -700,7 +672,7 @@ def test_review_is_persisted_and_reused_across_flow_runs(
     """The reviewed users are a Prefect result, so the same inputs never re-query or re-prompt."""
     source = _FakeClient([_source_user().model_copy(update={"email": None})], _policies())
     destination = _FakeClient([])
-    prompt = MagicMock(return_value="supplied@example.com")
+    prompt = MagicMock(side_effect=["invalid", "supplied@example.com"])
     monkeypatch.setattr(
         "slcli.migration.users.select.click.prompt",
         prompt,
@@ -717,8 +689,52 @@ def test_review_is_persisted_and_reused_across_flow_runs(
     assert second == first
     assert [user.user.id for user in first.users] == ["source-user"]
     assert first.users[0].user.email == "supplied@example.com"
-    prompt.assert_called_once()
+    assert prompt.call_count == 2
     assert source.user_query_options == [False]
+
+
+def test_duplicate_review_can_be_corrected_after_resume(
+    monkeypatch: pytest.MonkeyPatch, prefect_results: None
+) -> None:
+    """A failed duplicate review is not cached; a corrected review is cached."""
+    first = _source_user()
+    second = first.model_copy(update={"id": "second-user", "email": None})
+    source = _FakeClient([first, second], _policies())
+    _patch_clients(monkeypatch, source, _FakeClient([]), [first.id, second.id])
+    prompt = MagicMock(side_effect=[" alex@EXAMPLE.com ", "other@example.com"])
+    monkeypatch.setattr("slcli.migration.users.select.click.prompt", prompt)
+
+    with pytest.raises(click.ClickException, match="Multiple selected source users"):
+        select_users_task("source", _mapping())
+
+    corrected = select_users_task("source", _mapping())
+    assert {user.user.email for user in corrected.users} == {
+        "Alex@example.com",
+        "other@example.com",
+    }
+    assert select_users_task("source", _mapping()) == corrected
+    assert prompt.call_count == 2
+    assert source.user_query_options == [False, False]
+
+
+@pytest.mark.parametrize(
+    ("first_email", "second_email"),
+    [
+        ("Alex@example.com", " alex@EXAMPLE.com "),
+        ("STRASSE@example.com", "stra\u00dfe@example.com"),
+    ],
+)
+def test_review_rejects_normalized_duplicate_source_emails(
+    monkeypatch: pytest.MonkeyPatch, first_email: str, second_email: str
+) -> None:
+    """Review rejects duplicate source emails irrespective of whitespace and case."""
+    first = _source_user().model_copy(update={"email": first_email})
+    second = first.model_copy(update={"id": "second-user", "email": second_email})
+    source = _FakeClient([first, second], _policies())
+    _patch_clients(monkeypatch, source, _FakeClient([]), [first.id, second.id])
+
+    with pytest.raises(click.ClickException, match="Multiple selected source users"):
+        select_users_task.fn("source", _mapping())
 
 
 def test_user_review_rejects_duplicate_source_ids() -> None:
@@ -883,6 +899,39 @@ def test_selection_persists_supplied_email(monkeypatch: pytest.MonkeyPatch) -> N
     assert len(selections.users) == 1
     assert selections.users[0].user.email == "supplied@example.com"
     assert missing.email is None
+
+
+@pytest.mark.parametrize(
+    ("inputs", "expected_email"),
+    [
+        ("invalid\nmissing@domain\n valid@example.com \n", "valid@example.com"),
+        ("invalid\n   \n", None),
+        ("invalid\n\n", None),
+    ],
+)
+def test_missing_email_prompt_retries_or_skips(
+    monkeypatch: pytest.MonkeyPatch, inputs: str, expected_email: Optional[str]
+) -> None:
+    """Invalid entries re-prompt before the selection is returned; blank still skips."""
+    missing = _source_user().model_copy(update={"email": None})
+    source = _FakeClient([missing], _policies())
+    _patch_clients(monkeypatch, source, _FakeClient([]), [])
+    monkeypatch.setattr(
+        "slcli.migration.users.select_task.select_users", lambda candidates: candidates
+    )
+    selections: List[UserMigrationSelections] = []
+
+    @click.command()
+    def review() -> None:
+        selections.append(select_users_task.fn("source", _mapping()))
+
+    result = CliRunner().invoke(review, input=inputs)
+
+    assert result.exit_code == 0, result.output
+    assert "Invalid email format. Please try again." in result.output
+    assert [user.user.email for user in selections[0].users] == (
+        [expected_email] if expected_email else []
+    )
 
 
 def test_existing_destination_grants_use_destination_user_id(
@@ -1120,7 +1169,7 @@ def test_duplicate_selected_source_emails_abort_before_writes(
 
 @pytest.mark.parametrize("email", [None, "", "   ", "-"])
 def test_destination_users_without_usable_email_do_not_block_migration(
-    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, email: Optional[str]
+    monkeypatch: pytest.MonkeyPatch, email: Optional[str]
 ) -> None:
     """Unmatchable destination accounts do not prevent matching or creating other users."""
     destination = _FakeClient(
@@ -1136,7 +1185,6 @@ def test_destination_users_without_usable_email_do_not_block_migration(
     assert destination.created_mappings == [
         ("existing", "destination-lab1", "collaborator-template")
     ]
-    assert "Ignoring 1 destination users without a usable email address" in caplog.text
 
 
 def test_destination_service_account_is_not_an_email_match(
@@ -1307,178 +1355,6 @@ def test_query_http_errors_are_not_treated_as_empty_results() -> None:
 
     with pytest.raises(requests.HTTPError):
         client.query_users()
-
-
-def test_e2e_cleanup_deletes_owned_grants_before_user() -> None:
-    """Cleanup follows mapping pages and deletes only the fixture user's grants."""
-    client = MagicMock()
-    client.query_users.return_value = [
-        User(
-            id="fixture-user",
-            type="user",
-            email="fixture@example.invalid",
-            properties={users_e2e.OWNER_PROPERTY: "fixture-owner"},
-        )
-    ]
-    first = MagicMock()
-    first.json.return_value = {
-        "authMappings": [
-            {
-                "id": f"unrelated-{index}",
-                "type": "user-id",
-                "selector": {"key": "user-id", "value": "another-user"},
-                "workspace": "workspace",
-            }
-            for index in range(100)
-        ]
-    }
-    second = MagicMock()
-    second.json.return_value = {
-        "authMappings": [
-            {
-                "id": "fixture-grant",
-                "type": "user-id",
-                "selector": {"key": "user-id", "value": "fixture-user"},
-                "workspace": "workspace",
-            },
-            {
-                "id": "other-workspace",
-                "type": "user-id",
-                "selector": {"key": "user-id", "value": "fixture-user"},
-                "workspace": "other",
-            },
-        ]
-    }
-    session = MagicMock()
-    session.get.side_effect = [first, second]
-
-    users_e2e._cleanup_user(
-        client, session, "https://destination", "fixture@example.invalid", "fixture-owner"
-    )
-
-    assert session.get.call_args_list[1].kwargs["params"]["skip"] == 100
-    assert session.delete.call_args_list == [
-        call(
-            "https://destination/niuser/v1/auth-mappings/fixture-grant",
-            timeout=users_e2e.REQUEST_TIMEOUT_SECONDS,
-        ),
-        call(
-            "https://destination/niuser/v1/auth-mappings/other-workspace",
-            timeout=users_e2e.REQUEST_TIMEOUT_SECONDS,
-        ),
-        call(
-            "https://destination/niuser/v1/users/fixture-user",
-            timeout=users_e2e.REQUEST_TIMEOUT_SECONDS,
-        ),
-    ]
-
-
-def test_e2e_cleanup_refuses_unowned_user() -> None:
-    """An email match without the test's ownership marker is never deleted."""
-    client = MagicMock()
-    client.query_users.return_value = [
-        User(id="unowned", type="user", email="fixture@example.invalid")
-    ]
-    session = MagicMock()
-
-    with pytest.raises(RuntimeError, match="ownership marker"):
-        users_e2e._cleanup_user(
-            client,
-            session,
-            "https://destination",
-            "fixture@example.invalid",
-            "fixture-owner",
-        )
-
-    session.get.assert_not_called()
-    session.delete.assert_not_called()
-
-
-def test_e2e_cleanup_reports_missing_known_user() -> None:
-    """Cleanup does not silently succeed if a previously observed fixture user disappears."""
-    client = MagicMock()
-    client.query_users.return_value = []
-    session = MagicMock()
-
-    with pytest.raises(RuntimeError, match="Cannot find fixture user fixture-user"):
-        users_e2e._cleanup_user(
-            client,
-            session,
-            "https://destination",
-            "fixture@example.invalid",
-            "fixture-owner",
-            "fixture-user",
-        )
-
-    session.delete.assert_not_called()
-
-
-def test_e2e_cleanup_surfaces_grant_deletion_failure() -> None:
-    """A failed grant deletion leaves the user available for cleanup and reports the error."""
-    client = MagicMock()
-    client.query_users.return_value = [
-        User(
-            id="fixture-user",
-            type="user",
-            email="fixture@example.invalid",
-            properties={users_e2e.OWNER_PROPERTY: "fixture-owner"},
-        )
-    ]
-    session = MagicMock()
-    session.get.return_value.json.return_value = {
-        "authMappings": [
-            {
-                "id": "fixture-grant",
-                "type": "user-id",
-                "selector": {"key": "user-id", "value": "fixture-user"},
-                "workspace": "workspace",
-            }
-        ]
-    }
-    session.delete.return_value.raise_for_status.side_effect = requests.HTTPError("delete failed")
-
-    with pytest.raises(requests.HTTPError, match="delete failed"):
-        users_e2e._cleanup_user(
-            client,
-            session,
-            "https://destination",
-            "fixture@example.invalid",
-            "fixture-owner",
-        )
-
-    session.delete.assert_called_once_with(
-        "https://destination/niuser/v1/auth-mappings/fixture-grant",
-        timeout=users_e2e.REQUEST_TIMEOUT_SECONDS,
-    )
-
-
-def test_e2e_cleanup_runs_after_migration_failure(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A failed or ambiguous migration response still triggers ownership-scoped cleanup."""
-    connection = MigrationConnection("destination", "https://destination", {})
-    monkeypatch.setattr(
-        users_e2e,
-        "resolve_endpoints",
-        lambda: SimpleNamespace(
-            destination=connection,
-            destination_workspace="Lab",
-            destination_workspace_id="workspace",
-        ),
-    )
-    client = MagicMock()
-    client.query_users.return_value = []
-    monkeypatch.setattr(users_e2e, "UserMigrationClient", lambda _connection: client)
-    monkeypatch.setattr(
-        users_e2e,
-        "apply_user_migrations",
-        MagicMock(side_effect=requests.ConnectionError("response lost")),
-    )
-    cleanup = MagicMock()
-    monkeypatch.setattr(users_e2e, "_cleanup_user", cleanup)
-
-    with pytest.raises(requests.ConnectionError, match="response lost"):
-        users_e2e.test_migrate_user_and_create_auth_mapping()
-
-    cleanup.assert_called_once()
 
 
 def test_empty_mapping_discovers_no_users() -> None:

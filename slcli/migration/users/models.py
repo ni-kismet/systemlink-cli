@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import List, Tuple
 
+import click
 from pydantic import model_validator
 
 from slcli.migration.schema import VersionedModel
@@ -16,6 +17,24 @@ class UserToMigrate:
 
     user: User
     workspaces: Tuple[MappedWorkspace, ...]
+
+
+def validate_unique_user_emails(users: List[UserToMigrate]) -> None:
+    """Reject selected users with the same normalized email address.
+
+    Raises:
+        click.ClickException: If multiple selected users share an email address.
+    """
+    seen: set[str] = set()
+    for selected in users:
+        if selected.user.email:
+            email = selected.user.email.strip().casefold()
+            if email in seen:
+                raise click.ClickException(
+                    "Multiple selected source users have the same email. "
+                    "Select only one user per email before migrating."
+                )
+            seen.add(email)
 
 
 class UserMigrationSelections(VersionedModel):

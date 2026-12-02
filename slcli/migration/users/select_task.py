@@ -8,7 +8,11 @@ from prefect.cache_policies import INPUTS, TASK_SOURCE
 from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.users.client import UserMigrationClient
 from slcli.migration.users.discovery import discover_user_candidates
-from slcli.migration.users.models import UserToMigrate, UserMigrationSelections
+from slcli.migration.users.models import (
+    UserToMigrate,
+    UserMigrationSelections,
+    validate_unique_user_emails,
+)
 from slcli.migration.users.select import resolve_emails, select_users
 from slcli.migration.workspaces import WorkspaceMapping
 
@@ -21,9 +25,9 @@ from slcli.migration.workspaces import WorkspaceMapping
     cache_policy=TASK_SOURCE + INPUTS,
 )
 def select_users_task(source_profile: str, mapping: WorkspaceMapping) -> UserMigrationSelections:
-    """Ask which eligible source users to migrate and prompt for any missing emails.
+    """Ask which eligible source users to migrate and validate their emails.
 
-    The result is persisted, so a resumed run does not re-prompt.
+    The result is persisted, so a resumed run does not re-prompt after a successful review.
     """
     candidates: List[UserToMigrate] = []
     if mapping.workspaces:
@@ -32,7 +36,8 @@ def select_users_task(source_profile: str, mapping: WorkspaceMapping) -> UserMig
             source_client.query_users(),
             source_client.query_policies(),
             mapping,
-            source_client.query_auth_mappings(),
         )
     selected = select_users(candidates) if candidates else []
-    return UserMigrationSelections(users=resolve_emails(selected))
+    resolved = resolve_emails(selected)
+    validate_unique_user_emails(resolved)
+    return UserMigrationSelections(users=resolved)

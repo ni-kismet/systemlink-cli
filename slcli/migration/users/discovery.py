@@ -1,8 +1,8 @@
 """Discover users with access to the selected workspaces."""
 
-from typing import Dict, Iterable, List, Mapping, Set, Tuple
+from typing import Dict, Iterable, List, Mapping, Tuple
 
-from slcli.migration.users.client import AuthMapping, User, Policy
+from slcli.migration.users.client import User, Policy
 from slcli.migration.users.models import UserToMigrate
 from slcli.migration.workspaces import MappedWorkspace, WorkspaceMapping
 
@@ -11,14 +11,9 @@ def discover_user_candidates(
     users: Iterable[User],
     policies: Iterable[Policy],
     mapping: WorkspaceMapping,
-    auth_mappings: Iterable[AuthMapping] = (),
 ) -> List[UserToMigrate]:
     """Find in-scope source users, excluding special users with a '-' email."""
     workspaces_by_source_id = {workspace.source_id: workspace for workspace in mapping.workspaces}
-    user_to_auth_mapped_workspaces = _get_auth_mapped_workspaces_by_user(
-        auth_mappings, workspaces_by_source_id
-    )
-
     iterated_policies = tuple(policies)
     super_user_policy = [p for p in iterated_policies if is_superuser_policy(p)]
     if len(super_user_policy) != 1:
@@ -30,14 +25,9 @@ def discover_user_candidates(
         iterated_policies, workspaces_by_source_id
     )
     candidates = []
-    for user in (
-        u for u in users if u.type.casefold() == "user" and (u.email or "").strip() != "-"
-    ):
-        authorized_workspaces = set(user_to_auth_mapped_workspaces.get(user.id, ()))
-        authorized_workspaces.update(
-            _get_workspaces_for_user_policies(
-                user, super_user_policy_id, policy_to_workspace_map, tuple(mapping.workspaces)
-            )
+    for user in (u for u in users if _is_regular_user(u)):
+        authorized_workspaces = _get_workspaces_authorized_for_user(
+            user, super_user_policy_id, policy_to_workspace_map, tuple(mapping.workspaces)
         )
         if authorized_workspaces:
             workspaces = tuple(
@@ -56,30 +46,8 @@ def discover_user_candidates(
     )
 
 
-def _get_auth_mapped_workspaces_by_user(
-    auth_mappings: Iterable[AuthMapping],
-    workspaces_in_scope_map: Mapping[str, MappedWorkspace],
-) -> Dict[str, Set[MappedWorkspace]]:
-    workspaces_by_user: Dict[str, Set[MappedWorkspace]] = {}
-    for auth_mapping in auth_mappings:
-        if is_workspace_auth_mapping(auth_mapping, workspaces_in_scope_map):
-            assert auth_mapping.workspace is not None
-            workspaces_by_user.setdefault(auth_mapping.selector.value, set()).add(
-                workspaces_in_scope_map[auth_mapping.workspace]
-            )
-    return workspaces_by_user
-
-
-def is_workspace_auth_mapping(
-    auth_mapping: AuthMapping, workspaces_in_scope_map: Mapping[str, MappedWorkspace] | None = None
-) -> bool:
-    """Return whether the mapping grants a user access to an in-scope workspace."""
-    return (
-        auth_mapping.type == "user-id"
-        and auth_mapping.selector.key == "user-id"
-        and auth_mapping.workspace is not None
-        and (workspaces_in_scope_map is None or auth_mapping.workspace in workspaces_in_scope_map)
-    )
+def _is_regular_user(user: User) -> bool:
+    return user.type.casefold() == "user" and (user.email or "").strip() != "-"
 
 
 def is_superuser_policy(policy: Policy) -> bool:
@@ -109,7 +77,7 @@ def _is_policy_for_in_scope_workspace(
     )
 
 
-def _get_workspaces_for_user_policies(
+def _get_workspaces_authorized_for_user(
     user: User,
     super_user_policy_id: str,
     policy_to_workspace_map: Dict[str, str],
