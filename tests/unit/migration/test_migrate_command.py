@@ -24,7 +24,7 @@ from slcli.migration.state import (
     STATE_DIR_ENV,
     MigrationPlan,
     MigrationRun,
-    RunMetadata,
+    RunInputs,
     create_migration_run,
 )
 from slcli.migration.testmonitor.models import (
@@ -88,7 +88,7 @@ class FakeDiscovery:
     destination_workspaces: Tuple[str, ...] = ("Lab", "Default", "Dest")
     created_destination_workspaces: List[str] = field(default_factory=list)
     migration: TestMonitorMigration = TestMonitorMigration()
-    metadata: List[RunMetadata] = field(default_factory=list)
+    inputs: List[RunInputs] = field(default_factory=list)
     destination_error: Optional[Exception] = None
 
     def runs(self) -> List[MigrationRun]:
@@ -120,18 +120,19 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
     def prefect_server(run: MigrationRun, api_url: Optional[str]) -> Generator[str, None, None]:
         yield api_url or "http://managed/api"
 
-    def run_migration(run: MigrationRun, metadata: RunMetadata, api_url: str) -> MigrationOutcome:
-        mappings = metadata.workspace_mappings
+    def run_migration(run: MigrationRun, api_url: str) -> MigrationOutcome:
+        inputs = run.inputs
+        mappings = inputs.workspace_mappings
         workspaces = list(mappings) if mappings is not None else None
         fake.calls.append(
             {
                 "run": run,
-                "profile": metadata.source_profile,
+                "profile": inputs.source_profile,
                 "workspaces": workspaces,
                 "api_url": api_url,
             }
         )
-        fake.metadata.append(metadata)
+        fake.inputs.append(inputs)
         discovered = discover_workspaces(_named(fake.source_workspaces), workspaces)
         if fake.test_monitor_outcome is None:
             raise RuntimeError("discovery failed")
@@ -271,8 +272,8 @@ def test_workspace_mappings_are_persisted_for_the_run(fake_discovery: FakeDiscov
 
     assert result.exit_code == 0, result.output
     [run] = fake_discovery.runs()
-    assert run.read_metadata().destination_profile == "destination"
-    assert run.read_metadata().workspace_mappings == {"Lab": "Dest"}
+    assert run.inputs.destination_profile == "destination"
+    assert run.inputs.workspace_mappings == {"Lab": "Dest"}
 
 
 def test_run_log_records_inputs_without_secrets(fake_discovery: FakeDiscovery) -> None:
@@ -378,8 +379,8 @@ def test_new_migration_discovers_selected_workspaces(fake_discovery: FakeDiscove
             "api_url": "http://managed/api",
         }
     ]
-    metadata = run.read_metadata()
-    assert metadata.workspace_mappings == {"Lab": "Dest", "Default": "Default"}
+    inputs = run.inputs
+    assert inputs.workspace_mappings == {"Lab": "Dest", "Default": "Default"}
 
 
 def test_omitted_mappings_discover_all_workspaces(fake_discovery: FakeDiscovery) -> None:
@@ -412,7 +413,7 @@ def test_insecure_source_is_warned(fake_discovery: FakeDiscovery) -> None:
 
 def test_destination_profile_is_reused_by_migration_id(fake_discovery: FakeDiscovery) -> None:
     """A missing destination profile for an existing run fails before discovery."""
-    run, _ = create_migration_run("source", "gone", None, fake_discovery.state_root)
+    run = create_migration_run("source", "gone", None, fake_discovery.state_root)
 
     result = _migrate("resume", "--migration-id", run.migration_id)
 
@@ -445,9 +446,7 @@ def test_failed_discovery_is_logged(fake_discovery: FakeDiscovery) -> None:
 
 def test_existing_migration_reuses_persisted_inputs(fake_discovery: FakeDiscovery) -> None:
     """A migration ID restores the original profile and workspace selection."""
-    run, _ = create_migration_run(
-        "source", "destination", {"Lab": "Dest"}, fake_discovery.state_root
-    )
+    run = create_migration_run("source", "destination", {"Lab": "Dest"}, fake_discovery.state_root)
 
     result = _migrate("resume", "--migration-id", run.migration_id)
 
@@ -468,9 +467,7 @@ def test_destination_readonly_applies_to_workspace_creation(
     destination_exists: bool,
 ) -> None:
     """New and resumed runs use the selected destination's current read-only setting."""
-    run, _ = create_migration_run(
-        "source", "destination", {"Lab": "New"}, fake_discovery.state_root
-    )
+    run = create_migration_run("source", "destination", {"Lab": "New"}, fake_discovery.state_root)
     config_path = tmp_path / "config.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))
     config["current-profile"] = "source"
@@ -488,10 +485,11 @@ def test_destination_readonly_applies_to_workspace_creation(
         MagicMock(return_value=session),
     )
 
-    def run_migration(run: MigrationRun, metadata: RunMetadata, api_url: str) -> MigrationOutcome:
+    def run_migration(run: MigrationRun, api_url: str) -> MigrationOutcome:
+        inputs = run.inputs
         discovered = discover_workspaces([Workspace(id="lab-id", name="Lab")], None)
         mapping = synchronize_workspaces_task.fn(
-            run.migration_id, metadata.destination_profile, discovered, metadata.workspace_mappings
+            run.migration_id, inputs.destination_profile, discovered, inputs.workspace_mappings
         )
         return MigrationOutcome(
             discovery=MigrationDiscovery(
@@ -635,7 +633,7 @@ def test_batch_sizes_are_persisted(fake_discovery: FakeDiscovery) -> None:
     resumed = _migrate("resume", "--migration-id", run.migration_id)
 
     assert resumed.exit_code == 0, resumed.output
-    assert [(m.product_batch_size, m.result_batch_size) for m in fake_discovery.metadata] == [
+    assert [(i.product_batch_size, i.result_batch_size) for i in fake_discovery.inputs] == [
         (7, 3),
         (7, 3),
     ]
@@ -650,7 +648,7 @@ def fake_plan(fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch) ->
     """Replace planning and plan application with recorders; return the call order."""
     calls: List[str] = []
 
-    def finish_plan(run: MigrationRun, metadata: RunMetadata, api_url: str) -> MigrationPlan:
+    def finish_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
         if run.plan_path.is_file():
             return run.read_plan()
         calls.append("plan")
@@ -665,12 +663,10 @@ def fake_plan(fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch) ->
         run.write_plan(plan)
         return plan
 
-    def apply_saved_plan(
-        run: MigrationRun, metadata: RunMetadata, api_url: str
-    ) -> MigrationOutcome:
+    def apply_saved_plan(run: MigrationRun, api_url: str) -> MigrationOutcome:
         calls.append("apply")
         run.read_plan()
-        fake_discovery.metadata.append(metadata)
+        fake_discovery.inputs.append(run.inputs)
         discovered = discover_workspaces(_named(["Lab"]), None)
         return MigrationOutcome(
             mapping=synchronize_workspaces(discovered, _named(["Lab"]), _unexpected_create, None),
@@ -723,9 +719,9 @@ def test_apply_uses_the_plan_profiles_and_mappings(
     assert planned.exit_code == 0, planned.output
     assert result.exit_code == 0, result.output
     assert fake_plan == ["plan", "apply"]
-    [metadata] = fake_discovery.metadata
-    assert (metadata.source_profile, metadata.destination_profile) == ("source", "destination")
-    assert metadata.workspace_mappings == {"Lab": "Dest"}
+    [inputs] = fake_discovery.inputs
+    assert (inputs.source_profile, inputs.destination_profile) == ("source", "destination")
+    assert inputs.workspace_mappings == {"Lab": "Dest"}
     assert f"Migration ID: {run.migration_id}" in result.output
 
 
@@ -733,7 +729,7 @@ def test_resuming_an_interrupted_plan_only_finishes_the_plan(
     fake_discovery: FakeDiscovery, fake_plan: List[str]
 ) -> None:
     """A run started by ``plan`` never writes to the destination until applied."""
-    run, _ = create_migration_run(
+    run = create_migration_run(
         "source", "destination", None, fake_discovery.state_root, plan_only=True
     )
 
@@ -752,13 +748,13 @@ def test_apply_turns_a_planned_run_into_a_full_run(
     [run] = fake_discovery.runs()
     _migrate("apply", "--migration-id", run.migration_id)
 
-    assert not run.read_metadata().plan_only
+    assert not run.inputs.plan_only
     assert fake_plan == ["plan", "apply"]
 
 
 def test_apply_without_a_plan_fails_without_discovery(fake_discovery: FakeDiscovery) -> None:
     """Apply requires a completed plan; it does not silently discover."""
-    run, _ = create_migration_run("source", "destination", None, fake_discovery.state_root)
+    run = create_migration_run("source", "destination", None, fake_discovery.state_root)
 
     result = _migrate("apply", "--migration-id", run.migration_id)
 
@@ -769,7 +765,7 @@ def test_apply_without_a_plan_fails_without_discovery(fake_discovery: FakeDiscov
 
 def test_incompatible_run_state_explains_recovery(fake_discovery: FakeDiscovery) -> None:
     """State from another schema version fails with guidance instead of a traceback."""
-    run, _ = create_migration_run("source", "destination", None, fake_discovery.state_root)
+    run = create_migration_run("source", "destination", None, fake_discovery.state_root)
     metadata = json.loads(run.metadata_path.read_text("utf-8"))
     run.metadata_path.write_text(json.dumps({**metadata, "schemaVersion": 1}), "utf-8")
 

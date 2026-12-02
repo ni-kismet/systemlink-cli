@@ -25,7 +25,7 @@ from slcli.paths import get_state_dir
 
 def test_new_run_persists_non_secret_versioned_metadata(tmp_path: Path) -> None:
     """Metadata holds identity and inputs only, never credentials."""
-    run, _ = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path)
+    run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path)
 
     assert run.directory == tmp_path / run.migration_id
     assert run.results_path.is_dir()
@@ -53,7 +53,7 @@ def test_new_run_persists_non_secret_versioned_metadata(tmp_path: Path) -> None:
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows relies on per-user profile ACLs")
 def test_run_directory_is_private_to_user(tmp_path: Path) -> None:
     """Only the invoking user can read migration state."""
-    run, _ = create_migration_run("source", "destination", None, tmp_path / "root")
+    run = create_migration_run("source", "destination", None, tmp_path / "root")
 
     for directory in (tmp_path / "root", run.directory):
         assert stat.S_IMODE(directory.stat().st_mode) == 0o700
@@ -61,18 +61,60 @@ def test_run_directory_is_private_to_user(tmp_path: Path) -> None:
 
 def test_opens_existing_run(tmp_path: Path) -> None:
     """An existing run restores its persisted inputs."""
-    created, _ = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path)
+    created = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path)
 
-    run, metadata = open_migration_run(created.migration_id, tmp_path)
+    run = open_migration_run(created.migration_id, tmp_path)
 
     assert run == created
-    assert metadata.workspace_mappings == {"Lab": "Destination"}
+    assert run.inputs.workspace_mappings == {"Lab": "Destination"}
+
+
+def test_writing_inputs_updates_the_run_and_disk(tmp_path: Path) -> None:
+    """Applying a plan updates the cached inputs as well as their persisted value."""
+    run = create_migration_run("source", "destination", None, tmp_path, plan_only=True)
+    updated = run.inputs.model_copy(update={"plan_only": False})
+
+    run.write_inputs(updated)
+
+    assert run.inputs is updated
+    assert not open_migration_run(run.migration_id, tmp_path).inputs.plan_only
+
+
+def test_failed_write_preserves_cached_inputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed atomic replacement must not make the run report an unpersisted update."""
+    run = create_migration_run("source", "destination", None, tmp_path, plan_only=True)
+    previous = run.inputs
+
+    def fail_replace(path: Path, target: Path) -> Path:
+        raise OSError("replacement failed")
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+    with pytest.raises(OSError, match="replacement failed"):
+        run.write_inputs(previous.model_copy(update={"plan_only": False}))
+
+    assert run.inputs is previous
+    assert open_migration_run(run.migration_id, tmp_path).inputs.plan_only
+
+
+def test_cannot_write_another_runs_inputs(tmp_path: Path) -> None:
+    """Mismatched inputs cannot replace the run's cached or persisted state."""
+    run = create_migration_run("source", "destination", None, tmp_path)
+    other = create_migration_run("source", "destination", None, tmp_path)
+    previous = run.inputs
+
+    with pytest.raises(ValueError, match="different identity"):
+        run.write_inputs(other.inputs)
+
+    assert run.inputs is previous
+    assert open_migration_run(run.migration_id, tmp_path).inputs == previous
 
 
 def test_saved_plan_preserves_file_ids_and_cannot_be_used_by_another_run(tmp_path: Path) -> None:
     """Reopening a run keeps the planned file IDs and validates the run identity."""
-    created, _ = create_migration_run("source", "destination", None, tmp_path)
-    other, _ = create_migration_run("source", "destination", None, tmp_path)
+    created = create_migration_run("source", "destination", None, tmp_path)
+    other = create_migration_run("source", "destination", None, tmp_path)
     with pytest.raises(FileNotFoundError):
         created.read_plan()
 
@@ -88,7 +130,7 @@ def test_saved_plan_preserves_file_ids_and_cannot_be_used_by_another_run(tmp_pat
         ),
     )
     created.write_plan(plan)
-    reopened, _ = open_migration_run(created.migration_id, tmp_path)
+    reopened = open_migration_run(created.migration_id, tmp_path)
     assert reopened.read_plan() == plan
 
     with pytest.raises(ValueError, match="different migration"):
@@ -123,7 +165,7 @@ def test_rejects_ids_not_created_by_create_migration_run(migration_id: str, tmp_
 
 def test_rejects_metadata_for_another_run(tmp_path: Path) -> None:
     """A run directory cannot impersonate another migration."""
-    created, _ = create_migration_run("source", "destination", None, tmp_path)
+    created = create_migration_run("source", "destination", None, tmp_path)
     metadata = json.loads(created.metadata_path.read_text(encoding="utf-8"))
     metadata["migrationId"] = str(uuid.uuid4())
     created.metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
@@ -134,7 +176,7 @@ def test_rejects_metadata_for_another_run(tmp_path: Path) -> None:
 
 def test_rejects_metadata_from_another_schema_version(tmp_path: Path) -> None:
     """Runs written by an incompatible CLI fail clearly instead of loading partially."""
-    created, _ = create_migration_run("source", "destination", None, tmp_path)
+    created = create_migration_run("source", "destination", None, tmp_path)
     metadata = json.loads(created.metadata_path.read_text(encoding="utf-8"))
     metadata["schemaVersion"] = SCHEMA_VERSION + 1
     created.metadata_path.write_text(json.dumps(metadata), encoding="utf-8")

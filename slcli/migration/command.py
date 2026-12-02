@@ -25,7 +25,6 @@ from slcli.migration.state import (
     DEFAULT_PRODUCT_BATCH_SIZE,
     DEFAULT_RESULT_BATCH_SIZE,
     MigrationRun,
-    RunMetadata,
     create_migration_run,
     open_migration_run,
 )
@@ -54,7 +53,7 @@ def start_migration(
 ) -> None:
     """Create a new migration run, then plan and apply it."""
     source, destination = _connections(source_profile, destination_profile)
-    run, metadata = _create_run(
+    run = _create_run(
         source_profile,
         destination_profile,
         workspace_mappings,
@@ -62,7 +61,7 @@ def start_migration(
         result_batch_size,
         plan_only=False,
     )
-    _apply(run, metadata, source, destination, prefect_api_url, run_migration)
+    _apply(run, source, destination, prefect_api_url, run_migration)
 
 
 def plan_migration(
@@ -75,7 +74,7 @@ def plan_migration(
 ) -> None:
     """Create a new migration run and save its plan without changing the destination."""
     source, destination = _connections(source_profile, destination_profile)
-    run, metadata = _create_run(
+    run = _create_run(
         source_profile,
         destination_profile,
         workspace_mappings,
@@ -83,17 +82,17 @@ def plan_migration(
         result_batch_size,
         plan_only=True,
     )
-    _plan(run, metadata, source, destination, prefect_api_url)
+    _plan(run, source, destination, prefect_api_url)
 
 
 def apply_migration(migration_id: str, prefect_api_url: Optional[str]) -> None:
     """Apply the saved plan of a run with its original profiles and mappings."""
-    run, metadata = _open_run(migration_id)
-    source, destination = _connections(metadata.source_profile, metadata.destination_profile)
-    if metadata.plan_only:
-        metadata = metadata.model_copy(update={"plan_only": False})
-        run.write_metadata(metadata)
-    _apply(run, metadata, source, destination, prefect_api_url, apply_saved_plan)
+    run = _open_run(migration_id)
+    inputs = run.inputs
+    source, destination = _connections(inputs.source_profile, inputs.destination_profile)
+    if inputs.plan_only:
+        run.write_inputs(inputs.model_copy(update={"plan_only": False}))
+    _apply(run, source, destination, prefect_api_url, apply_saved_plan)
 
 
 def resume_migration(migration_id: str, prefect_api_url: Optional[str]) -> None:
@@ -101,24 +100,24 @@ def resume_migration(migration_id: str, prefect_api_url: Optional[str]) -> None:
 
     A run started by ``plan`` and not yet applied stops after saving its plan.
     """
-    run, metadata = _open_run(migration_id)
-    source, destination = _connections(metadata.source_profile, metadata.destination_profile)
-    if metadata.plan_only:
-        _plan(run, metadata, source, destination, prefect_api_url)
+    run = _open_run(migration_id)
+    inputs = run.inputs
+    source, destination = _connections(inputs.source_profile, inputs.destination_profile)
+    if inputs.plan_only:
+        _plan(run, source, destination, prefect_api_url)
     else:
-        _apply(run, metadata, source, destination, prefect_api_url, run_migration)
+        _apply(run, source, destination, prefect_api_url, run_migration)
 
 
 def _plan(
     run: MigrationRun,
-    metadata: RunMetadata,
     source: MigrationConnection,
     destination: MigrationConnection,
     prefect_api_url: Optional[str],
 ) -> None:
     log_path = run.directory / MIGRATION_LOG
     with _run_log(log_path):
-        plan = _execute(run, metadata, source, destination, prefect_api_url, finish_plan)
+        plan = _execute(run, source, destination, prefect_api_url, finish_plan)
         discovery = plan.discovery
         _logger.info(
             "Plan saved: products=%d results=%d files=%d",
@@ -148,7 +147,7 @@ def _create_run(
     result_batch_size: int,
     *,
     plan_only: bool,
-) -> Tuple[MigrationRun, RunMetadata]:
+) -> MigrationRun:
     return create_migration_run(
         source_profile,
         destination_profile,
@@ -159,7 +158,7 @@ def _create_run(
     )
 
 
-def _open_run(migration_id: str) -> Tuple[MigrationRun, RunMetadata]:
+def _open_run(migration_id: str) -> MigrationRun:
     try:
         return open_migration_run(migration_id)
     except ValidationError as exc:
@@ -216,15 +215,15 @@ def _run_log(log_path: Path) -> Generator[None, None, None]:
 
 def _execute(
     run: MigrationRun,
-    metadata: RunMetadata,
     source: MigrationConnection,
     destination: MigrationConnection,
     prefect_api_url: Optional[str],
-    work: Callable[[MigrationRun, RunMetadata, str], _T],
+    work: Callable[[MigrationRun, str], _T],
 ) -> _T:
     """Run ``work`` on a Prefect server, logging inputs and translating failures."""
+    inputs = run.inputs
     click.echo(f"Migration ID: {run.migration_id}")
-    workspace_mappings = metadata.workspace_mappings
+    workspace_mappings = inputs.workspace_mappings
     workspaces = list(workspace_mappings) if workspace_mappings is not None else None
     server_mode = "managed" if prefect_api_url is None else "external"
     _logger.info(
@@ -239,13 +238,13 @@ def _execute(
         destination.profile_name,
         destination.base_url,
         server_mode,
-        metadata.product_batch_size,
-        metadata.result_batch_size,
+        inputs.product_batch_size,
+        inputs.result_batch_size,
     )
     log_path = run.directory / MIGRATION_LOG
     try:
         with prefect_server(run, prefect_api_url) as api_url:
-            return work(run, metadata, api_url)
+            return work(run, api_url)
     except WorkspaceMappingError as exc:
         _log_failure(exc, log_path)
         raise _mapping_error(exc) from exc
@@ -260,15 +259,14 @@ def _execute(
 
 def _apply(
     run: MigrationRun,
-    metadata: RunMetadata,
     source: MigrationConnection,
     destination: MigrationConnection,
     prefect_api_url: Optional[str],
-    work: Callable[[MigrationRun, RunMetadata, str], MigrationOutcome],
+    work: Callable[[MigrationRun, str], MigrationOutcome],
 ) -> None:
     log_path = run.directory / MIGRATION_LOG
     with _run_log(log_path):
-        outcome = _execute(run, metadata, source, destination, prefect_api_url, work)
+        outcome = _execute(run, source, destination, prefect_api_url, work)
         _logger.info(
             "Workspace mapping: %s",
             [
