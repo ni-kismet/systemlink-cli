@@ -53,6 +53,9 @@ poetry run towncrier create system-query-api.major.md --content "Redesign the pu
 - **Trigger**: New tags created by the Towncrier release workflow
 - **Actions**: Builds binaries for all platforms, creates GitHub releases
 
+The Intel macOS build disables the shared Poetry cache because its cache key
+does not distinguish Intel from Apple Silicon installations.
+
 The PyInstaller build runs the frozen executable with `--version` before reporting
 success, so startup failures stop the release before artifacts are published.
 For standard (non-free-threaded) Windows Python 3.15 builds, the build script
