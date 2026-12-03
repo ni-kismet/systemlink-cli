@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple
 from unittest.mock import MagicMock
 
 import click
@@ -129,11 +129,7 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
     def prefect_server(run: MigrationRun, api_url: Optional[str]) -> Generator[str, None, None]:
         yield api_url or "http://managed/api"
 
-    def run_migration(
-        run: MigrationRun,
-        api_url: str,
-        before_apply: Callable[[MigrationDiscovery], None],
-    ) -> MigrationOutcome:
+    def run_migration(run: MigrationRun, api_url: str) -> MigrationOutcome:
         inputs = run.inputs
         mappings = inputs.workspace_mappings
         workspaces = list(mappings) if mappings is not None else None
@@ -147,7 +143,6 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
             files=fake.files_outcome,
             test_monitor=fake.test_monitor_outcome,
         )
-        before_apply(migration_discovery)
         fake.calls.append(
             {
                 "run": run,
@@ -181,7 +176,7 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
         lambda *args: MigrationPermissionReport(source_can_list_all_workspaces=True),
     )
     monkeypatch.setattr(
-        command,
+        orchestration,
         "check_migration_permissions",
         lambda *args: MigrationPermissionReport(source_can_list_all_workspaces=True),
     )
@@ -210,7 +205,7 @@ def test_missing_permissions_stop_before_migration(
         lambda *args: MigrationPermissionReport(source_can_list_all_workspaces=True),
     )
     monkeypatch.setattr(
-        command,
+        orchestration,
         "check_migration_permissions",
         lambda *args: MigrationPermissionReport(
             missing=(missing,), source_can_list_all_workspaces=True
@@ -219,6 +214,15 @@ def test_missing_permissions_stop_before_migration(
     monkeypatch.setattr(command, "is_interactive_environment", lambda: True, raising=False)
     confirm = MagicMock(return_value=MagicMock(ask=MagicMock(return_value=True)))
     monkeypatch.setattr(questionary, "confirm", confirm)
+    discovery = MigrationDiscovery(
+        workspaces=discover_workspaces(_named(["Lab"]), None),
+        files=FileDiscovery(),
+        test_monitor=TestMonitorDiscovery(),
+    )
+    monkeypatch.setattr(command, "run_migration", orchestration.run_migration)
+    monkeypatch.setattr(orchestration, "run_discovery", lambda *args: discovery)
+    migrate_flow = MagicMock()
+    monkeypatch.setattr(orchestration, "migrate_flow", migrate_flow)
 
     result = _migrate("run", "--source-profile", "source", "--destination-profile", "destination")
 
@@ -226,6 +230,7 @@ def test_missing_permissions_stop_before_migration(
     assert "permission=file:Create" in result.output
     assert "Migration stopped because required permissions are missing" in result.output
     confirm.assert_not_called()
+    migrate_flow.assert_not_called()
     assert fake_discovery.calls == []
 
 
@@ -592,17 +597,12 @@ def test_destination_readonly_applies_to_workspace_creation(
         MagicMock(return_value=session),
     )
 
-    def run_migration(
-        run: MigrationRun,
-        api_url: str,
-        before_apply: Callable[[MigrationDiscovery], None],
-    ) -> MigrationOutcome:
+    def run_migration(run: MigrationRun, api_url: str) -> MigrationOutcome:
         inputs = run.inputs
         discovered = discover_workspaces([Workspace(id="lab-id", name="Lab")], None)
         migration_discovery = MigrationDiscovery(
             workspaces=discovered, files=FileDiscovery(), test_monitor=TEST_MONITOR_DISCOVERY
         )
-        before_apply(migration_discovery)
         mapping = synchronize_workspaces_task.fn(
             run.migration_id, inputs.destination_profile, discovered, inputs.workspace_mappings
         )
@@ -801,10 +801,7 @@ def fake_plan(fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch) ->
         run.write_plan(plan)
         return plan
 
-    def apply_saved_plan(
-        run: MigrationRun, api_url: str, before_apply: Callable[[MigrationDiscovery], None]
-    ) -> MigrationOutcome:
-        before_apply(run.read_plan().discovery)
+    def apply_saved_plan(run: MigrationRun, api_url: str) -> MigrationOutcome:
         calls.append("apply")
         fake_discovery.inputs.append(run.inputs)
         discovered = discover_workspaces(_named(["Lab"]), None)
@@ -815,11 +812,9 @@ def fake_plan(fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch) ->
             files=FileTransfer(),
         )
 
-    def run_migration(
-        run: MigrationRun, api_url: str, before_apply: Callable[[MigrationDiscovery], None]
-    ) -> MigrationOutcome:
+    def run_migration(run: MigrationRun, api_url: str) -> MigrationOutcome:
         finish_plan(run, api_url)
-        return apply_saved_plan(run, api_url, before_apply)
+        return apply_saved_plan(run, api_url)
 
     monkeypatch.setattr(command, "finish_plan", finish_plan)
     monkeypatch.setattr(command, "apply_saved_plan", apply_saved_plan)
@@ -890,12 +885,16 @@ def test_saved_plan_checks_permissions_before_writes_without_rediscovery(
         "destination", "https://destination", "Lab", "Lab-id", "upload files", "file:Create"
     )
     monkeypatch.setattr(
-        command,
+        orchestration,
         "check_migration_permissions",
         lambda *args: MigrationPermissionReport(
             missing=(missing,), source_can_list_all_workspaces=True
         ),
     )
+    monkeypatch.setattr(command, "run_migration", orchestration.run_migration)
+    monkeypatch.setattr(command, "apply_saved_plan", orchestration.apply_saved_plan)
+    migrate_flow = MagicMock()
+    monkeypatch.setattr(orchestration, "migrate_flow", migrate_flow)
 
     result = _migrate(subcommand, "--migration-id", run.migration_id)
 
@@ -903,6 +902,7 @@ def test_saved_plan_checks_permissions_before_writes_without_rediscovery(
     assert "permission=file:Create" in result.output
     assert fake_plan == ["plan"]
     discovery_check.assert_not_called()
+    migrate_flow.assert_not_called()
 
 
 @pytest.mark.parametrize("saved", [False, True])
@@ -921,18 +921,25 @@ def test_orchestration_checks_plan_before_writes(
         run.write_plan(plan)
     else:
         monkeypatch.setattr(orchestration, "run_discovery", lambda *args: discovery)
-    execute = MagicMock()
-    monkeypatch.setattr(orchestration, "_execute_plan", execute)
+    missing = PermissionRequirement(
+        "destination", "https://destination", "Lab", "Lab-id", "upload files", "file:Create"
+    )
+    monkeypatch.setattr(
+        orchestration,
+        "check_migration_permissions",
+        lambda *args: MigrationPermissionReport(
+            missing=(missing,), source_can_list_all_workspaces=True
+        ),
+    )
+    migrate_flow = MagicMock()
+    monkeypatch.setattr(orchestration, "migrate_flow", migrate_flow)
 
-    def reject(discovery: MigrationDiscovery) -> None:
-        raise click.ClickException("missing permission")
-
-    with pytest.raises(click.ClickException, match="missing permission"):
+    with pytest.raises(click.ClickException, match="required permissions are missing"):
         if saved:
-            orchestration.apply_saved_plan(run, "http://prefect/api", reject)
+            orchestration.apply_saved_plan(run, "http://prefect/api")
         else:
-            orchestration.run_migration(run, "http://prefect/api", reject)
-    execute.assert_not_called()
+            orchestration.run_migration(run, "http://prefect/api")
+    migrate_flow.assert_not_called()
 
 
 def test_plan_by_id_finishes_planning_and_reuses_the_completed_plan(

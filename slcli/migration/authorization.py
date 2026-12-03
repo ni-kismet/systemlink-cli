@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
+import click
 import requests
 
 from slcli.migration.api import REQUEST_TIMEOUT_SECONDS
@@ -41,6 +42,46 @@ class MigrationPermissionReport:
     missing: Tuple[PermissionRequirement, ...] = ()
     unverified: Tuple[PermissionFinding, ...] = ()
     source_can_list_all_workspaces: bool = False
+
+
+def report_permission_findings(report: MigrationPermissionReport, stage: str) -> None:
+    """Display authorization findings and stop when required permissions are missing."""
+    if report.missing:
+        click.echo(f"Authorization {stage} check found missing permissions:", err=True)
+        for requirement in report.missing:
+            click.echo(
+                f"  profile={requirement.profile} system={requirement.system} "
+                f"workspace={requirement.workspace} operation={requirement.operation} "
+                f"permission={requirement.action}",
+                err=True,
+            )
+    elif not report.unverified:
+        click.echo(f"No missing permissions were found in the {stage} check.")
+
+    for finding in report.unverified:
+        requirement = finding.requirement
+        click.echo(
+            f"Warning: could not verify permissions for profile={requirement.profile} "
+            f"system={requirement.system} "
+            f"workspace={requirement.workspace} operation={requirement.operation}: "
+            f"{finding.reason}",
+            err=True,
+        )
+
+    if not report.source_can_list_all_workspaces:
+        click.echo(
+            "Warning: the source profile's access to all workspaces could not be confirmed; "
+            "there may be workspaces that are not migrated.",
+            err=True,
+        )
+    elif stage == "plan":
+        click.echo("Source workspace listing is available; selected workspaces were checked.")
+
+    if report.missing:
+        raise click.ClickException(
+            f"Migration stopped because required permissions are missing "
+            f"from the {stage} authorization check."
+        )
 
 
 def _auth_context(connection: MigrationConnection) -> Dict[str, Any]:

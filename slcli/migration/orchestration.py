@@ -2,7 +2,7 @@
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Callable, List, Optional
+from typing import List, Optional
 
 import click
 from prefect.events.worker import EventsWorker
@@ -14,6 +14,8 @@ from prefect.settings import (
 )
 from pydantic import ValidationError
 
+from slcli.migration.authorization import check_migration_permissions, report_permission_findings
+from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.flows.discover import discover_flow
 from slcli.migration.flows.migrate import MigrationOutcome, migrate_flow
 from slcli.migration.prefect_server import ManagedPrefectServer
@@ -76,24 +78,20 @@ def run_discovery(
 def run_migration(
     run: MigrationRun,
     api_url: str,
-    before_apply: Callable[[MigrationDiscovery], None],
 ) -> MigrationOutcome:
     """Apply a saved plan, finishing discovery first if the run has no plan yet.
 
     Args:
         run: Migration run that provides the client home and result storage.
         api_url: Prefect API URL from :func:`prefect_server`.
-        before_apply: Required plan-specific preflight before applying migration writes.
     """
     plan = finish_plan(run, api_url)
-    before_apply(plan.discovery)
     return _execute_plan(run, api_url, plan)
 
 
 def apply_saved_plan(
     run: MigrationRun,
     api_url: str,
-    before_apply: Callable[[MigrationDiscovery], None],
 ) -> MigrationOutcome:
     """Apply a completed plan from disk, never running discovery."""
     try:
@@ -102,12 +100,22 @@ def apply_saved_plan(
         raise click.ClickException(
             f"Migration '{run.migration_id}' has no completed plan."
         ) from exc
-    before_apply(plan.discovery)
     return _execute_plan(run, api_url, plan)
 
 
 def _execute_plan(run: MigrationRun, api_url: str, plan: MigrationPlan) -> MigrationOutcome:
     inputs = run.inputs
+    source = resolve_migration_connection(inputs.source_profile)
+    destination = resolve_migration_connection(inputs.destination_profile)
+    report = check_migration_permissions(
+        source, destination, plan.discovery, inputs.workspace_mappings
+    )
+    workspace_count = len(plan.discovery.workspaces.selected)
+    click.echo(
+        f"Plan authorization check covered {workspace_count} source and "
+        f"{workspace_count} destination workspace(s)."
+    )
+    report_permission_findings(report, "plan")
     with _run_settings(run, api_url):
         try:
             return migrate_flow(

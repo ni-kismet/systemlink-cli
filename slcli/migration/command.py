@@ -13,9 +13,8 @@ from pydantic import ValidationError
 
 from slcli._version import __version__
 from slcli.migration.authorization import (
-    MigrationPermissionReport,
     check_discovery_permissions,
-    check_migration_permissions,
+    report_permission_findings,
 )
 from slcli.migration.connection import (
     MigrationConnection,
@@ -33,7 +32,6 @@ from slcli.migration.orchestration import (
 from slcli.migration.state import (
     DEFAULT_PRODUCT_BATCH_SIZE,
     DEFAULT_RESULT_BATCH_SIZE,
-    MigrationDiscovery,
     MigrationRun,
     RunInputs,
     create_migration_run,
@@ -310,25 +308,12 @@ def _apply(
     source: MigrationConnection,
     destination: MigrationConnection,
     prefect_api_url: Optional[str],
-    work: Callable[[MigrationRun, str, Callable[[MigrationDiscovery], None]], MigrationOutcome],
+    work: Callable[[MigrationRun, str], MigrationOutcome],
     may_discover: bool,
 ) -> None:
     log_path = run.directory / MIGRATION_LOG
     with _run_log(log_path):
-        outcome = _execute(
-            run,
-            source,
-            destination,
-            prefect_api_url,
-            lambda run, api_url: work(
-                run,
-                api_url,
-                lambda discovery: _preflight_permissions(
-                    source, destination, run.inputs, discovery
-                ),
-            ),
-            may_discover,
-        )
+        outcome = _execute(run, source, destination, prefect_api_url, work, may_discover)
         _logger.info(
             "Workspace mapping: %s",
             [
@@ -365,65 +350,8 @@ def _log_failure(exc: BaseException, log_path: Path) -> None:
     click.echo(f"Log: {log_path}", err=True)
 
 
-def _preflight_permissions(
-    source: MigrationConnection,
-    destination: MigrationConnection,
-    metadata: RunInputs,
-    discovery: MigrationDiscovery,
-) -> None:
-    """Check plan permissions before writes."""
-    report = check_migration_permissions(
-        source, destination, discovery, metadata.workspace_mappings
-    )
-    workspace_count = len(discovery.workspaces.selected)
-    click.echo(
-        f"Plan authorization check covered {workspace_count} source and "
-        f"{workspace_count} destination workspace(s)."
-    )
-    _report_permission_findings(report, "plan")
-
-
 def _preflight_discovery_permissions(source: MigrationConnection, metadata: RunInputs) -> None:
     """Check baseline source reads before attempting workspace and resource discovery."""
     click.echo("Checking source permissions before discovery.")
     report = check_discovery_permissions(source, metadata.workspace_mappings)
-    _report_permission_findings(report, "discovery")
-
-
-def _report_permission_findings(report: MigrationPermissionReport, stage: str) -> None:
-    if report.missing:
-        click.echo(f"Authorization {stage} check found missing permissions:", err=True)
-        for requirement in report.missing:
-            click.echo(
-                f"  profile={requirement.profile} system={requirement.system} "
-                f"workspace={requirement.workspace} operation={requirement.operation} "
-                f"permission={requirement.action}",
-                err=True,
-            )
-    elif not report.unverified:
-        click.echo(f"No missing permissions were found in the {stage} check.")
-
-    for finding in report.unverified:
-        requirement = finding.requirement
-        click.echo(
-            f"Warning: could not verify permissions for profile={requirement.profile} "
-            f"system={requirement.system} "
-            f"workspace={requirement.workspace} operation={requirement.operation}: "
-            f"{finding.reason}",
-            err=True,
-        )
-
-    if not report.source_can_list_all_workspaces:
-        click.echo(
-            "Warning: the source profile's access to all workspaces could not be confirmed; "
-            "there may be workspaces that are not migrated.",
-            err=True,
-        )
-    elif stage == "plan":
-        click.echo("Source workspace listing is available; selected workspaces were checked.")
-
-    if report.missing:
-        raise click.ClickException(
-            f"Migration stopped because required permissions are missing "
-            f"from the {stage} authorization check."
-        )
+    report_permission_findings(report, "discovery")

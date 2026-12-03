@@ -12,13 +12,14 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
 import click
 import pytest
 
+from slcli.migration import orchestration
+from slcli.migration.authorization import MigrationPermissionReport
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.files.client import FileContent, SourceFile
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileTransfer
 from slcli.migration.files.transfer import MIGRATED_SOURCE_ID
 from slcli.migration.files.transfer_task import transfer_files_task
-from slcli.migration.flows.migrate import MigrationOutcome
 from slcli.migration.orchestration import (
     apply_saved_plan,
     finish_plan,
@@ -26,7 +27,7 @@ from slcli.migration.orchestration import (
     run_discovery,
     run_migration,
 )
-from slcli.migration.state import MigrationRun, create_migration_run
+from slcli.migration.state import create_migration_run
 from slcli.migration.testmonitor.discovery_task import discover_test_monitor_task
 from slcli.migration.testmonitor.migration_task import (
     migrate_results_task,
@@ -60,11 +61,6 @@ DISCOVERY = TestMonitorDiscovery(products=(DiscoveredProduct(id="p", workspace="
 FILES_DISCOVERY = FileDiscovery(workspaces=("Lab",))
 
 
-def _run_without_cli_preflight(run: MigrationRun, api_url: str) -> MigrationOutcome:
-    """Run orchestration-only E2E cases without exercising CLI authorization prompts."""
-    return run_migration(run, api_url, before_apply=lambda discovery: None)
-
-
 @dataclass
 class FakeSource:
     """Records task executions in place of querying a source server."""
@@ -77,6 +73,16 @@ class FakeSource:
 def fake_source(monkeypatch: pytest.MonkeyPatch) -> FakeSource:
     """Replace the discovery task bodies; Prefect still persists and caches them."""
     fake = FakeSource()
+    monkeypatch.setattr(
+        orchestration,
+        "resolve_migration_connection",
+        lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
+    )
+    monkeypatch.setattr(
+        orchestration,
+        "check_migration_permissions",
+        lambda *args: MigrationPermissionReport(source_can_list_all_workspaces=True),
+    )
     monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", lambda *_args: None)
     monkeypatch.setattr(migrate_users_task, "fn", lambda *_args: 0)
 
@@ -253,14 +259,14 @@ def test_migrations_run_concurrently(
     run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path, **SERVERS)
 
     if failing_task is None:
-        outcome = _run_without_cli_preflight(run, test_prefect_server)
+        outcome = run_migration(run, test_prefect_server)
         assert outcome.files == FileTransfer(transferred=1)
         assert outcome.test_monitor == TestMonitorMigration()
         assert all(event.is_set() for event in completed.values())
     else:
         with pytest.raises(RuntimeError, match=f"{failing_task} failed"):
-            _run_without_cli_preflight(run, test_prefect_server)
-    assert completed.is_set()
+            run_migration(run, test_prefect_server)
+    assert all(event.is_set() for name, event in completed.items() if name != failing_task)
 
 
 def test_saved_plan_reviews_and_migrates_users_on_apply(
@@ -370,7 +376,7 @@ def test_file_transfer_resume_skips_files_already_on_destination(
     run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path, **SERVERS)
 
     with pytest.raises(click.ClickException, match="1 of 2 files failed"):
-        _run_without_cli_preflight(run, test_prefect_server)
+        run_migration(run, test_prefect_server)
     assert run.read_plan().discovery.files == discovery
     assert uploads == [intended_good]
     assert downloads == ["good", "bad", "bad"]
@@ -380,7 +386,7 @@ def test_file_transfer_resume_skips_files_already_on_destination(
 
     monkeypatch.setattr("slcli.migration.orchestration.run_discovery", unexpected_discovery)
     fail = False
-    resumed = _run_without_cli_preflight(run, test_prefect_server)
+    resumed = run_migration(run, test_prefect_server)
     assert resumed.discovery.files == discovery
     assert resumed.mapping == mapping
     assert resumed.files.transferred == 1
@@ -393,7 +399,7 @@ def test_file_transfer_resume_skips_files_already_on_destination(
         pytest.fail("A completed transfer must load its persisted result")
 
     monkeypatch.setattr("slcli.migration.files.transfer_task.FilesClient", unexpected_client)
-    cached = apply_saved_plan(run, test_prefect_server, lambda discovery: None)
+    cached = apply_saved_plan(run, test_prefect_server)
     assert cached == resumed
 
 
@@ -513,12 +519,12 @@ def test_result_completion_follows_test_monitor_migration(
 
     if interrupt_stage is not None:
         with pytest.raises(RuntimeError, match="response lost|file transfer failed"):
-            _run_without_cli_preflight(run, test_prefect_server)
+            run_migration(run, test_prefect_server)
         if interrupt_stage == "transfer":
             assert all(record["properties"][STATUS] == COMPLETE for record in records.values())
-    outcome = _run_without_cli_preflight(run, test_prefect_server)
+    outcome = run_migration(run, test_prefect_server)
 
     assert all(record["properties"][STATUS] == COMPLETE for record in records.values())
-    resumed = _run_without_cli_preflight(run, test_prefect_server)
+    resumed = run_migration(run, test_prefect_server)
     assert resumed == outcome
     assert batch_calls == [0]
