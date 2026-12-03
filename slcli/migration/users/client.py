@@ -2,7 +2,6 @@
 
 from typing import Dict, List, Optional, Union
 
-import click
 import requests
 from pydantic import Field, field_validator
 

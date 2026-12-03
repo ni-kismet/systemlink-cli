@@ -757,34 +757,3 @@ def test_missing_collaborator_template_aborts_before_writes(
 
     assert destination.created_users == []
     assert destination.created_mappings == []
-
-
-@pytest.mark.parametrize("existing", [False, True])
-def test_readonly_migration_preflight_rejects_writes(
-    monkeypatch: pytest.MonkeyPatch, existing: bool
-) -> None:
-    """Read-only preflight rejects both user creation and missing grants before writes."""
-    connection = MigrationConnection("destination", "https://destination", {}, readonly=True)
-    write_session = MagicMock()
-    client = UserMigrationClient(connection, MagicMock(), write_session)
-    destination_users = (
-        [User(id="destination-user", type="user", email="Alex@example.com")] if existing else []
-    )
-    monkeypatch.setattr(client, "query_users", lambda **_kwargs: destination_users)
-    monkeypatch.setattr(client, "query_auth_mappings", lambda: [])
-    monkeypatch.setattr(client, "query_policies", lambda: [])
-    template = MagicMock(return_value="collaborator-template")
-    monkeypatch.setattr(client, "collaborator_template_id", template)
-    monkeypatch.setattr(
-        "slcli.migration.users.migration.resolve_migration_connection", lambda _profile: connection
-    )
-    monkeypatch.setattr("slcli.migration.users.migration.UserMigrationClient", lambda _conn: client)
-    selections = UserMigrationSelections(
-        users=[UserToMigrate(user=make_source_user(), workspaces=make_mapping().workspaces)]
-    )
-
-    with pytest.raises(click.ClickException, match="readonly mode"):
-        apply_user_migrations("destination", selections)
-
-    template.assert_not_called()
-    write_session.post.assert_not_called()

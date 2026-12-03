@@ -1,10 +1,9 @@
 """Live destination user migration coverage."""
 
 import os
-import re
 import uuid
-from datetime import datetime, timedelta, timezone
 import logging
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, NamedTuple, Optional, Union
 
 import pytest
@@ -249,10 +248,10 @@ def _should_delete_user(
     ):
         return True
     return (
-        user.properties.get(OWNER_PROPERTY) != None
-        and user.created != None
+        user.properties.get(OWNER_PROPERTY) is not None
+        and user.created is not None
         and datetime.fromisoformat(user.created) <= include_created_before
-    )   
+    )
 
 
 def _fetch_all_auth_mappings(session: requests.Session, base_url: str) -> List[_MappingWithId]:
