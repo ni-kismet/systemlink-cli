@@ -2,6 +2,15 @@
 
 <!-- towncrier release notes start -->
 
+## v3.6.5 (2026-12-03)
+
+### Bug Fixes
+
+- Report inaccessible credential-store reads, verify credentials before removing plaintext, and retain failed credential deletions for retry. (inaccessible-credential-cleanup)
+- Clean up partially written OS credentials when securing profiles fails. (secure-partial-write-cleanup)
+- Fix Windows standalone and Scoop executable startup failures by bundling Python 3.15's stable ABI compatibility DLL. Validate packaged startup before publishing releases. (windows-python-abi-dll)
+
+
 ## v3.6.4 (2026-12-01)
 
 ### Other Changes
