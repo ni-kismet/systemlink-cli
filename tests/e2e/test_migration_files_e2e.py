@@ -21,6 +21,7 @@ from slcli.migration.files.models import DiscoveredFile, FileDiscovery
 from slcli.migration.files.transfer import MIGRATED_SOURCE_ID, split_into_batches, transfer_batch
 from slcli.migration.state import STATE_DIR_ENV
 from slcli.migration.testmonitor.client import TestMonitorClient
+from slcli.migration.users.models import UserMigrationSelections
 from slcli.migration.workspaces import MappedWorkspace, WorkspaceMapping
 from tests.e2e.migration_endpoints import (
     MigrationEndpoints,
@@ -226,22 +227,27 @@ class TestFileMigration:
             assert [record.get("fileIds") for record in source_records] == [[file.id]]
 
             # Keep migration state out of the user's saved runs.
-            result = CliRunner().invoke(
-                cli,
-                [
-                    "migrate",
-                    "run",
-                    "--source-profile",
-                    endpoints.source.profile_name,
-                    "--destination-profile",
-                    endpoints.destination.profile_name,
-                    "--workspace-mappings",
-                    f"{SOURCE_WORKSPACE}:{DESTINATION_WORKSPACE}",
-                    "--prefect-api-url",
-                    test_prefect_server,
-                ],
-                env={STATE_DIR_ENV: str(tmp_path)},
-            )
+            with pytest.MonkeyPatch.context() as patch:
+                patch.setattr(
+                    "slcli.migration.flows.migrate.select_users_task",
+                    lambda *_args: UserMigrationSelections(users=[]),
+                )
+                result = CliRunner().invoke(
+                    cli,
+                    [
+                        "migrate",
+                        "run",
+                        "--source-profile",
+                        endpoints.source.profile_name,
+                        "--destination-profile",
+                        endpoints.destination.profile_name,
+                        "--workspace-mappings",
+                        f"{SOURCE_WORKSPACE}:{DESTINATION_WORKSPACE}",
+                        "--prefect-api-url",
+                        test_prefect_server,
+                    ],
+                    env={STATE_DIR_ENV: str(tmp_path)},
+                )
             assert result.exit_code == 0, result.output
             uploaded = _query_owned_files(destination, endpoints.destination_workspace_id, owner)
             assert len(uploaded) == 1
