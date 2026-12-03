@@ -35,6 +35,7 @@ from slcli.ssl_trust import inject_os_trust
 from tests.e2e.migration_endpoints import get_or_create_disabled_workspace, get_or_create_workspace
 from tests.e2e.testmonitor_fixture import OwnedTestMonitorResources
 from tests.e2e.workspaces import E2EWorkspace
+from tests.migration_servers import SERVERS
 
 PRIMARY = E2EWorkspace.SOURCE.value
 OTHER = E2EWorkspace.SOURCE_OTHER.value
@@ -121,7 +122,7 @@ def _discover(
     """Run the production discovery flow as ``slcli migrate`` would for a new run."""
     profile = seeded.connection.profile_name
     mappings = {name: name for name in workspaces} if workspaces is not None else None
-    run = create_migration_run(profile, profile, mappings, state_root)
+    run = create_migration_run(profile, profile, mappings, state_root, **SERVERS)
     return run_discovery(run, profile, profile, workspaces, prefect_api_url).test_monitor
 
 
