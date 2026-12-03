@@ -426,6 +426,7 @@ class TestNotebookExecutionSLSE2E:
         # Either shows executions or "No notebook executions found"
         assert "Notebook Path" in result.stdout or "No notebook executions found" in result.stdout
 
+    @pytest.mark.skip_sls(reason="Requires a configured executable notebook")
     def test_notebook_execute_start_with_path(
         self, sls_cli_runner: Any, sls_cli_helper: Any, require_sls: Any, sls_config: Any
     ) -> None:
@@ -462,6 +463,7 @@ class TestNotebookExecutionSLSE2E:
                 check=False,
             )
 
+    @pytest.mark.skip_sls(reason="Requires an existing notebook execution")
     def test_notebook_execute_get_details(
         self, sls_cli_runner: Any, sls_cli_helper: Any, require_sls: Any
     ) -> None:
@@ -489,6 +491,7 @@ class TestNotebookExecutionSLSE2E:
         assert "status" in details
         assert "notebookPath" in details, "SLS execution should have notebookPath"
 
+    @pytest.mark.skip_sls(reason="Requires an existing notebook execution")
     def test_notebook_execute_get_table_format(
         self, sls_cli_runner: Any, sls_cli_helper: Any, require_sls: Any
     ) -> None:
@@ -511,6 +514,7 @@ class TestNotebookExecutionSLSE2E:
         # SLS table should show "Notebook Path" not "Notebook ID"
         assert "Notebook Path:" in result.stdout
 
+    @pytest.mark.skip_sls(reason="Requires a configured executable notebook")
     def test_notebook_execute_cancel(
         self, sls_cli_runner: Any, sls_cli_helper: Any, require_sls: Any, sls_config: Any
     ) -> None:

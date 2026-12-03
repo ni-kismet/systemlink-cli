@@ -8,7 +8,7 @@ import time
 import uuid
 from pathlib import Path
 from typing import Any, Dict, Generator, List, Literal, Optional
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 import pytest
 
@@ -667,6 +667,7 @@ def pytest_configure(config: Any) -> None:
     config.addinivalue_line("markers", "e2e: mark test as end-to-end test")
     config.addinivalue_line("markers", "e2e_no_server: mark test as independent of SystemLink")
     config.addinivalue_line("markers", "e2e_sls_replay: mark test as having an SLS replay tape")
+    config.addinivalue_line("markers", "skip_sls(reason): skip this test on SystemLink Server")
     config.addinivalue_line(
         "markers",
         "e2e_migration: mark migration end-to-end tests",
@@ -717,31 +718,15 @@ def pytest_collection_modifyitems(config: Any, items: List[Any]) -> None:
 
     skip_sle = pytest.mark.skip(reason="requires SystemLink Enterprise")
     skip_sls = pytest.mark.skip(reason="requires SystemLink Server")
-    sls_config = resolved_config.get("sls")
-    sls_base_url = (
-        sls_config.get("base_url", "")
-        if isinstance(sls_config, dict)
-        else resolved_config.get("base_url", "")
-    )
-    skip_decommissioned_sls = (
-        active_platform == "sls"
-        and isinstance(sls_base_url, str)
-        and urlsplit(sls_base_url).hostname == "demo.systemlink.io"
-    )
-    skip_demo_sls = pytest.mark.skip(reason="demo.systemlink.io has been decommissioned")
-    use_sls_replay = active_platform == "sls" and _sls_mode() != "live"
-    skip_unrecorded_sls = pytest.mark.skip(reason="Test not yet enabled for offline SLS runs")
-
     for item in items:
-        if item.get_closest_marker("e2e") and not item.get_closest_marker("e2e_no_server"):
-            if use_sls_replay and not item.get_closest_marker("e2e_sls_replay"):
-                item.add_marker(skip_unrecorded_sls)
-            elif skip_decommissioned_sls and not use_sls_replay:
-                item.add_marker(skip_demo_sls)
         if active_platform == "sle" and item.get_closest_marker("sls"):
             item.add_marker(skip_sls)
-        if active_platform == "sls" and item.get_closest_marker("sle"):
-            item.add_marker(skip_sle)
+        if active_platform == "sls":
+            if item.get_closest_marker("sle"):
+                item.add_marker(skip_sle)
+            sls_skip = item.get_closest_marker("skip_sls")
+            if sls_skip is not None:
+                item.add_marker(pytest.mark.skip(reason=sls_skip.kwargs["reason"]))
 
 
 PREFECT_API_URL_ENV = "SLCLI_TEST_PREFECT_API_URL"

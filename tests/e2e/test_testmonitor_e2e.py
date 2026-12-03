@@ -43,6 +43,7 @@ class TestProductListE2E:
         # Table should render with take=3 page size
         assert "Part Number" in result.stdout or "No products found" in result.stdout
 
+    @pytest.mark.skip_sls(reason="Requires an existing product with a name")
     def test_list_with_name_filter(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test listing products filtered by name."""
         # First get a product to filter by
