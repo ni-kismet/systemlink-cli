@@ -611,6 +611,9 @@ class TestSecureProfiles:
         )
         store_secret = MagicMock()
         monkeypatch.setattr("slcli.profile_credentials.set_credential", store_secret)
+        monkeypatch.setattr(
+            "slcli.credentials.get_credential", MagicMock(return_value=VALID_API_KEY)
+        )
 
         result = CliRunner().invoke(make_cli(), ["config", "secure"])
 
@@ -718,6 +721,8 @@ class TestSecureProfiles:
         staged = MagicMock()
         cleanup = MagicMock(side_effect=CredentialStoreError("locked") if cleanup_fails else None)
         monkeypatch.setattr("slcli.profile_credentials.set_credential", staged)
+        value = '{"access-token": "original-token"}' if auth_mode == "pkce" else VALID_API_KEY
+        monkeypatch.setattr("slcli.credentials.get_credential", MagicMock(return_value=value))
         monkeypatch.setattr("slcli.credentials.delete_credential", cleanup)
 
         result = CliRunner().invoke(make_cli(), ["config", "secure"])
@@ -767,6 +772,9 @@ class TestSecureProfiles:
         staged = MagicMock(side_effect=[None, CredentialStoreError("locked")])
         cleanup = MagicMock()
         monkeypatch.setattr("slcli.profile_credentials.set_credential", staged)
+        monkeypatch.setattr(
+            "slcli.credentials.get_credential", MagicMock(return_value=VALID_API_KEY)
+        )
         monkeypatch.setattr("slcli.credentials.delete_credential", cleanup)
 
         result = CliRunner().invoke(make_cli(), ["config", "secure", "--all"])
@@ -1344,6 +1352,10 @@ def test_file_store_transition_retains_pending_cleanup_when_store_fails(
 
     monkeypatch.setattr("slcli.credentials.delete_credential", delete_credential)
     monkeypatch.setattr("slcli.profile_credentials.set_credential", set_credential)
+    monkeypatch.setattr(
+        "slcli.credentials.get_credential",
+        lambda profile_id, credential, store: os_credentials.get((profile_id, credential)),
+    )
     monkeypatch.setattr("slcli.credentials.delete_legacy_pkce_credentials", MagicMock())
 
     _add_profile_impl(
