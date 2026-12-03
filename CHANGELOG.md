@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.6.6 (2026-12-03)
+
+### Bug Fixes
+
+- Fix Intel macOS release builds restoring an incompatible Apple Silicon Poetry cache. (macos-intel-poetry-cache)
+
+
 ## v3.6.5 (2026-12-03)
 
 ### Bug Fixes
