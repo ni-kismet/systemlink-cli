@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.9.3 (2026-12-03)
+
+### Other Changes
+
+- Document explicit reasons for remaining SLS E2E skips. (sls-explicit-skips)
+
+
 ## v3.9.2 (2026-12-03)
 
 ### Documentation
