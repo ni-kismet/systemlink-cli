@@ -14,6 +14,7 @@ from click.testing import CliRunner
 from slcli.main import cli
 from slcli.migration.connection import MigrationConnection, resolve_migration_connection
 from slcli.migration.state import STATE_DIR_ENV
+from slcli.migration.users.models import UserMigrationSelections
 from slcli.migration.workspace_client import WorkspaceClient
 from slcli.ssl_trust import inject_os_trust
 from tests.e2e.migration_endpoints import (
@@ -60,6 +61,10 @@ def test_migration_creates_missing_destination_workspace(
         workspace.name for workspace in destination_client.query_workspaces()
     }
     monkeypatch.setenv(STATE_DIR_ENV, str(tmp_path))
+    monkeypatch.setattr(
+        "slcli.migration.flows.migrate.select_users_task",
+        lambda *_args: UserMigrationSelections(users=[]),
+    )
 
     result = CliRunner().invoke(
         cli,

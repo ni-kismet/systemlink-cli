@@ -6,6 +6,7 @@ create the fixed names in ``tests.e2e.workspaces``.
 
 import os
 from dataclasses import dataclass
+from typing import Any
 
 import pytest
 
@@ -57,14 +58,11 @@ def get_or_create_workspace(connection: MigrationConnection, workspace: E2EWorks
     name = workspace.value
     session = connection.create_session()
     url = f"{connection.base_url}/niuser/v1/workspaces"
-    response = session.get(url, params={"name": name}, timeout=30)
-    response.raise_for_status()
-    matches = [w for w in response.json().get("workspaces", []) if w.get("name") == name]
-    if not matches:
+    existing = _find_workspace(connection, workspace)
+    if existing is None:
         created = session.post(url, json={"name": name, "enabled": True}, timeout=30)
         created.raise_for_status()
         return str(created.json()["id"])
-    existing = matches[0]
     if not existing.get("enabled", True):
         enabled = session.put(
             f"{url}/{existing['id']}", json={"name": name, "enabled": True}, timeout=30
@@ -79,7 +77,11 @@ def get_or_create_disabled_workspace(
     """Return the ID of a fixture-owned workspace, leaving it disabled.
 
     Disabled workspaces are never deleted, so the workspace persists for later runs.
+    An already-disabled workspace is left untouched, so read access is enough.
     """
+    existing = _find_workspace(connection, workspace)
+    if existing is not None and not existing.get("enabled", True):
+        return str(existing["id"])
     workspace_id = get_or_create_workspace(connection, workspace)
     session = connection.create_session()
     response = session.put(
@@ -89,3 +91,16 @@ def get_or_create_disabled_workspace(
     )
     response.raise_for_status()
     return workspace_id
+
+
+def _find_workspace(
+    connection: MigrationConnection, workspace: E2EWorkspace
+) -> dict[str, Any] | None:
+    name = workspace.value
+    session = connection.create_session()
+    response = session.get(
+        f"{connection.base_url}/niuser/v1/workspaces", params={"name": name}, timeout=30
+    )
+    response.raise_for_status()
+    matches = [w for w in response.json().get("workspaces", []) if w.get("name") == name]
+    return matches[0] if matches else None
