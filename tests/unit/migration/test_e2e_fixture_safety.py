@@ -1,21 +1,18 @@
 """Tests for the owned Test Monitor E2E fixture."""
 
 from typing import Any, Dict, List
+from unittest.mock import Mock, call
 
 import pytest
 
-from slcli.migration.annotations import MIGRATION_ID
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.testmonitor.client import Product, Result, ResultStatus
-from tests.e2e import testmonitor_fixture
-from tests.e2e.owned_resource_helpers import (
-    MIGRATION_DISCOVERY_OWNER,
-    OWNER_PROPERTY,
-    owner_properties,
-)
-from tests.e2e.testmonitor_fixture import OwnedTestMonitorResources, plan_cleanup
+from tests.e2e import test_migration_files_e2e, testmonitor_fixture
+from tests.e2e.owned_resource_helpers import OWNER_PROPERTY, owner_properties
+from tests.e2e.testmonitor_fixture import OwnedTestMonitorResources
 
-OWNED = owner_properties(MIGRATION_DISCOVERY_OWNER)
+OWNER = "migration-e2e-test"
+OWNED = owner_properties(OWNER)
 
 
 class FakeResponse:
@@ -40,18 +37,21 @@ class FakeSession:
     def __init__(self, *bodies: Dict[str, Any]) -> None:
         """Store pending bodies."""
         self.bodies = list(bodies)
-        self.posted: List[Dict[str, Any]] = []
+        self.posted: List[tuple[str, Dict[str, Any]]] = []
 
     def post(self, url: str, json: Dict[str, Any], **kwargs: Any) -> FakeResponse:
         """Record a POST."""
-        self.posted.append(json)
+        self.posted.append((url, json))
         return FakeResponse(self.bodies.pop(0))
 
 
 def _resources(session: FakeSession) -> OwnedTestMonitorResources:
     connection = MigrationConnection("profile", "https://example", {})
     return OwnedTestMonitorResources(
-        connection, {"primary": "primary-id", "other": "other-id"}, session  # type: ignore[arg-type]
+        connection,
+        {"primary": "primary-id", "other": "other-id"},
+        session,  # type: ignore[arg-type]
+        owner=OWNER,
     )
 
 
@@ -64,9 +64,10 @@ def _product(product_id: str, workspace: str = "", owned: bool = True) -> Produc
     )
 
 
-def _result(result_id: str, owned: bool = True) -> Result:
+def _result(result_id: str, workspace: str = "primary-id", owned: bool = True) -> Result:
     return Result(
         id=result_id,
+        workspace=workspace,
         status=ResultStatus(status_type="PASSED"),
         updated_at="2026-01-01T00:00:00Z",  # type: ignore[arg-type]
         properties={**OWNED} if owned else {},
@@ -81,15 +82,18 @@ def test_create_marks_ownership_and_targets_named_workspace() -> None:
 
     assert ids == ["result-id"]
     assert session.posted == [
-        {
-            "results": [
-                {
-                    "programName": "Result",
-                    "workspace": "other-id",
-                    "properties": {OWNER_PROPERTY: MIGRATION_DISCOVERY_OWNER},
-                }
-            ]
-        }
+        (
+            "https://example/nitestmonitor/v2/results",
+            {
+                "results": [
+                    {
+                        "programName": "Result",
+                        "workspace": "other-id",
+                        "properties": {OWNER_PROPERTY: OWNER},
+                    }
+                ]
+            },
+        )
     ]
 
 
@@ -108,7 +112,11 @@ def test_create_retries_only_unknown_workspace_propagation(
     session = FakeSession(pending, {"results": [{"id": "result-id"}]})
 
     assert _resources(session).create_results([{}], "primary") == ["result-id"]
-    assert len(session.posted) == 2
+    expected = (
+        "https://example/nitestmonitor/v2/results",
+        {"results": [{"workspace": "primary-id", "properties": OWNED}]},
+    )
+    assert session.posted == [expected, expected]
 
 
 def test_create_fails_on_other_errors() -> None:
@@ -119,76 +127,136 @@ def test_create_fails_on_other_errors() -> None:
         _resources(session).create_results([{}], "primary")
 
 
-def test_cleanup_selects_only_owned_resources() -> None:
-    """Owned results and globally owned products are deleted; others are left."""
-    plan = plan_cleanup(
-        [_product("owned-product"), _product("unrelated-product", owned=False)],
-        [_result("owned-result")],
-        ["primary-id"],
-    )
-
-    assert (plan.product_ids, plan.result_ids, plan.blockers) == (
-        ["owned-product"],
-        ["owned-result"],
-        [],
-    )
-
-
-def test_cleanup_refuses_unowned_workspace_contents() -> None:
-    """Report blocker types and annotation states without logging values or deleting."""
+# Note: products_in_workspaces=False is the SLS case.
+@pytest.mark.parametrize("products_in_workspaces", [False, True])
+def test_cleanup_queries_and_deletes_only_owned_resources(products_in_workspaces: bool) -> None:
+    """Recheck marker and workspace even if a server returns unrelated records."""
+    products = [
+        _product("owned-product", "primary-id" if products_in_workspaces else ""),
+        _product("unowned-product", "primary-id", owned=False),
+    ]
+    other_fixture_product = _product("other-fixture-product", "primary-id")
+    other_fixture_product.properties[OWNER_PROPERTY] = "another-fixture"
+    products.append(other_fixture_product)
+    other_fixture_result = _result("other-fixture-result")
+    other_fixture_result.properties[OWNER_PROPERTY] = "another-fixture"
+    if products_in_workspaces:
+        products.append(_product("other-workspace-product", "other-id"))
     session = FakeSession(
-        {
-            "products": [
-                _product("owned-product").model_dump(by_alias=True),
-                _product("foreign-product", "primary-id", owned=False).model_dump(by_alias=True),
-            ]
-        },
+        {"products": [product.model_dump(by_alias=True) for product in products]},
         {
             "results": [
-                {
-                    **_result("foreign-result").model_dump(by_alias=True),
-                    "properties": {OWNER_PROPERTY: "another-fixture", MIGRATION_ID: "run-id"},
-                }
+                _result("owned-result").model_dump(by_alias=True),
+                _result("unowned-result", owned=False).model_dump(by_alias=True),
+                other_fixture_result.model_dump(by_alias=True),
+                _result("other-workspace-result", "other-id").model_dump(by_alias=True),
             ]
         },
-        {"results": []},
+        {},
+        {},
     )
-
-    with pytest.raises(RuntimeError, match="contain unowned Test Monitor resources") as exc:
-        _resources(session).clean()
-
-    message = str(exc.value)
-    assert "product foreign-product (slcli.e2e.owner: missing; Migration.Id: missing)" in message
-    assert "result foreign-result (slcli.e2e.owner: mismatched; Migration.Id: present)" in message
-    assert "owned-product" not in message
-    assert "another-fixture" not in message
-    assert "run-id" not in message
-    assert len(session.posted) == 3  # Product query and one result query per workspace.
-
-
-@pytest.mark.parametrize(
-    ("products_in_workspaces", "expected"),
-    [
-        (False, 'properties["slcli.e2e.owner"] == "migration-discovery"'),
-        (
-            True,
-            'properties["slcli.e2e.owner"] == "migration-discovery"'
-            ' || workspace == "3aeed209-8f57-446c-9fb6-1b2b66866ca3"',
-        ),
-    ],
-)
-def test_clean_queries_only_owned_or_managed_products(
-    products_in_workspaces: bool, expected: str
-) -> None:
-    """Cleanup never scans every product on a shared tenant."""
-    session = FakeSession({"products": []}, {"results": []})
     connection = MigrationConnection("profile", "https://example", {})
     OwnedTestMonitorResources(
         connection,
-        {"primary": "3aeed209-8f57-446c-9fb6-1b2b66866ca3"},
+        {"primary": "primary-id"},
         session,  # type: ignore[arg-type]
+        owner=OWNER,
         products_in_workspaces=products_in_workspaces,
     ).clean()
 
-    assert session.posted[0]["filter"] == expected
-    assert session.posted[0]["substitutions"] == []
+    workspace_filter = 'properties["slcli.e2e.owner"] == @0 && workspace == @1'
+    product_filter = (
+        workspace_filter
+        if products_in_workspaces
+        else f'properties["slcli.e2e.owner"] == "{OWNER}"'
+    )
+    assert session.posted == [
+        (
+            "https://example/nitestmonitor/v2/query-products",
+            {
+                "filter": product_filter,
+                "substitutions": [OWNER, "primary-id"] if products_in_workspaces else [],
+                "take": 1000,
+                "descending": False,
+            },
+        ),
+        (
+            "https://example/nitestmonitor/v2/query-results",
+            {
+                "filter": workspace_filter,
+                "substitutions": [OWNER, "primary-id"],
+                "take": 1000,
+                "descending": False,
+            },
+        ),
+        (
+            "https://example/nitestmonitor/v2/delete-results",
+            {"ids": ["owned-result"], "deleteSteps": True},
+        ),
+        ("https://example/nitestmonitor/v2/delete-products", {"ids": ["owned-product"]}),
+    ]
+
+
+@pytest.mark.parametrize("owner", ["", 'test" || true', "test space"])
+def test_rejects_invalid_owner(owner: str) -> None:
+    """SLS product filters inline the marker, so it must be a safe literal."""
+    connection = MigrationConnection("profile", "https://example", {})
+    with pytest.raises(ValueError, match="owner must contain"):
+        OwnedTestMonitorResources(connection, {"primary": "primary-id"}, owner=owner)
+
+
+def test_rejects_missing_workspaces() -> None:
+    """Source product cleanup must not run without a managed workspace."""
+    connection = MigrationConnection("profile", "https://example", {})
+    with pytest.raises(ValueError, match="at least one managed workspace"):
+        OwnedTestMonitorResources(connection, {}, owner=OWNER)
+
+
+@pytest.mark.parametrize("failure", ["test", "destination setup", "destination cleanup"])
+def test_file_test_contexts_attempt_all_cleanup(
+    monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    """Source and file cleanup still run after setup, test, or cleanup failures."""
+    context = Mock()
+    source = Mock()
+    destination = Mock()
+    cleanup_order = Mock()
+    cleanup_order.attach_mock(source.clean, "source")
+    cleanup_order.attach_mock(destination.clean, "destination")
+    if failure == "destination setup":
+        destination.clean.side_effect = [RuntimeError(failure), None]
+    elif failure == "destination cleanup":
+        destination.clean.side_effect = [None, RuntimeError(failure)]
+    monkeypatch.setattr(
+        testmonitor_fixture,
+        "OwnedTestMonitorResources",
+        Mock(side_effect=[source, destination]),
+    )
+    cleanup_files = Mock()
+    cleanup_order.attach_mock(cleanup_files, "files")
+    monkeypatch.setattr(test_migration_files_e2e, "_cleanup_files", cleanup_files)
+
+    with pytest.raises(RuntimeError, match=failure):
+        with (
+            test_migration_files_e2e._owned_destination_files(context),
+            testmonitor_fixture.owned_test_monitor_resources(
+                context.endpoints, {"source": "source-id"}, owner=OWNER
+            ) as (source_monitor, destination_monitor),
+        ):
+            assert source_monitor is source
+            assert destination_monitor is destination
+            if failure == "test":
+                raise RuntimeError(failure)
+
+    assert cleanup_order.mock_calls == [
+        call.files(
+            context.endpoints.destination, context.endpoints.destination_workspace_id, context.owner
+        ),
+        call.source(),
+        call.destination(),
+        call.destination(),
+        call.source(),
+        call.files(
+            context.endpoints.destination, context.endpoints.destination_workspace_id, context.owner
+        ),
+    ]

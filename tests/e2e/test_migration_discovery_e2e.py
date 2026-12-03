@@ -88,7 +88,9 @@ def seeded() -> Generator[Seeded, None, None]:
     }
     # Products with no results go to Default only when no source workspace is disabled.
     get_or_create_disabled_workspace(connection, E2EWorkspace.DISABLED_SOURCE)
-    resources = OwnedTestMonitorResources(connection, workspace_ids)
+    resources = OwnedTestMonitorResources(
+        connection, workspace_ids, owner="migration-e2e-discovery"
+    )
     resources.clean()
     try:
         states, spanning, orphan = (f"migration-e2e-{n}" for n in ("states", "spanning", "orphan"))
@@ -197,9 +199,11 @@ class _FailingWorkspace:
         self._client = client
         self._failing_workspace_id = failing_workspace_id
 
-    def query_products(self) -> Iterable[Product]:
+    def query_products(
+        self, filter_expr: Optional[str] = None, substitutions: Optional[Sequence[str]] = None
+    ) -> Iterable[Product]:
         """Return live products."""
-        return self._client.query_products()
+        return self._client.query_products(filter_expr, substitutions)
 
     def query_results(
         self, filter_expr: Optional[str] = None, substitutions: Optional[Sequence[str]] = None
