@@ -230,6 +230,7 @@ class TestFileMigration:
                 cli,
                 [
                     "migrate",
+                    "run",
                     "--source-profile",
                     endpoints.source.profile_name,
                     "--destination-profile",
