@@ -1,8 +1,8 @@
 """Live destination user migration coverage."""
 
+import logging
 import os
 import uuid
-import logging
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, NamedTuple, Optional, Union
 

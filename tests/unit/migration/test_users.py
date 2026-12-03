@@ -8,13 +8,11 @@ import pytest
 import requests
 from click.testing import CliRunner
 
-from slcli.migration.connection import MigrationConnection
 from slcli.migration.users.client import (
     AuthMapping,
     AuthMappingSelector,
     Policy,
     User,
-    UserMigrationClient,
 )
 from slcli.migration.users.migration import apply_user_migrations
 from slcli.migration.users.models import UserMigrationSelections, UserToMigrate
