@@ -916,3 +916,12 @@ def test_renewed_certificate_is_logged_and_resumes(fake_discovery: FakeDiscovery
     assert "Warning" not in result.output
     log = (run.directory / "migration.log").read_text(encoding="utf-8")
     assert "Server certificate changed: role=source" in log
+
+
+@pytest.mark.parametrize("subcommand", ["run", "plan", "apply"])
+def test_external_prefect_server_option_is_hidden(subcommand: str) -> None:
+    """Users are not offered a Prefect server whose ownership slcli cannot verify."""
+    result = _migrate(subcommand, "--help")
+
+    assert result.exit_code == 0
+    assert "--prefect-api-url" not in result.output

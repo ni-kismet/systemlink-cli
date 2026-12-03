@@ -1,0 +1,79 @@
+exchanges:
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  note: Recorded from SLS; workspace identifiers and names are sanitized.
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      totalCount: 1
+      workspaces:
+      - id: source-workspace
+        name: Source
+        enabled: true
+        default: true
+- request: POST /niuser/v1/users/query
+  note: >-
+    Recorded SLS user shape with identifying fields removed. Missing account types
+    are preserved. Two sanitized copies of the built-in Super User exercise
+    multiple eligible administrators alongside the excluded special account.
+  body:
+    take: 100
+    filter: status = "active"
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      continuationToken: null
+      users:
+      - id: workspace-user
+        firstName: Workspace
+        lastName: User
+        email: workspace-user@example.invalid
+        policies:
+        - workspace-policy
+      - id: special-super-user
+        firstName: Super
+        lastName: User
+        email: "-"
+        policies:
+        - super-user-policy
+      - id: first-super-user
+        firstName: First
+        lastName: Administrator
+        email: first-admin@example.invalid
+        policies:
+        - super-user-policy
+      - id: second-super-user
+        firstName: Second
+        lastName: Administrator
+        email: second-admin@example.invalid
+        policies:
+        - super-user-policy
+- request: GET /niauth/v1/policies?take=100&skip=0
+  note: Recorded SLS policies with unrelated metadata removed and identifiers sanitized.
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      totalCount: 2
+      policies:
+      - id: super-user-policy
+        name: Super User
+        builtIn: true
+      - id: workspace-policy
+        name: Workspace Access
+        builtIn: false
+        templateId: workspace-template
+        workspace: source-workspace
+- request: GET /niuser/v1/auth-mappings?type=user-id&take=100&skip=0
+  note: Recorded SLS user-ID mapping with identifying fields removed and identifiers sanitized.
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      authMappings:
+      - type: user-id
+        selector:
+          key: user-id
+          value: workspace-user
+        workspace: source-workspace

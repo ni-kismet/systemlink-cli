@@ -171,7 +171,11 @@ _migration_id_option = click.option(
 _prefect_api_url_option = click.option(
     "--prefect-api-url",
     callback=_validate_prefect_api_url,
-    help="Use an externally managed Prefect server instead of starting one.",
+    hidden=True,
+    help=(
+        "Development and test use only: trust an externally managed Prefect server "
+        "instead of starting one whose ownership slcli verifies."
+    ),
 )
 
 
