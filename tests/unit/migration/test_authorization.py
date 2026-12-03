@@ -5,7 +5,12 @@ from typing import Any, Dict, List
 
 import pytest
 
-from slcli.migration.authorization import _grants, _requirements, check_migration_permissions
+from slcli.migration.authorization import (
+    _grants,
+    _requirements,
+    check_discovery_permissions,
+    check_migration_permissions,
+)
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery
 from slcli.migration.state import MigrationDiscovery
@@ -73,6 +78,71 @@ def test_grants_match_wildcard_actions_and_workspace_scope() -> None:
     assert _grants(context, "testresult:Read", "workspace-1")
     assert not _grants(context, "testresult:Create", "workspace-2")
     assert not _grants(context, "testproduct:Read", "workspace-1")
+
+
+def test_discovery_preflight_reports_missing_baseline_read_permissions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = MigrationConnection("source", "https://source", {})
+    session = _Session(
+        contexts={"https://source": {"policies": []}},
+        workspaces={},
+    )
+    monkeypatch.setattr(
+        MigrationConnection,
+        "create_session",
+        lambda self, query_paths=(): session,
+    )
+
+    report = check_discovery_permissions(source, {"Lab": "Destination"})
+
+    assert {item.action for item in report.missing} == {
+        "workspace:Read",
+        "testproduct:Read",
+        "testresult:Read",
+        "file:Read",
+    }
+    assert not report.source_can_list_all_workspaces
+
+
+def test_discovery_preflight_marks_workspace_scoped_reads_unverified(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = MigrationConnection("source", "https://source", {})
+    session = _Session(
+        contexts={
+            "https://source": {
+                "policies": [
+                    {
+                        "statements": [
+                            {
+                                "actions": [
+                                    "workspace:Read",
+                                    "testproduct:Read",
+                                    "testresult:Read",
+                                    "file:Read",
+                                ],
+                                "resource": ["*"],
+                                "workspace": ["workspace-1"],
+                            }
+                        ]
+                    }
+                ]
+            }
+        },
+        workspaces={},
+    )
+    monkeypatch.setattr(
+        MigrationConnection,
+        "create_session",
+        lambda self, query_paths=(): session,
+    )
+
+    report = check_discovery_permissions(source, {"Lab": "Destination"})
+
+    assert not report.missing
+    assert len(report.unverified) == 4
+    assert not report.source_can_list_all_workspaces
 
 
 def test_requirements_cover_selected_resource_read_and_write_operations() -> None:

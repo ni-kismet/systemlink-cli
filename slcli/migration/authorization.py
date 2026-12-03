@@ -107,6 +107,102 @@ def _grants(context: Dict[str, Any], action: str, workspace_id: Optional[str]) -
     return False
 
 
+def _action_available_in_any_workspace(context: Dict[str, Any], action: str) -> bool:
+    for policy in context["policies"]:
+        if not isinstance(policy, dict):
+            continue
+        statements = policy.get("statements", [])
+        if not isinstance(statements, list):
+            continue
+        for statement in statements:
+            if not isinstance(statement, dict):
+                continue
+            actions = tuple(_strings(statement.get("actions")))
+            resources = tuple(_strings(statement.get("resource", "*")))
+            if any(_action_matches(granted, action) for granted in actions) and (
+                not resources or "*" in resources
+            ):
+                return True
+    return False
+
+
+def check_discovery_permissions(
+    source: MigrationConnection,
+    workspace_selection: Optional[Dict[str, str]],
+) -> MigrationPermissionReport:
+    """Check baseline source-read permissions before starting discovery.
+
+    Workspace IDs are not known until discovery lists workspaces, so scoped
+    resource permissions are reported as unverified here and checked exactly
+    once the selected workspace mapping is available.
+    """
+    requirement_workspace = (
+        ", ".join(sorted(workspace_selection))
+        if workspace_selection is not None
+        else "(accessible workspaces)"
+    )
+    requirements = [
+        PermissionRequirement(
+            profile=source.profile_name,
+            system=source.base_url,
+            workspace=requirement_workspace,
+            workspace_id=None,
+            operation=operation,
+            action=action,
+        )
+        for operation, action in (
+            ("list source workspaces", "workspace:Read"),
+            ("read Test Monitor products", "testproduct:Read"),
+            ("read Test Monitor results", "testresult:Read"),
+            ("read files", "file:Read"),
+        )
+    ]
+
+    try:
+        context = _auth_context(source)
+    except (requests.RequestException, ValueError) as exc:
+        response = getattr(exc, "response", None)
+        status = f"HTTP {response.status_code}" if response is not None else type(exc).__name__
+        return MigrationPermissionReport(
+            unverified=(
+                PermissionFinding(
+                    PermissionRequirement(
+                        source.profile_name,
+                        source.base_url,
+                        requirement_workspace,
+                        None,
+                        "read effective permissions",
+                        "",
+                    ),
+                    f"Could not verify permissions ({status}).",
+                ),
+            )
+        )
+
+    missing: List[PermissionRequirement] = []
+    unverified: List[PermissionFinding] = []
+    for requirement in requirements:
+        if _grants(context, requirement.action, None):
+            continue
+        if _action_available_in_any_workspace(context, requirement.action):
+            unverified.append(
+                PermissionFinding(
+                    requirement,
+                    "Workspace-scoped access cannot be matched to the selected workspaces "
+                    "until discovery resolves their IDs.",
+                )
+            )
+        else:
+            missing.append(requirement)
+
+    can_list_all = _grants(context, "workspace:Read", None)
+    return MigrationPermissionReport(
+        missing=tuple(missing),
+        unverified=tuple(unverified),
+        source_can_list_all_workspaces=can_list_all,
+    )
+
+
 def _requirements(
     source: MigrationConnection,
     destination: MigrationConnection,

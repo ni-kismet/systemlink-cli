@@ -202,6 +202,9 @@ def register_migrate_command(cli: click.Group) -> None:
         Use 'run' to plan and apply, or 'plan' then 'apply' to review discovery
         before writing. Pass --migration-id to 'run' or 'plan' to continue saved work.
 
+        Source read permissions are checked before discovery, and plan permissions
+        before writes. Missing required permissions stop the migration.
+
         Test results use mapped file IDs. Unresolved source IDs are omitted and
         recorded in Migration.UnresolvedFileIds. Results stay INCOMPLETE until
         Test Monitor migration succeeds.

@@ -8,13 +8,15 @@ from typing import Callable, Dict, Optional, Tuple, TypeVar
 from urllib.parse import urlparse
 
 import click
-import questionary
 import requests
 from pydantic import ValidationError
 
 from slcli._version import __version__
-from slcli.cli_utils import is_interactive_environment
-from slcli.migration.authorization import check_migration_permissions
+from slcli.migration.authorization import (
+    MigrationPermissionReport,
+    check_discovery_permissions,
+    check_migration_permissions,
+)
 from slcli.migration.connection import (
     MigrationConnection,
     migration_base_url,
@@ -76,7 +78,7 @@ def start_migration(
         product_batch_size,
         result_batch_size,
     )
-    _apply(run, source, destination, prefect_api_url, run_migration)
+    _apply(run, source, destination, prefect_api_url, run_migration, may_discover=True)
 
 
 def plan_migration(
@@ -105,7 +107,7 @@ def apply_migration(migration_id: str, prefect_api_url: Optional[str]) -> None:
     _verify_servers(run)
     inputs = run.inputs
     source, destination = _connections(inputs.source_profile, inputs.destination_profile)
-    _apply(run, source, destination, prefect_api_url, apply_saved_plan)
+    _apply(run, source, destination, prefect_api_url, apply_saved_plan, may_discover=False)
 
 
 def continue_migration(migration_id: str, prefect_api_url: Optional[str]) -> None:
@@ -114,7 +116,7 @@ def continue_migration(migration_id: str, prefect_api_url: Optional[str]) -> Non
     _verify_servers(run)
     inputs = run.inputs
     source, destination = _connections(inputs.source_profile, inputs.destination_profile)
-    _apply(run, source, destination, prefect_api_url, run_migration)
+    _apply(run, source, destination, prefect_api_url, run_migration, may_discover=True)
 
 
 def continue_plan(migration_id: str, prefect_api_url: Optional[str]) -> None:
@@ -135,7 +137,7 @@ def _plan(
     log_path = run.directory / MIGRATION_LOG
     reused = run.plan_path.is_file()
     with _run_log(log_path):
-        plan = _execute(run, source, destination, prefect_api_url, finish_plan)
+        plan = _execute(run, source, destination, prefect_api_url, finish_plan, may_discover=True)
         discovery = plan.discovery
         status = "Plan reused" if reused else "Plan saved"
         _logger.info(
@@ -222,7 +224,7 @@ def _all_workspaces_failed(discovery: TestMonitorDiscovery, files: FileDiscovery
 
 def _echo_connections(source: MigrationConnection, destination: MigrationConnection) -> None:
     for role, connection in (("Source", source), ("Destination", destination)):
-        click.echo(f"{role}: {connection.profile_name} ({_safe_system(connection.base_url)})")
+        click.echo(f"{role}: {connection.profile_name} ({connection.base_url})")
         if urlparse(connection.base_url).scheme.lower() != "https":
             click.echo(f"Warning: {role.lower()} connection does not use HTTPS.", err=True)
         if connection.ssl_verify is False:
@@ -262,6 +264,7 @@ def _execute(
     destination: MigrationConnection,
     prefect_api_url: Optional[str],
     work: Callable[[MigrationRun, str], _T],
+    may_discover: bool,
 ) -> _T:
     """Run ``work`` on a Prefect server, logging inputs and translating failures."""
     inputs = run.inputs
@@ -286,6 +289,8 @@ def _execute(
     )
     log_path = run.directory / MIGRATION_LOG
     try:
+        if may_discover and not run.plan_path.is_file():
+            _preflight_discovery_permissions(source, inputs)
         with prefect_server(run, prefect_api_url) as api_url:
             return work(run, api_url)
     except WorkspaceMappingError as exc:
@@ -305,9 +310,8 @@ def _apply(
     source: MigrationConnection,
     destination: MigrationConnection,
     prefect_api_url: Optional[str],
-    work: Callable[
-        [MigrationRun, str, Optional[Callable[[MigrationDiscovery], None]]], MigrationOutcome
-    ],
+    work: Callable[[MigrationRun, str, Callable[[MigrationDiscovery], None]], MigrationOutcome],
+    may_discover: bool,
 ) -> None:
     log_path = run.directory / MIGRATION_LOG
     with _run_log(log_path):
@@ -323,6 +327,7 @@ def _apply(
                     source, destination, run.inputs, discovery
                 ),
             ),
+            may_discover,
         )
         _logger.info(
             "Workspace mapping: %s",
@@ -366,33 +371,45 @@ def _preflight_permissions(
     metadata: RunInputs,
     discovery: MigrationDiscovery,
 ) -> None:
-    """Display missing permission warnings and require confirmation before writes."""
+    """Check plan permissions before writes."""
     report = check_migration_permissions(
         source, destination, discovery, metadata.workspace_mappings
     )
     workspace_count = len(discovery.workspaces.selected)
     click.echo(
-        f"Authorization preflight checked {workspace_count} source and "
+        f"Plan authorization check covered {workspace_count} source and "
         f"{workspace_count} destination workspace(s)."
     )
+    _report_permission_findings(report, "plan")
+
+
+def _preflight_discovery_permissions(source: MigrationConnection, metadata: RunInputs) -> None:
+    """Check baseline source reads before attempting workspace and resource discovery."""
+    click.echo("Checking source permissions before discovery.")
+    report = check_discovery_permissions(source, metadata.workspace_mappings)
+    _report_permission_findings(report, "discovery")
+
+
+def _report_permission_findings(report: MigrationPermissionReport, stage: str) -> None:
     if report.missing:
-        click.echo("Migration authorization preflight found missing permissions:", err=True)
+        click.echo(f"Authorization {stage} check found missing permissions:", err=True)
         for requirement in report.missing:
             click.echo(
-                f"  profile={requirement.profile} system={_safe_system(requirement.system)} "
+                f"  profile={requirement.profile} system={requirement.system} "
                 f"workspace={requirement.workspace} operation={requirement.operation} "
                 f"permission={requirement.action}",
                 err=True,
             )
-    else:
-        click.echo("No missing permissions were found among verifiable checks.")
+    elif not report.unverified:
+        click.echo(f"No missing permissions were found in the {stage} check.")
 
     for finding in report.unverified:
         requirement = finding.requirement
         click.echo(
             f"Warning: could not verify permissions for profile={requirement.profile} "
-            f"system={_safe_system(requirement.system)} "
-            f"operation={requirement.operation}: {finding.reason}",
+            f"system={requirement.system} "
+            f"workspace={requirement.workspace} operation={requirement.operation}: "
+            f"{finding.reason}",
             err=True,
         )
 
@@ -402,23 +419,11 @@ def _preflight_permissions(
             "there may be workspaces that are not migrated.",
             err=True,
         )
-    else:
+    elif stage == "plan":
         click.echo("Source workspace listing is available; selected workspaces were checked.")
 
-    if not report.missing:
-        return
-    if not is_interactive_environment():
+    if report.missing:
         raise click.ClickException(
-            "Missing permissions were found. Run interactively to review them and confirm "
-            "whether to continue."
+            f"Migration stopped because required permissions are missing "
+            f"from the {stage} authorization check."
         )
-    if not questionary.confirm(
-        "Continue with the migration despite these missing permissions?", default=False
-    ).ask():
-        raise click.ClickException("Migration cancelled after authorization preflight.")
-
-
-def _safe_system(system: str) -> str:
-    """Return a system URL without any embedded user information."""
-    parsed = urlparse(system)
-    return parsed._replace(netloc=parsed.netloc.rsplit("@", 1)[-1]).geturl()

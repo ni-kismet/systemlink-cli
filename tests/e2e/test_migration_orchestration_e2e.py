@@ -18,13 +18,14 @@ from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileTransfer
 from slcli.migration.files.transfer import MIGRATED_SOURCE_ID
 from slcli.migration.files.transfer_task import transfer_files_task
+from slcli.migration.flows.migrate import MigrationOutcome
 from slcli.migration.orchestration import (
     apply_saved_plan,
     prefect_server,
     run_discovery,
     run_migration,
 )
-from slcli.migration.state import create_migration_run
+from slcli.migration.state import MigrationRun, create_migration_run
 from slcli.migration.testmonitor.discovery_task import discover_test_monitor_task
 from slcli.migration.testmonitor.migration_task import (
     migrate_results_task,
@@ -54,6 +55,11 @@ pytestmark = pytest.mark.e2e_migration
 
 DISCOVERY = TestMonitorDiscovery(products=(DiscoveredProduct(id="p", workspace="Lab"),))
 FILES_DISCOVERY = FileDiscovery(workspaces=("Lab",))
+
+
+def _run_without_cli_preflight(run: MigrationRun, api_url: str) -> MigrationOutcome:
+    """Run orchestration-only E2E cases without exercising CLI authorization prompts."""
+    return run_migration(run, api_url, before_apply=lambda discovery: None)
 
 
 @dataclass
@@ -239,12 +245,12 @@ def test_file_and_test_monitor_migrations_run_concurrently(
     run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path, **SERVERS)
 
     if failing_task is None:
-        outcome = run_migration(run, test_prefect_server)
+        outcome = _run_without_cli_preflight(run, test_prefect_server)
         assert outcome.files == FileTransfer(transferred=1)
         assert outcome.test_monitor == TestMonitorMigration()
     else:
         with pytest.raises(RuntimeError, match=f"{failing_task} failed"):
-            run_migration(run, test_prefect_server)
+            _run_without_cli_preflight(run, test_prefect_server)
     assert completed.is_set()
 
 
@@ -321,7 +327,7 @@ def test_file_transfer_resume_skips_files_already_on_destination(
     run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path, **SERVERS)
 
     with pytest.raises(click.ClickException, match="1 of 2 files failed"):
-        run_migration(run, test_prefect_server)
+        _run_without_cli_preflight(run, test_prefect_server)
     assert run.read_plan().discovery.files == discovery
     assert uploads == [intended_good]
     assert downloads == ["good", "bad", "bad"]
@@ -331,7 +337,7 @@ def test_file_transfer_resume_skips_files_already_on_destination(
 
     monkeypatch.setattr("slcli.migration.orchestration.run_discovery", unexpected_discovery)
     fail = False
-    resumed = run_migration(run, test_prefect_server)
+    resumed = _run_without_cli_preflight(run, test_prefect_server)
     assert resumed.discovery.files == discovery
     assert resumed.mapping == mapping
     assert resumed.files.transferred == 1
@@ -344,7 +350,7 @@ def test_file_transfer_resume_skips_files_already_on_destination(
         pytest.fail("A completed transfer must load its persisted result")
 
     monkeypatch.setattr("slcli.migration.files.transfer_task.FilesClient", unexpected_client)
-    cached = apply_saved_plan(run, test_prefect_server)
+    cached = apply_saved_plan(run, test_prefect_server, lambda discovery: None)
     assert cached == resumed
 
 
@@ -464,12 +470,12 @@ def test_result_completion_follows_test_monitor_migration(
 
     if interrupt_stage is not None:
         with pytest.raises(RuntimeError, match="response lost|file transfer failed"):
-            run_migration(run, test_prefect_server)
+            _run_without_cli_preflight(run, test_prefect_server)
         if interrupt_stage == "transfer":
             assert all(record["properties"][STATUS] == COMPLETE for record in records.values())
-    outcome = run_migration(run, test_prefect_server)
+    outcome = _run_without_cli_preflight(run, test_prefect_server)
 
     assert all(record["properties"][STATUS] == COMPLETE for record in records.values())
-    resumed = run_migration(run, test_prefect_server)
+    resumed = _run_without_cli_preflight(run, test_prefect_server)
     assert resumed == outcome
     assert batch_calls == [0]

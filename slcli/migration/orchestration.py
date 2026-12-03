@@ -76,25 +76,24 @@ def run_discovery(
 def run_migration(
     run: MigrationRun,
     api_url: str,
-    before_apply: Optional[Callable[[MigrationDiscovery], None]] = None,
+    before_apply: Callable[[MigrationDiscovery], None],
 ) -> MigrationOutcome:
     """Apply a saved plan, finishing discovery first if the run has no plan yet.
 
     Args:
         run: Migration run that provides the client home and result storage.
         api_url: Prefect API URL from :func:`prefect_server`.
-        before_apply: Optional authorization preflight run after discovery and before writes.
+        before_apply: Required plan-specific preflight before applying migration writes.
     """
     plan = finish_plan(run, api_url)
-    if before_apply is not None:
-        before_apply(plan.discovery)
+    before_apply(plan.discovery)
     return _execute_plan(run, api_url, plan)
 
 
 def apply_saved_plan(
     run: MigrationRun,
     api_url: str,
-    before_apply: Optional[Callable[[MigrationDiscovery], None]] = None,
+    before_apply: Callable[[MigrationDiscovery], None],
 ) -> MigrationOutcome:
     """Apply a completed plan from disk, never running discovery."""
     try:
@@ -103,8 +102,7 @@ def apply_saved_plan(
         raise click.ClickException(
             f"Migration '{run.migration_id}' has no completed plan."
         ) from exc
-    if before_apply is not None:
-        before_apply(plan.discovery)
+    before_apply(plan.discovery)
     return _execute_plan(run, api_url, plan)
 
 
