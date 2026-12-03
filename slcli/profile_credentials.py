@@ -407,36 +407,16 @@ def secure_profile_credentials(
         name: replace(original, credential_id=str(uuid4()), credential_store="os")
         for name, original in originals.items()
     }
-    staged: list[tuple[Profile, str]] = []
+    # If any of the credential operations fail, we roll back (unset any that were successfully added)
+    added_credentials_to_roll_back: list[tuple[Profile, str]] = []
     try:
         for original, credential, value in pending:
             profile = replacements[original.name]
-            staged.append((profile, credential))
-            try:
-                set_credential(profile.credential_id, credential, value, "os")
-            except CredentialStoreUnavailable:
-                staged.pop()
-                raise
-            stored = credentials.get_credential(profile.credential_id, credential, "os")
-            if credential == "pkce" and stored is not None:
-                try:
-                    stored_bundle = json.loads(stored)
-                except json.JSONDecodeError as exc:
-                    raise CredentialStoreError("Could not verify the stored credential.") from exc
-                expected_bundle = original.pkce_credentials
-                if credentials.platform.system() == "Windows":
-                    expected_bundle = {
-                        field: field_value
-                        for field, field_value in expected_bundle.items()
-                        if field_value is not None
-                    }
-                matches = stored_bundle == expected_bundle
-            else:
-                matches = stored == value
-            if not matches:
-                raise CredentialStoreError("Could not verify the stored credential.")
+            set_credential(profile.credential_id, credential, value, "os")
+            added_credentials_to_roll_back.append((profile, credential))
+            _verify_fetched_credential(profile.credential_id, credential, value)
     except CredentialStoreError as exc:
-        failures = _remove_staged_credentials(config, staged)
+        failures = _remove_staged_credentials(config, added_credentials_to_roll_back)
         raise ProfileCredentialError(
             f"Could not secure profile credentials: {exc}. "
             + (f"Could not remove staged credentials: {', '.join(failures)}." if failures else "")
@@ -446,7 +426,7 @@ def secure_profile_credentials(
         profile.api_key = ""
         profile.pkce_credentials = {}
     try:
-        warnings = _persist_replacements(config, replacements, staged, config.current_profile)
+        warnings = _persist_replacements(config, replacements, added_credentials_to_roll_back, config.current_profile)
     except _ProfileSaveError as exc:
         raise ProfileCredentialError(
             f"Could not save secured profiles: {exc.error}. "
@@ -462,3 +442,27 @@ def secure_profile_credentials(
             )
         ) from exc
     return sorted(replacements), warnings
+
+
+def _verify_fetched_credential(id, type, expected_value):
+    stored = credentials.get_credential(id, type, "os")
+    if type == "pkce" and stored is not None:
+        try:
+            stored = json.loads(stored)
+            expected_value = _parse_profile_pkce_credential(expected_value)
+        except json.JSONDecodeError as exc:
+            raise CredentialStoreError("Could not verify the stored credential.") from exc
+        
+    if stored != expected_value:
+        raise CredentialStoreError("Could not verify the stored credential.")
+
+
+def _parse_profile_pkce_credential(profile_pkce: str) -> dict:
+    parsed = json.loads(profile_pkce)
+    if credentials.platform.system() == "Windows":
+        parsed = {
+            field: field_value
+            for field, field_value in parsed.items()
+            if field_value is not None
+        }
+    return parsed
