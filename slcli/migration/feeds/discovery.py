@@ -1,7 +1,7 @@
 """Source-only discovery of SLS feeds and their package metadata."""
 
 import logging
-from typing import Iterable, List, Mapping, Optional, Protocol
+from typing import Iterable, List, Mapping, Protocol
 
 from slcli.migration.feeds.client import SourceFeed, SourcePackage
 from slcli.migration.feeds.models import (
@@ -39,7 +39,7 @@ def _package(package: SourcePackage) -> DiscoveredPackage:
 def discover_feeds(
     client: FeedSource,
     selected_workspaces: Mapping[str, str],
-    workspace_mappings: Optional[Mapping[str, str]] = None,
+    workspace_mappings: Mapping[str, str],
 ) -> FeedDiscovery:
     """Discover the feeds in the selected source workspaces and their packages.
 
@@ -52,8 +52,7 @@ def discover_feeds(
     Args:
         client: Feed queries for the source server.
         selected_workspaces: Selected source workspace name by source workspace ID.
-        workspace_mappings: Destination workspace name by source workspace name;
-            each source workspace maps to the same name when None.
+        workspace_mappings: Destination workspace name by source workspace name.
     """
     source_feeds = list(client.list_feeds())
     in_scope = [
@@ -85,10 +84,7 @@ def discover_feeds(
             package_sources=tuple(feed.package_sources),
             decision="include",
         )
-        if workspace_mappings is None:
-            destination_workspace: Optional[str] = source_workspace
-        else:
-            destination_workspace = workspace_mappings.get(source_workspace)
+        destination_workspace = workspace_mappings.get(source_workspace)
         if destination_workspace is None:
             _logger.info(
                 "Feed excluded: feed=%s workspace=%s reason=%s",
