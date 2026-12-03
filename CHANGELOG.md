@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.9.2 (2026-12-03)
+
+### Documentation
+
+- Add a SECURITY.md describing how to privately report security vulnerabilities. (add-security-policy)
+
+
 ## v3.9.1 (2026-12-03)
 
 ### Other Changes
