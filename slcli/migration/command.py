@@ -12,7 +12,11 @@ import requests
 from pydantic import ValidationError
 
 from slcli._version import __version__
-from slcli.migration.connection import MigrationConnection, resolve_migration_connection
+from slcli.migration.connection import (
+    MigrationConnection,
+    migration_base_url,
+    resolve_migration_connection,
+)
 from slcli.migration.files.models import FileDiscovery
 from slcli.migration.flows.migrate import MigrationOutcome
 from slcli.migration.orchestration import (
@@ -35,6 +39,13 @@ from slcli.migration.summary import (
     format_workspace_mapping,
 )
 from slcli.migration.testmonitor.models import TestMonitorDiscovery
+from slcli.migration.trust import (
+    ServerChangedError,
+    certificate_change,
+    certificate_sha256,
+    collect_evidence,
+    verify_url,
+)
 from slcli.migration.workspaces import WorkspaceMappingError
 from slcli.utils import handle_api_error
 
@@ -54,8 +65,8 @@ def start_migration(
     """Create a new migration run, then plan and apply it."""
     source, destination = _connections(source_profile, destination_profile)
     run = _create_run(
-        source_profile,
-        destination_profile,
+        source,
+        destination,
         workspace_mappings,
         product_batch_size,
         result_batch_size,
@@ -74,8 +85,8 @@ def plan_migration(
     """Create a new migration run and save its plan without changing the destination."""
     source, destination = _connections(source_profile, destination_profile)
     run = _create_run(
-        source_profile,
-        destination_profile,
+        source,
+        destination,
         workspace_mappings,
         product_batch_size,
         result_batch_size,
@@ -86,6 +97,7 @@ def plan_migration(
 def apply_migration(migration_id: str, prefect_api_url: Optional[str]) -> None:
     """Apply the saved plan of a run with its original profiles and mappings."""
     run = _open_run(migration_id)
+    _verify_servers(run)
     inputs = run.inputs
     source, destination = _connections(inputs.source_profile, inputs.destination_profile)
     _apply(run, source, destination, prefect_api_url, apply_saved_plan)
@@ -94,6 +106,7 @@ def apply_migration(migration_id: str, prefect_api_url: Optional[str]) -> None:
 def continue_migration(migration_id: str, prefect_api_url: Optional[str]) -> None:
     """Finish planning and applying a run with its original inputs and cached work."""
     run = _open_run(migration_id)
+    _verify_servers(run)
     inputs = run.inputs
     source, destination = _connections(inputs.source_profile, inputs.destination_profile)
     _apply(run, source, destination, prefect_api_url, run_migration)
@@ -102,6 +115,7 @@ def continue_migration(migration_id: str, prefect_api_url: Optional[str]) -> Non
 def continue_plan(migration_id: str, prefect_api_url: Optional[str]) -> None:
     """Finish planning a run with its original inputs, without applying it."""
     run = _open_run(migration_id)
+    _verify_servers(run)
     inputs = run.inputs
     source, destination = _connections(inputs.source_profile, inputs.destination_profile)
     _plan(run, source, destination, prefect_api_url)
@@ -144,19 +158,44 @@ def _connections(
 
 
 def _create_run(
-    source_profile: str,
-    destination_profile: str,
+    source: MigrationConnection,
+    destination: MigrationConnection,
     workspace_mappings: Optional[Dict[str, str]],
     product_batch_size: int,
     result_batch_size: int,
 ) -> MigrationRun:
     return create_migration_run(
-        source_profile,
-        destination_profile,
+        source.profile_name,
+        destination.profile_name,
         workspace_mappings,
         product_batch_size=product_batch_size,
         result_batch_size=result_batch_size,
+        source_server=collect_evidence(source.base_url),
+        destination_server=collect_evidence(destination.base_url),
     )
+
+
+def _verify_servers(run: MigrationRun) -> None:
+    """Reject a run whose profiles now point at different servers.
+
+    Saved migrations do not include credentials, so they must re-resolve profiles by name.
+    Verify that the current profiles point to the same server.
+    """
+    inputs = run.inputs
+    with _run_log(run.directory / MIGRATION_LOG):
+        for role, saved, profile in (
+            ("source", inputs.source_server, inputs.source_profile),
+            ("destination", inputs.destination_server, inputs.destination_profile),
+        ):
+            url = migration_base_url(profile)
+            try:
+                verify_url(role, saved, url)
+            except ServerChangedError as exc:
+                _logger.error("Resume rejected: %s", exc)
+                raise click.ClickException(str(exc)) from exc
+            change = certificate_change(saved, certificate_sha256(url))
+            if change is not None:
+                _logger.info("Server certificate changed: role=%s %s", role, change)
 
 
 def _open_run(migration_id: str) -> MigrationRun:

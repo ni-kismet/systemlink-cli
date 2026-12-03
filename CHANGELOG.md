@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.7.0 (2026-12-03)
+
+### Features
+
+- Split `slcli migrate` into `run`, `plan`, and `apply` subcommands. `plan` saves discovery without changing the destination, and `apply --migration-id` applies a completed plan without rediscovering the source. Continue interrupted work with `run --migration-id` to finish planning and applying, or `plan --migration-id` to finish planning only. Existing migrations reuse their saved inputs and reject input overrides. A run saved by an incompatible slcli version fails with recovery guidance. (migration-plan-apply)
+
+
 ## v3.6.6 (2026-12-03)
 
 ### Bug Fixes

@@ -19,6 +19,7 @@ from slcli.migration.state import (
 )
 from slcli.migration.testmonitor.models import TestMonitorDiscovery
 from slcli.migration.workspaces import DiscoveredWorkspaces
+from tests.migration_servers import SERVERS
 
 WORKSPACES = DiscoveredWorkspaces(selected=("Lab",))
 DISCOVERED = FeedDiscovery(
@@ -69,7 +70,7 @@ def test_run_migration_saves_feed_plan_before_migrating(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     """``run_plan`` passes the run's mappings and saves the feed plan before applying it."""
-    created = create_migration_run("source", "destination", {"Lab": "Dest"}, tmp_path)
+    created = create_migration_run("source", "destination", {"Lab": "Dest"}, tmp_path, **SERVERS)
     run = open_migration_run(created.migration_id, tmp_path)
     discover_calls: List[Dict[str, Any]] = []
 
