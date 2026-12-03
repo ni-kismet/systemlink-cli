@@ -345,8 +345,9 @@ This repository is public: commit source (SLS) tapes only.
 `tests/e2e/tapes/destination/` is listed in `.gitignore`, so destination tapes
 stay local; record them yourself before replaying the destination.
 
-Workspace-mapping and Test Monitor migration tests bypass user review with an
-empty selection, avoiding interactive prompts and unrelated user grants.
+Workspace-mapping, Test Monitor migration, and manual workspace-creation tests
+bypass user review with an empty selection, avoiding interactive prompts and
+unrelated user grants.
 The dedicated user-migration module covers source discovery with a sanitized
 source tape (including multiple Super Users and the special `-` email account)
 and destination creation/reuse with ownership-scoped cleanup.

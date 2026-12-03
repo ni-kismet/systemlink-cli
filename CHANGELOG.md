@@ -2,6 +2,20 @@
 
 <!-- towncrier release notes start -->
 
+## v3.8.0 (2026-12-03)
+
+### Features
+
+- Migration runs record each server's normalized URL and TLS certificate fingerprint. Continuing or applying a saved migration refuses a run whose profiles now point to a different URL before resolving any credentials. Certificate changes are recorded in the run log. (migration-trust-evidence)
+
+
+## v3.7.0 (2026-12-03)
+
+### Features
+
+- Split `slcli migrate` into `run`, `plan`, and `apply` subcommands. `plan` saves discovery without changing the destination, and `apply --migration-id` applies a completed plan without rediscovering the source. Continue interrupted work with `run --migration-id` to finish planning and applying, or `plan --migration-id` to finish planning only. Existing migrations reuse their saved inputs and reject input overrides. A run saved by an incompatible slcli version fails with recovery guidance. (migration-plan-apply)
+
+
 ## v3.6.6 (2026-12-03)
 
 ### Bug Fixes
