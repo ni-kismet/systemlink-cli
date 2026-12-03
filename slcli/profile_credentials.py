@@ -3,7 +3,7 @@
 import json
 from dataclasses import replace
 from functools import wraps
-from typing import Callable, Concatenate, Optional, ParamSpec, TypeVar
+from typing import Any, Callable, Concatenate, Optional, ParamSpec, TypeVar
 from uuid import uuid4
 
 from . import credentials
@@ -407,13 +407,17 @@ def secure_profile_credentials(
         name: replace(original, credential_id=str(uuid4()), credential_store="os")
         for name, original in originals.items()
     }
-    # If any of the credential operations fail, we roll back (unset any that were successfully added)
+    # A failed write can leave a partial credential behind.
     added_credentials_to_roll_back: list[tuple[Profile, str]] = []
     try:
         for original, credential, value in pending:
             profile = replacements[original.name]
-            set_credential(profile.credential_id, credential, value, "os")
             added_credentials_to_roll_back.append((profile, credential))
+            try:
+                set_credential(profile.credential_id, credential, value, "os")
+            except CredentialStoreUnavailable:
+                added_credentials_to_roll_back.pop()
+                raise
             _verify_fetched_credential(profile.credential_id, credential, value)
     except CredentialStoreError as exc:
         failures = _remove_staged_credentials(config, added_credentials_to_roll_back)
@@ -426,7 +430,9 @@ def secure_profile_credentials(
         profile.api_key = ""
         profile.pkce_credentials = {}
     try:
-        warnings = _persist_replacements(config, replacements, added_credentials_to_roll_back, config.current_profile)
+        warnings = _persist_replacements(
+            config, replacements, added_credentials_to_roll_back, config.current_profile
+        )
     except _ProfileSaveError as exc:
         raise ProfileCredentialError(
             f"Could not save secured profiles: {exc.error}. "
@@ -444,25 +450,24 @@ def secure_profile_credentials(
     return sorted(replacements), warnings
 
 
-def _verify_fetched_credential(id, type, expected_value):
-    stored = credentials.get_credential(id, type, "os")
-    if type == "pkce" and stored is not None:
+def _verify_fetched_credential(profile_id: str, credential: str, expected_value: str) -> None:
+    stored: Any = credentials.get_credential(profile_id, credential, "os")
+    expected: Any = expected_value
+    if credential == "pkce" and stored is not None:
         try:
             stored = json.loads(stored)
-            expected_value = _parse_profile_pkce_credential(expected_value)
+            expected = _parse_profile_pkce_credential(expected_value)
         except json.JSONDecodeError as exc:
             raise CredentialStoreError("Could not verify the stored credential.") from exc
-        
-    if stored != expected_value:
+
+    if stored != expected:
         raise CredentialStoreError("Could not verify the stored credential.")
 
 
-def _parse_profile_pkce_credential(profile_pkce: str) -> dict:
+def _parse_profile_pkce_credential(profile_pkce: str) -> dict[str, Any]:
     parsed = json.loads(profile_pkce)
     if credentials.platform.system() == "Windows":
         parsed = {
-            field: field_value
-            for field, field_value in parsed.items()
-            if field_value is not None
+            field: field_value for field, field_value in parsed.items() if field_value is not None
         }
     return parsed

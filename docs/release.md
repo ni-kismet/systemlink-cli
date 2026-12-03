@@ -53,6 +53,20 @@ poetry run towncrier create system-query-api.major.md --content "Redesign the pu
 - **Trigger**: New tags created by the Towncrier release workflow
 - **Actions**: Builds binaries for all platforms, creates GitHub releases
 
+The PyInstaller build runs the frozen executable with `--version` before reporting
+success, so startup failures stop the release before artifacts are published.
+For standard (non-free-threaded) Windows Python 3.15 builds, the build script
+explicitly collects `abi3t-compat/python3t.dll` when that directory is present.
+PyInstaller 6.22.3 does not find this DLL automatically, and native extensions
+such as `cryptography` need it.
+
+When `poetry.lock` first adopts a PyInstaller release containing
+[the upstream fix](https://github.com/pyinstaller/pyinstaller/pull/9563), remove
+the explicit DLL collection and its workaround-specific tests. Verify from a
+clean build on standard Windows Python 3.15 with the `abi3t-compat` layout that
+PyInstaller includes `_internal/python3t.dll` and the frozen `slcli.exe --version`
+succeeds. Keep the startup smoke test and its regression test.
+
 ## Manual Commands
 
 ```bash

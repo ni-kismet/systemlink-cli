@@ -378,6 +378,28 @@ def test_secure_verification_failure_retains_failed_cleanup(
     assert len(credential_store) == 2
 
 
+def test_secure_removes_credential_after_partial_write_failure(
+    config: ProfileConfig,
+    credential_store: dict[tuple[str, str], str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A failed write may have persisted a credential before reporting an error."""
+    original = Profile(name="dev", server="https://example.com", api_key="original-secret")
+    config.add_profile(original)
+    config.save()
+
+    def partial_write(profile_id: str, credential: str, value: str, store: str) -> None:
+        credential_store[profile_id, credential] = value
+        raise credentials.CredentialStoreError("write failed")
+
+    monkeypatch.setattr("slcli.profile_credentials.set_credential", partial_write)
+    with pytest.raises(ProfileCredentialError, match="write failed"):
+        secure_profile_credentials(config, [original])
+
+    assert ProfileConfig.load().profiles["dev"] == original
+    assert credential_store == {}
+
+
 @pytest.fixture
 def pkce_store(
     system: str, monkeypatch: pytest.MonkeyPatch
@@ -470,17 +492,33 @@ pkce_bundle_test_cases = [
     pytest.param({"access-token": "token", "unexpected": "value"}, id="extra-field"),
     pytest.param({"access-token": None, "refresh-token": None}, id="all-null"),
 ]
-pkce_bundle_test_case_windows_expected = [
-    {
-        "access-token": 'token-\u00e9\n"quoted"',
-        "refresh-token": "refresh",
-        "access-expires-at": 1780000000.5,
-    },
-    {"access-token": "token"},
-    {"access-token": "token", "refresh-token": "", "access-expires-at": 0},
-    {"access-token": "token"},
-    None,
-    None,
+windows_pkce_bundle_test_cases = [
+    pytest.param(
+        {
+            "refresh-token": "refresh",
+            "access-token": 'token-\u00e9\n"quoted"',
+            "access-expires-at": 1780000000.5,
+        },
+        {
+            "access-token": 'token-\u00e9\n"quoted"',
+            "refresh-token": "refresh",
+            "access-expires-at": 1780000000.5,
+        },
+        id="reordered-special-characters",
+    ),
+    pytest.param(
+        {"refresh-token": None, "access-token": "token", "access-expires-at": None},
+        {"access-token": "token"},
+        id="null-fields",
+    ),
+    pytest.param(
+        {"access-token": "token", "refresh-token": "", "access-expires-at": 0},
+        {"access-token": "token", "refresh-token": "", "access-expires-at": 0},
+        id="empty-and-zero",
+    ),
+    pytest.param({"access-token": "token"}, {"access-token": "token"}, id="missing-fields"),
+    pytest.param({"access-token": "token", "unexpected": "value"}, None, id="extra-field"),
+    pytest.param({"access-token": None, "refresh-token": None}, None, id="all-null"),
 ]
 
 
@@ -492,28 +530,36 @@ def test_secure_pkce_round_trip_on_non_windows(
     file_pkce_profile: Profile,
     bundle_in_profile: dict[str, object],
 ) -> None:
-    """Verify PKCE bundle representation when moved from file to OS secure storage on Mac and Linux."""
+    """Verify PKCE bundles moved to OS storage on macOS and Linux."""
     assert secure_profile_credentials(config, [file_pkce_profile]) == (["dev"], [])
     updated_profile = ProfileConfig.load().profiles["dev"]
     assert updated_profile.pkce_credentials == {}
-    assert json.loads(credentials.get_credential(updated_profile.credential_id, "pkce") or "") == bundle_in_profile
+    assert (
+        json.loads(credentials.get_credential(updated_profile.credential_id, "pkce") or "")
+        == bundle_in_profile
+    )
     credentials.delete_credential(updated_profile.credential_id, "pkce")
 
+
 @pytest.mark.parametrize("system", ["Windows"])
-@pytest.mark.parametrize("bundle_in_profile", pkce_bundle_test_cases)
-@pytest.mark.parametrize("bundle_in_windows_store", pkce_bundle_test_case_windows_expected)
+@pytest.mark.parametrize(
+    "bundle_in_profile,bundle_in_windows_store", windows_pkce_bundle_test_cases
+)
 def test_secure_pkce_round_trip_on_windows(
     config: ProfileConfig,
     file_pkce_profile: Profile,
-    bundle_in_windows_store: dict[str, object],
-    pkce_store: dict[str, object],
+    bundle_in_windows_store: Optional[dict[str, object]],
+    pkce_store: dict[tuple[str, str], str],
 ) -> None:
     """Verify PKCE bundle representation when moved from file to OS secure storage on Windows."""
     if bundle_in_windows_store:
         assert secure_profile_credentials(config, [file_pkce_profile]) == (["dev"], [])
         updated_profile = ProfileConfig.load().profiles["dev"]
         assert updated_profile.pkce_credentials == {}
-        assert json.loads(credentials.get_credential(updated_profile.credential_id, "pkce") or "") == bundle_in_windows_store
+        assert (
+            json.loads(credentials.get_credential(updated_profile.credential_id, "pkce") or "")
+            == bundle_in_windows_store
+        )
         credentials.delete_credential(updated_profile.credential_id, "pkce")
     else:
         with pytest.raises(ProfileCredentialError):
