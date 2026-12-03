@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.9.1 (2026-12-03)
+
+### Other Changes
+
+- Replay SLS inventory, error handling, and resource lifecycle E2E tests offline. (sls-inventory-replay)
+
+
 ## v3.9.0 (2026-12-03)
 
 ### Features
