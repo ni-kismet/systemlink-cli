@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.8.0 (2026-12-03)
+
+### Features
+
+- Migration runs record each server's normalized URL and TLS certificate fingerprint. Continuing or applying a saved migration refuses a run whose profiles now point to a different URL before resolving any credentials. Certificate changes are recorded in the run log. (migration-trust-evidence)
+
+
 ## v3.7.0 (2026-12-03)
 
 ### Features
