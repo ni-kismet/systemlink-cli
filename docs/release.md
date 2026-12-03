@@ -53,6 +53,12 @@ poetry run towncrier create system-query-api.major.md --content "Redesign the pu
 - **Trigger**: New tags created by the Towncrier release workflow
 - **Actions**: Builds binaries for all platforms, creates GitHub releases
 
+The PyInstaller build runs the frozen executable with `--version` before reporting
+success, so startup failures stop the release before artifacts are published.
+Windows Python 3.15 builds also collect `abi3t-compat/python3t.dll`, when that
+directory is present in the build interpreter, for native extensions such as
+`cryptography`. PyInstaller 6.22.3 does not automatically find this DLL.
+
 ## Manual Commands
 
 ```bash

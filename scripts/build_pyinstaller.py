@@ -68,6 +68,20 @@ def _hidden_import_args(*modules: str) -> list[str]:
     return [f"--hidden-import={module}" for module in modules]
 
 
+def _python_abi3t_binary_args() -> list[str]:
+    """Collect the Windows Python 3.15 stable ABI compatibility DLL."""
+    compat_dir = Path(sys.base_prefix) / "abi3t-compat"
+    if sys.platform != "win32" or not compat_dir.is_dir():
+        return []
+
+    source_file = compat_dir / "python3t.dll"
+    if not source_file.is_file():
+        print(f"Required Python ABI DLL not found at {source_file}")
+        sys.exit(1)
+
+    return ["--add-binary", f"{source_file}{os.pathsep}."]
+
+
 def main() -> None:
     """Build the slcli binary using PyInstaller."""
     # Generate version file first
@@ -89,6 +103,7 @@ def main() -> None:
         "--noconfirm",
         "--collect-submodules=shellingham",
         "--collect-data=rfc3987_syntax",
+        *_python_abi3t_binary_args(),
         *_hidden_import_args("msgpack"),
         *_required_data_file_args(logo_file, "slcli"),
         *_required_data_args(examples_dir, "slcli/examples"),
@@ -102,6 +117,14 @@ def main() -> None:
     if result.returncode != 0:
         print("PyInstaller build failed.")
         sys.exit(result.returncode)
+
+    executable_name = "slcli.exe" if sys.platform == "win32" else "slcli"
+    executable = Path.cwd() / "dist" / "slcli" / executable_name
+    result = subprocess.run([str(executable), "--version"])
+    if result.returncode != 0:
+        print("Packaged slcli startup check failed.")
+        sys.exit(result.returncode)
+
     print(f"PyInstaller build completed for version {version}.")
 
 
