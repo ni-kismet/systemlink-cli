@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.8.1 (2026-12-03)
+
+### Bug Fixes
+
+- Hide the development-only `--prefect-api-url` option of the `slcli migrate` subcommands. By default, migration trusts only a Prefect server that it started and whose listening port belongs to that process; the hidden development option bypasses this check. (migration-prefect-server-trust)
+
+
 ## v3.8.0 (2026-12-03)
 
 ### Features

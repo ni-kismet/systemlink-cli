@@ -1,1 +1,0 @@
-Hide the development-only `--prefect-api-url` option of the `slcli migrate` subcommands. By default, migration trusts only a Prefect server that it started and whose listening port belongs to that process; the hidden development option bypasses this check.
