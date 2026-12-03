@@ -12,11 +12,13 @@ import pytest
 class TestTagE2E:
     """End-to-end tests for tag commands."""
 
+    @pytest.mark.e2e_sls_replay
     def test_tag_lifecycle_basic(
-        self, cli_runner: Any, cli_helper: Any, configured_workspace: str
+        self, cli_runner: Any, cli_helper: Any, configured_workspace: str, e2e_unique_id: str
     ) -> None:
         """Test basic tag lifecycle: create, get, set-value, get-value, delete."""
-        tag_path = f"e2e.test.basic.{uuid.uuid4().hex[:8]}"
+        tag_path = f"e2e.test.basic.{e2e_unique_id}"
+        created = False
 
         try:
             # Create tag
@@ -32,6 +34,7 @@ class TestTagE2E:
                 ]
             )
             cli_helper.assert_success(result)
+            created = True
             assert "Tag created" in result.stdout
 
             # Get tag details
@@ -60,11 +63,12 @@ class TestTagE2E:
             assert "42.5" in result.stdout
 
         finally:
-            # Cleanup: Delete tag
-            cli_runner(
-                ["tag", "delete", tag_path, "--workspace", configured_workspace],
-                check=False,
-            )
+            if created:
+                result = cli_runner(
+                    ["tag", "delete", tag_path, "--workspace", configured_workspace, "--yes"],
+                    check=False,
+                )
+                cli_helper.assert_success(result)
 
     def test_tag_list_basic(
         self, cli_runner: Any, cli_helper: Any, configured_workspace: str

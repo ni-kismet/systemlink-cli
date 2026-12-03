@@ -413,6 +413,7 @@ class TestAssetCalibrationE2E:
 
 @pytest.mark.e2e
 @pytest.mark.asset
+@pytest.mark.e2e_no_server
 class TestAssetHelpE2E:
     """End-to-end tests for asset command help text."""
 

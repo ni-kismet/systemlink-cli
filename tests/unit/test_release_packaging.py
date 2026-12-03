@@ -2,10 +2,12 @@
 
 import json
 import os
+import subprocess
 import tomllib
 from pathlib import Path
 from typing import Any
 
+import pytest
 from scripts import build_homebrew, build_pyinstaller, build_scoop
 
 
@@ -87,6 +89,92 @@ def test_required_data_args_includes_existing_directory(tmp_path: Path) -> None:
 def test_pyinstaller_includes_runtime_loaded_managed_client_dependency() -> None:
     """The packaged binary includes MessagePack loaded by the protocol module."""
     assert build_pyinstaller._hidden_import_args("msgpack") == ["--hidden-import=msgpack"]
+
+
+def test_pyinstaller_bundles_windows_abi3t_compat_dll(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Collect the Python ABI DLL used by Windows Python 3.15 cryptography wheels."""
+    compat_dir = tmp_path / "abi3t-compat"
+    compat_dir.mkdir()
+    dll = compat_dir / "python3t.dll"
+    dll.touch()
+    monkeypatch.setattr(build_pyinstaller.sys, "platform", "win32")
+    monkeypatch.setattr(build_pyinstaller.sys, "base_prefix", str(tmp_path))
+    monkeypatch.setattr("sysconfig.get_config_var", lambda _: 0)
+    monkeypatch.setattr(build_pyinstaller, "generate_version_file", lambda: "1.2.3")
+    monkeypatch.chdir(tmp_path)
+    commands: list[list[str]] = []
+
+    def run(command: list[str]) -> subprocess.CompletedProcess[bytes]:
+        commands.append(command)
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(build_pyinstaller.subprocess, "run", run)
+
+    build_pyinstaller.main()
+
+    assert "--add-binary" in commands[0]
+    assert f"{dll}{os.pathsep}." in commands[0]
+    executable = tmp_path / "dist" / "slcli" / "slcli.exe"
+    assert commands[1] == [str(executable), "--version"]
+
+
+@pytest.mark.parametrize(
+    "platform,compat_exists,free_threaded",
+    [("linux", True, False), ("win32", False, False), ("win32", True, True)],
+)
+def test_pyinstaller_skips_unneeded_abi3t_compat(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    platform: str,
+    compat_exists: bool,
+    free_threaded: bool,
+) -> None:
+    """Only collect the compatibility DLL for standard Windows builds that have one."""
+    if compat_exists:
+        compat_dir = tmp_path / "abi3t-compat"
+        compat_dir.mkdir()
+        (compat_dir / "python3t.dll").touch()
+    monkeypatch.setattr(build_pyinstaller.sys, "platform", platform)
+    monkeypatch.setattr(build_pyinstaller.sys, "base_prefix", str(tmp_path))
+    monkeypatch.setattr("sysconfig.get_config_var", lambda _: int(free_threaded))
+
+    assert build_pyinstaller._python_abi3t_binary_args() == []
+
+
+def test_pyinstaller_rejects_incomplete_abi3t_compat_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Fail explicitly if Python's compatibility directory is missing its DLL."""
+    (tmp_path / "abi3t-compat").mkdir()
+    monkeypatch.setattr(build_pyinstaller.sys, "platform", "win32")
+    monkeypatch.setattr(build_pyinstaller.sys, "base_prefix", str(tmp_path))
+    monkeypatch.setattr("sysconfig.get_config_var", lambda _: 0)
+
+    with pytest.raises(SystemExit) as exc_info:
+        build_pyinstaller._python_abi3t_binary_args()
+
+    assert exc_info.value.code == 1
+    assert "python3t.dll" in capsys.readouterr().out
+
+
+def test_pyinstaller_rejects_broken_packaged_startup(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A successful freeze must not hide a failing executable startup."""
+    monkeypatch.setattr(build_pyinstaller, "generate_version_file", lambda: "1.2.3")
+
+    def run(command: list[str]) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.CompletedProcess(command, 1 if command[-1] == "--version" else 0)
+
+    monkeypatch.setattr(build_pyinstaller.subprocess, "run", run)
+
+    with pytest.raises(SystemExit) as exc_info:
+        build_pyinstaller.main()
+
+    assert exc_info.value.code == 1
+    assert "startup" in capsys.readouterr().out.lower()
 
 
 def test_pyproject_includes_bundled_skills_and_templates() -> None:

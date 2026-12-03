@@ -2,6 +2,58 @@
 
 <!-- towncrier release notes start -->
 
+## v3.6.6 (2026-12-03)
+
+### Bug Fixes
+
+- Fix Intel macOS release builds restoring an incompatible Apple Silicon Poetry cache. (macos-intel-poetry-cache)
+
+
+## v3.6.5 (2026-12-03)
+
+### Bug Fixes
+
+- Report inaccessible credential-store reads, verify credentials before removing plaintext, and retain failed credential deletions for retry. (inaccessible-credential-cleanup)
+- Clean up partially written OS credentials when securing profiles fails. (secure-partial-write-cleanup)
+- Fix Windows standalone and Scoop executable startup failures by bundling Python 3.15's stable ABI compatibility DLL. Validate packaged startup before publishing releases. (windows-python-abi-dll)
+
+
+## v3.6.4 (2026-12-01)
+
+### Other Changes
+
+- Run server-independent and recorded SLS E2E tests without the decommissioned server. (sls-local-e2e)
+
+
+## v3.6.3 (2026-12-01)
+
+### Bug Fixes
+
+- Update Python packages. (deps-renovate-python)
+- Increase the local Prefect server startup timeout for `slcli migrate` from 30 to 120 seconds to avoid spurious startup failures on slow machines. (increase-startup-timeout-seconds)
+
+
+## v3.6.2 (2026-12-01)
+
+### Other Changes
+
+- Build and release with NI's default Python version from `ni/python-actions/setup-python` instead of the newest Python, and run unit tests across every supported Python version. (use-ni-setup-python)
+
+
+## v3.6.1 (2026-12-01)
+
+### Bug Fixes
+
+- Update dependency cyclonedx-bom to v8. (deps-renovate-major-python)
+
+
+## v3.6.0 (2026-12-01)
+
+### Features
+
+- Add workspace resolution and destination system dependency discovery for migration assets. (asset-migration-workspace-resolution)
+
+
 ## v3.5.1 (2026-12-01)
 
 ### Bug Fixes

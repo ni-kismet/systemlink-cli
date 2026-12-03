@@ -107,6 +107,7 @@ def self_signed_server(tmp_path: Path) -> Iterator[_TlsServer]:
 
 
 @pytest.mark.e2e
+@pytest.mark.e2e_no_server
 @pytest.mark.parametrize("command", [["login"], ["config", "add"]])
 @pytest.mark.parametrize("trust_certificate", [False, True])
 def test_login_self_signed_tls(
