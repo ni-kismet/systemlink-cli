@@ -64,10 +64,52 @@ def test_opens_existing_run(tmp_path: Path) -> None:
     """An existing run restores its persisted inputs."""
     created = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path)
 
-    run, metadata = open_migration_run(created.migration_id, tmp_path)
+    run = open_migration_run(created.migration_id, tmp_path)
 
     assert run == created
-    assert metadata.workspace_mappings == {"Lab": "Destination"}
+    assert run.inputs.workspace_mappings == {"Lab": "Destination"}
+
+
+def test_writing_inputs_updates_the_run_and_disk(tmp_path: Path) -> None:
+    """Writing inputs updates the cache as well as their persisted value."""
+    run = create_migration_run("source", "destination", None, tmp_path)
+    updated = run.inputs.model_copy(update={"workspace_mappings": {"Lab": "Destination"}})
+
+    run.write_inputs(updated)
+
+    assert run.inputs is updated
+    assert open_migration_run(run.migration_id, tmp_path).inputs == updated
+
+
+def test_failed_write_preserves_cached_inputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed atomic replacement must not make the run report an unpersisted update."""
+    run = create_migration_run("source", "destination", None, tmp_path)
+    previous = run.inputs
+
+    def fail_replace(path: Path, target: Path) -> Path:
+        raise OSError("replacement failed")
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+    with pytest.raises(OSError, match="replacement failed"):
+        run.write_inputs(previous.model_copy(update={"workspace_mappings": {"Lab": "Dest"}}))
+
+    assert run.inputs is previous
+    assert open_migration_run(run.migration_id, tmp_path).inputs == previous
+
+
+def test_cannot_write_another_runs_inputs(tmp_path: Path) -> None:
+    """Mismatched inputs cannot replace the run's cached or persisted state."""
+    run = create_migration_run("source", "destination", None, tmp_path)
+    other = create_migration_run("source", "destination", None, tmp_path)
+    previous = run.inputs
+
+    with pytest.raises(ValueError, match="different identity"):
+        run.write_inputs(other.inputs)
+
+    assert run.inputs is previous
+    assert open_migration_run(run.migration_id, tmp_path).inputs == previous
 
 
 def test_saved_plan_preserves_file_ids_and_cannot_be_used_by_another_run(tmp_path: Path) -> None:
@@ -107,7 +149,7 @@ def test_saved_plan_preserves_file_ids_and_cannot_be_used_by_another_run(tmp_pat
         ),
     )
     created.write_plan(plan)
-    reopened, _ = open_migration_run(created.migration_id, tmp_path)
+    reopened = open_migration_run(created.migration_id, tmp_path)
     assert reopened.read_plan() == plan
     assert reopened.read_plan().discovery.feeds.feeds[0].destination_name == "NET packages"
 

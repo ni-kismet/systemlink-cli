@@ -53,20 +53,20 @@ exchanges:
     contentType: application/json
     body:
       products:
-      - id: 74382b35-b74b-4bb8-aa8b-6d94b471b59a
+      - id: 6ad41a68-564d-42da-b369-bf325c52feca
         partNumber: migration-e2e-fresh
         name: migration-e2e-fresh
         family: null
-        updatedAt: '2026-12-02T23:04:07.7756409Z'
+        updatedAt: '2026-12-03T20:01:05.6828528Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-discovery
         fileIds: []
-      - id: 583539f8-bf24-4b4c-a344-a4e82c04f223
+      - id: 2b7d19ca-a2e3-4872-931c-013544104b8f
         partNumber: migration-e2e-conflicting
         name: migration-e2e-conflicting
         family: null
-        updatedAt: '2026-12-02T23:04:07.7756409Z'
+        updatedAt: '2026-12-03T20:01:05.6908542Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-discovery
@@ -100,10 +100,10 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-02T23:04:08.4984366Z'
-        updatedAt: '2026-12-02T23:04:08.545436Z'
+        startedAt: '2026-12-03T20:01:09.0088486Z'
+        updatedAt: '2026-12-03T20:01:09.2428461Z'
         programName: migration-e2e-fresh program
-        id: 75b0714c-8e2f-433f-b54f-a768c401193d
+        id: 89280474-e04e-400d-8977-5f89adb896eb
         systemId: null
         hostName: null
         operator: null
@@ -130,10 +130,10 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-02T23:04:08.499435Z'
-        updatedAt: '2026-12-02T23:04:08.6164348Z'
+        startedAt: '2026-12-03T20:01:09.0148473Z'
+        updatedAt: '2026-12-03T20:01:09.5218469Z'
         programName: migration-e2e-conflicting program
-        id: f1307d5f-768a-49c9-b2d1-3c1c541213bd
+        id: ba379eaf-8500-414b-91b0-30eded15723c
         systemId: null
         hostName: null
         operator: null
@@ -160,7 +160,7 @@ exchanges:
 - request: POST /nitestmonitor/v2/steps
   body:
     steps:
-    - resultId: 75b0714c-8e2f-433f-b54f-a768c401193d
+    - resultId: 89280474-e04e-400d-8977-5f89adb896eb
       parentId: root
       name: parent
       stepType: NumericLimitTest
@@ -177,19 +177,19 @@ exchanges:
       steps:
       - name: parent
         stepType: NumericLimitTest
-        stepId: b66776b0-f648-42f4-8d60-aed6619751c2
+        stepId: 509c485e-793d-4ca7-9963-278b72d56ab3
         parentId: root
-        resultId: 75b0714c-8e2f-433f-b54f-a768c401193d
+        resultId: 89280474-e04e-400d-8977-5f89adb896eb
         path: parent
         pathIds:
         - root
-        - b66776b0-f648-42f4-8d60-aed6619751c2
+        - 509c485e-793d-4ca7-9963-278b72d56ab3
         status:
           statusType: PASSED
           statusName: Passed
         totalTimeInSeconds: 1.5
-        startedAt: '2026-12-02T23:04:09.037434Z'
-        updatedAt: '2026-12-02T23:04:09.037434Z'
+        startedAt: '2026-12-03T20:01:10.9498442Z'
+        updatedAt: '2026-12-03T20:01:10.9498442Z'
         inputs: []
         outputs: []
         dataModel: null
@@ -201,8 +201,8 @@ exchanges:
 - request: POST /nitestmonitor/v2/steps
   body:
     steps:
-    - resultId: 75b0714c-8e2f-433f-b54f-a768c401193d
-      parentId: b66776b0-f648-42f4-8d60-aed6619751c2
+    - resultId: 89280474-e04e-400d-8977-5f89adb896eb
+      parentId: 509c485e-793d-4ca7-9963-278b72d56ab3
       name: child
       stepType: NumericLimitTest
       status:
@@ -218,22 +218,22 @@ exchanges:
       steps:
       - name: child
         stepType: NumericLimitTest
-        stepId: 1ebaa475-f274-4ea1-acba-b24d4f4abc1c
-        parentId: b66776b0-f648-42f4-8d60-aed6619751c2
-        resultId: 75b0714c-8e2f-433f-b54f-a768c401193d
+        stepId: 51e3c080-99c1-424a-bd2a-2b3d9859395f
+        parentId: 509c485e-793d-4ca7-9963-278b72d56ab3
+        resultId: 89280474-e04e-400d-8977-5f89adb896eb
         path: |-
           parent
           child
         pathIds:
         - root
-        - b66776b0-f648-42f4-8d60-aed6619751c2
-        - 1ebaa475-f274-4ea1-acba-b24d4f4abc1c
+        - 509c485e-793d-4ca7-9963-278b72d56ab3
+        - 51e3c080-99c1-424a-bd2a-2b3d9859395f
         status:
           statusType: PASSED
           statusName: Passed
         totalTimeInSeconds: 1.5
-        startedAt: '2026-12-02T23:04:09.332432Z'
-        updatedAt: '2026-12-02T23:04:09.332432Z'
+        startedAt: '2026-12-03T20:01:13.9968393Z'
+        updatedAt: '2026-12-03T20:01:13.9968393Z'
         inputs: []
         outputs: []
         dataModel: null
@@ -245,8 +245,8 @@ exchanges:
 - request: POST /nitestmonitor/v2/steps
   body:
     steps:
-    - resultId: 75b0714c-8e2f-433f-b54f-a768c401193d
-      parentId: 1ebaa475-f274-4ea1-acba-b24d4f4abc1c
+    - resultId: 89280474-e04e-400d-8977-5f89adb896eb
+      parentId: 51e3c080-99c1-424a-bd2a-2b3d9859395f
       name: grandchild
       stepType: NumericLimitTest
       status:
@@ -262,24 +262,24 @@ exchanges:
       steps:
       - name: grandchild
         stepType: NumericLimitTest
-        stepId: 0054a551-4f3a-4811-a1d1-c1b386baffae
-        parentId: 1ebaa475-f274-4ea1-acba-b24d4f4abc1c
-        resultId: 75b0714c-8e2f-433f-b54f-a768c401193d
+        stepId: 1bc3aa55-23d7-4550-9380-1fb2d815df3f
+        parentId: 51e3c080-99c1-424a-bd2a-2b3d9859395f
+        resultId: 89280474-e04e-400d-8977-5f89adb896eb
         path: |-
           parent
           child
           grandchild
         pathIds:
         - root
-        - b66776b0-f648-42f4-8d60-aed6619751c2
-        - 1ebaa475-f274-4ea1-acba-b24d4f4abc1c
-        - 0054a551-4f3a-4811-a1d1-c1b386baffae
+        - 509c485e-793d-4ca7-9963-278b72d56ab3
+        - 51e3c080-99c1-424a-bd2a-2b3d9859395f
+        - 1bc3aa55-23d7-4550-9380-1fb2d815df3f
         status:
           statusType: PASSED
           statusName: Passed
         totalTimeInSeconds: 1.5
-        startedAt: '2026-12-02T23:04:09.4184334Z'
-        updatedAt: '2026-12-02T23:04:09.4184334Z'
+        startedAt: '2026-12-03T20:01:14.1788395Z'
+        updatedAt: '2026-12-03T20:01:14.1788395Z'
         inputs: []
         outputs: []
         dataModel: null
@@ -381,10 +381,10 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-02T23:04:08.498436Z'
-        updatedAt: '2026-12-02T23:04:09.424433Z'
+        startedAt: '2026-12-03T20:01:09.008848Z'
+        updatedAt: '2026-12-03T20:01:14.187838Z'
         programName: migration-e2e-fresh program
-        id: 75b0714c-8e2f-433f-b54f-a768c401193d
+        id: 89280474-e04e-400d-8977-5f89adb896eb
         systemId: null
         hostName: null
         operator: null
@@ -411,10 +411,10 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-02T23:04:08.499435Z'
-        updatedAt: '2026-12-02T23:04:08.616434Z'
+        startedAt: '2026-12-03T20:01:09.014847Z'
+        updatedAt: '2026-12-03T20:01:09.521846Z'
         programName: migration-e2e-conflicting program
-        id: f1307d5f-768a-49c9-b2d1-3c1c541213bd
+        id: ba379eaf-8500-414b-91b0-30eded15723c
         systemId: null
         hostName: null
         operator: null
@@ -438,7 +438,7 @@ exchanges:
           ERRORED: 0
           TIMED_OUT: 0
         workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      continuationToken: ZjEzMDdkNWYtNzY4YS00OWM5LWIyZDEtM2MxYzU0MTIxM2Jk
+      continuationToken: YmEzNzllYWYtODUwMC00MTRiLTkxYjAtMzBlZGVkMTU3MjNj
 - request: POST /nitestmonitor/v2/query-products
   body:
     take: 1000
@@ -448,28 +448,28 @@ exchanges:
     contentType: application/json
     body:
       products:
-      - id: 583539f8-bf24-4b4c-a344-a4e82c04f223
+      - id: 2b7d19ca-a2e3-4872-931c-013544104b8f
         partNumber: migration-e2e-conflicting
         name: migration-e2e-conflicting
         family: null
-        updatedAt: '2026-12-02T23:04:07.77564Z'
+        updatedAt: '2026-12-03T20:01:05.690854Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-discovery
         fileIds: []
-      - id: 74382b35-b74b-4bb8-aa8b-6d94b471b59a
+      - id: 6ad41a68-564d-42da-b369-bf325c52feca
         partNumber: migration-e2e-fresh
         name: migration-e2e-fresh
         family: null
-        updatedAt: '2026-12-02T23:04:07.77564Z'
+        updatedAt: '2026-12-03T20:01:05.682852Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-discovery
         fileIds: []
-      continuationToken: NzQzODJiMzUtYjc0Yi00YmI4LWFhOGItNmQ5NGI0NzFiNTlh
+      continuationToken: NmFkNDFhNjgtNTY0ZC00MmRhLWIzNjktYmYzMjVjNTJmZWNh
 - request: POST /nitestmonitor/v2/query-products
   body:
-    filter: id == "583539f8-bf24-4b4c-a344-a4e82c04f223" || id == "74382b35-b74b-4bb8-aa8b-6d94b471b59a"
+    filter: id == "2b7d19ca-a2e3-4872-931c-013544104b8f" || id == "6ad41a68-564d-42da-b369-bf325c52feca"
     substitutions: []
     take: 1000
     descending: false
@@ -478,28 +478,28 @@ exchanges:
     contentType: application/json
     body:
       products:
-      - id: 583539f8-bf24-4b4c-a344-a4e82c04f223
+      - id: 2b7d19ca-a2e3-4872-931c-013544104b8f
         partNumber: migration-e2e-conflicting
         name: migration-e2e-conflicting
         family: null
-        updatedAt: '2026-12-02T23:04:07.77564Z'
+        updatedAt: '2026-12-03T20:01:05.690854Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-discovery
         fileIds: []
-      - id: 74382b35-b74b-4bb8-aa8b-6d94b471b59a
+      - id: 6ad41a68-564d-42da-b369-bf325c52feca
         partNumber: migration-e2e-fresh
         name: migration-e2e-fresh
         family: null
-        updatedAt: '2026-12-02T23:04:07.77564Z'
+        updatedAt: '2026-12-03T20:01:05.682852Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-discovery
         fileIds: []
-      continuationToken: NzQzODJiMzUtYjc0Yi00YmI4LWFhOGItNmQ5NGI0NzFiNTlh
+      continuationToken: NmFkNDFhNjgtNTY0ZC00MmRhLWIzNjktYmYzMjVjNTJmZWNh
 - request: POST /nitestmonitor/v2/query-results
   body:
-    filter: id == "75b0714c-8e2f-433f-b54f-a768c401193d" || id == "f1307d5f-768a-49c9-b2d1-3c1c541213bd"
+    filter: id == "89280474-e04e-400d-8977-5f89adb896eb" || id == "ba379eaf-8500-414b-91b0-30eded15723c"
     substitutions: []
     take: 1000
     descending: false
@@ -511,10 +511,10 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-02T23:04:08.498436Z'
-        updatedAt: '2026-12-02T23:04:09.424433Z'
+        startedAt: '2026-12-03T20:01:09.008848Z'
+        updatedAt: '2026-12-03T20:01:14.187838Z'
         programName: migration-e2e-fresh program
-        id: 75b0714c-8e2f-433f-b54f-a768c401193d
+        id: 89280474-e04e-400d-8977-5f89adb896eb
         systemId: null
         hostName: null
         operator: null
@@ -541,10 +541,10 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-02T23:04:08.499435Z'
-        updatedAt: '2026-12-02T23:04:08.616434Z'
+        startedAt: '2026-12-03T20:01:09.014847Z'
+        updatedAt: '2026-12-03T20:01:09.521846Z'
         programName: migration-e2e-conflicting program
-        id: f1307d5f-768a-49c9-b2d1-3c1c541213bd
+        id: ba379eaf-8500-414b-91b0-30eded15723c
         systemId: null
         hostName: null
         operator: null
@@ -568,12 +568,12 @@ exchanges:
           ERRORED: 0
           TIMED_OUT: 0
         workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      continuationToken: ZjEzMDdkNWYtNzY4YS00OWM5LWIyZDEtM2MxYzU0MTIxM2Jk
+      continuationToken: YmEzNzllYWYtODUwMC00MTRiLTkxYjAtMzBlZGVkMTU3MjNj
 - request: POST /nitestmonitor/v2/query-steps
   body:
     filter: resultId == @0
     substitutions:
-    - 75b0714c-8e2f-433f-b54f-a768c401193d
+    - 89280474-e04e-400d-8977-5f89adb896eb
     take: 1000
     descending: false
   response:
@@ -583,22 +583,45 @@ exchanges:
       steps:
       - name: child
         stepType: NumericLimitTest
-        stepId: 1ebaa475-f274-4ea1-acba-b24d4f4abc1c
-        parentId: b66776b0-f648-42f4-8d60-aed6619751c2
-        resultId: 75b0714c-8e2f-433f-b54f-a768c401193d
+        stepId: 51e3c080-99c1-424a-bd2a-2b3d9859395f
+        parentId: 509c485e-793d-4ca7-9963-278b72d56ab3
+        resultId: 89280474-e04e-400d-8977-5f89adb896eb
         path: |-
           parent
           child
         pathIds:
         - root
-        - b66776b0-f648-42f4-8d60-aed6619751c2
-        - 1ebaa475-f274-4ea1-acba-b24d4f4abc1c
+        - 509c485e-793d-4ca7-9963-278b72d56ab3
+        - 51e3c080-99c1-424a-bd2a-2b3d9859395f
         status:
           statusType: PASSED
           statusName: Passed
         totalTimeInSeconds: 1.5
-        startedAt: '2026-12-02T23:04:09.332432Z'
-        updatedAt: '2026-12-02T23:04:09.421435Z'
+        startedAt: '2026-12-03T20:01:13.996839Z'
+        updatedAt: '2026-12-03T20:01:14.183838Z'
+        inputs: []
+        outputs: []
+        dataModel: null
+        data:
+          text: ''
+          parameters: []
+        hasChildren: true
+        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+      - name: parent
+        stepType: NumericLimitTest
+        stepId: 509c485e-793d-4ca7-9963-278b72d56ab3
+        parentId: root
+        resultId: 89280474-e04e-400d-8977-5f89adb896eb
+        path: parent
+        pathIds:
+        - root
+        - 509c485e-793d-4ca7-9963-278b72d56ab3
+        status:
+          statusType: PASSED
+          statusName: Passed
+        totalTimeInSeconds: 1.5
+        startedAt: '2026-12-03T20:01:10.949844Z'
+        updatedAt: '2026-12-03T20:01:14.093838Z'
         inputs: []
         outputs: []
         dataModel: null
@@ -609,24 +632,24 @@ exchanges:
         workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
       - name: grandchild
         stepType: NumericLimitTest
-        stepId: 0054a551-4f3a-4811-a1d1-c1b386baffae
-        parentId: 1ebaa475-f274-4ea1-acba-b24d4f4abc1c
-        resultId: 75b0714c-8e2f-433f-b54f-a768c401193d
+        stepId: 1bc3aa55-23d7-4550-9380-1fb2d815df3f
+        parentId: 51e3c080-99c1-424a-bd2a-2b3d9859395f
+        resultId: 89280474-e04e-400d-8977-5f89adb896eb
         path: |-
           parent
           child
           grandchild
         pathIds:
         - root
-        - b66776b0-f648-42f4-8d60-aed6619751c2
-        - 1ebaa475-f274-4ea1-acba-b24d4f4abc1c
-        - 0054a551-4f3a-4811-a1d1-c1b386baffae
+        - 509c485e-793d-4ca7-9963-278b72d56ab3
+        - 51e3c080-99c1-424a-bd2a-2b3d9859395f
+        - 1bc3aa55-23d7-4550-9380-1fb2d815df3f
         status:
           statusType: PASSED
           statusName: Passed
         totalTimeInSeconds: 1.5
-        startedAt: '2026-12-02T23:04:09.418433Z'
-        updatedAt: '2026-12-02T23:04:09.418433Z'
+        startedAt: '2026-12-03T20:01:14.178839Z'
+        updatedAt: '2026-12-03T20:01:14.178839Z'
         inputs: []
         outputs: []
         dataModel: null
@@ -635,35 +658,12 @@ exchanges:
           parameters: []
         hasChildren: false
         workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - name: parent
-        stepType: NumericLimitTest
-        stepId: b66776b0-f648-42f4-8d60-aed6619751c2
-        parentId: root
-        resultId: 75b0714c-8e2f-433f-b54f-a768c401193d
-        path: parent
-        pathIds:
-        - root
-        - b66776b0-f648-42f4-8d60-aed6619751c2
-        status:
-          statusType: PASSED
-          statusName: Passed
-        totalTimeInSeconds: 1.5
-        startedAt: '2026-12-02T23:04:09.037434Z'
-        updatedAt: '2026-12-02T23:04:09.366434Z'
-        inputs: []
-        outputs: []
-        dataModel: null
-        data:
-          text: ''
-          parameters: []
-        hasChildren: true
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      continuationToken: ODEwMGIwM2YtYjE0Yy00NjEyLWI3MzktMjQwMGExMTgyN2U2
+      continuationToken: ZDY0ODdiZjQtOWMzYS00MmE4LTkzMTMtNWRlODU1ZDQ4MmIz
 - request: POST /nitestmonitor/v2/query-steps
   body:
     filter: resultId == @0
     substitutions:
-    - f1307d5f-768a-49c9-b2d1-3c1c541213bd
+    - ba379eaf-8500-414b-91b0-30eded15723c
     take: 1000
     descending: false
   response:
@@ -683,25 +683,25 @@ exchanges:
     contentType: application/json
     body:
       products:
-      - id: 583539f8-bf24-4b4c-a344-a4e82c04f223
+      - id: 2b7d19ca-a2e3-4872-931c-013544104b8f
         partNumber: migration-e2e-conflicting
         name: migration-e2e-conflicting
         family: null
-        updatedAt: '2026-12-02T23:04:07.77564Z'
+        updatedAt: '2026-12-03T20:01:05.690854Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-discovery
         fileIds: []
-      - id: 74382b35-b74b-4bb8-aa8b-6d94b471b59a
+      - id: 6ad41a68-564d-42da-b369-bf325c52feca
         partNumber: migration-e2e-fresh
         name: migration-e2e-fresh
         family: null
-        updatedAt: '2026-12-02T23:04:07.77564Z'
+        updatedAt: '2026-12-03T20:01:05.682852Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-discovery
         fileIds: []
-      continuationToken: NzQzODJiMzUtYjc0Yi00YmI4LWFhOGItNmQ5NGI0NzFiNTlh
+      continuationToken: NmFkNDFhNjgtNTY0ZC00MmRhLWIzNjktYmYzMjVjNTJmZWNh
 - request: POST /nitestmonitor/v2/query-results
   body:
     filter: workspace == @0
@@ -717,10 +717,10 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-02T23:04:08.498436Z'
-        updatedAt: '2026-12-02T23:04:09.424433Z'
+        startedAt: '2026-12-03T20:01:09.008848Z'
+        updatedAt: '2026-12-03T20:01:14.187838Z'
         programName: migration-e2e-fresh program
-        id: 75b0714c-8e2f-433f-b54f-a768c401193d
+        id: 89280474-e04e-400d-8977-5f89adb896eb
         systemId: null
         hostName: null
         operator: null
@@ -747,10 +747,10 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-02T23:04:08.499435Z'
-        updatedAt: '2026-12-02T23:04:08.616434Z'
+        startedAt: '2026-12-03T20:01:09.014847Z'
+        updatedAt: '2026-12-03T20:01:09.521846Z'
         programName: migration-e2e-conflicting program
-        id: f1307d5f-768a-49c9-b2d1-3c1c541213bd
+        id: ba379eaf-8500-414b-91b0-30eded15723c
         systemId: null
         hostName: null
         operator: null
@@ -774,19 +774,19 @@ exchanges:
           ERRORED: 0
           TIMED_OUT: 0
         workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      continuationToken: ZjEzMDdkNWYtNzY4YS00OWM5LWIyZDEtM2MxYzU0MTIxM2Jk
+      continuationToken: YmEzNzllYWYtODUwMC00MTRiLTkxYjAtMzBlZGVkMTU3MjNj
 - request: POST /nitestmonitor/v2/delete-results
   body:
     ids:
-    - 75b0714c-8e2f-433f-b54f-a768c401193d
-    - f1307d5f-768a-49c9-b2d1-3c1c541213bd
+    - 89280474-e04e-400d-8977-5f89adb896eb
+    - ba379eaf-8500-414b-91b0-30eded15723c
     deleteSteps: true
   response:
     status: 204
 - request: POST /nitestmonitor/v2/delete-products
   body:
     ids:
-    - 583539f8-bf24-4b4c-a344-a4e82c04f223
-    - 74382b35-b74b-4bb8-aa8b-6d94b471b59a
+    - 2b7d19ca-a2e3-4872-931c-013544104b8f
+    - 6ad41a68-564d-42da-b369-bf325c52feca
   response:
     status: 204

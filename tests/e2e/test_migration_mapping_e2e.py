@@ -55,6 +55,7 @@ def _migrate(endpoints: MigrationEndpoints, mapping: str, prefect_api_url: str) 
         cli,
         [
             "migrate",
+            "run",
             "--source-profile",
             endpoints.source.profile_name,
             "--destination-profile",

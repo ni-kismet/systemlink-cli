@@ -18,7 +18,7 @@ from pydantic import ValidationError
 from slcli.migration.flows.discover import discover_flow
 from slcli.migration.flows.migrate import MigrationOutcome, migrate_flow
 from slcli.migration.prefect_server import ManagedPrefectServer
-from slcli.migration.state import MigrationDiscovery, MigrationPlan, MigrationRun, RunMetadata
+from slcli.migration.state import MigrationDiscovery, MigrationPlan, MigrationRun
 from slcli.migration.summary import format_feed_summary
 
 _logger = logging.getLogger(__name__)
@@ -84,24 +84,18 @@ def run_discovery(
 
 def run_migration(
     run: MigrationRun,
-    metadata: RunMetadata,
     api_url: str,
 ) -> MigrationOutcome:
     """Apply a saved plan, finishing discovery first if the run has no plan yet.
 
     Args:
         run: Migration run that provides the client home and result storage.
-        metadata: Persisted run inputs, including profiles and batch sizes.
         api_url: Prefect API URL from :func:`prefect_server`.
     """
-    try:
-        plan = _read_plan(run)
-    except FileNotFoundError:
-        plan = run_plan(run, metadata, api_url)
-    return _execute_plan(run, metadata, api_url, plan)
+    return _execute_plan(run, api_url, finish_plan(run, api_url))
 
 
-def apply_saved_plan(run: MigrationRun, metadata: RunMetadata, api_url: str) -> MigrationOutcome:
+def apply_saved_plan(run: MigrationRun, api_url: str) -> MigrationOutcome:
     """Apply a completed plan from disk, never running discovery."""
     try:
         plan = _read_plan(run)
@@ -109,21 +103,20 @@ def apply_saved_plan(run: MigrationRun, metadata: RunMetadata, api_url: str) -> 
         raise click.ClickException(
             f"Migration '{run.migration_id}' has no completed plan."
         ) from exc
-    return _execute_plan(run, metadata, api_url, plan)
+    return _execute_plan(run, api_url, plan)
 
 
-def _execute_plan(
-    run: MigrationRun, metadata: RunMetadata, api_url: str, plan: MigrationPlan
-) -> MigrationOutcome:
+def _execute_plan(run: MigrationRun, api_url: str, plan: MigrationPlan) -> MigrationOutcome:
+    inputs = run.inputs
     with _run_settings(run, api_url):
         try:
             return migrate_flow(
                 run.migration_id,
-                metadata.source_profile,
-                metadata.destination_profile,
-                metadata.workspace_mappings,
-                metadata.product_batch_size,
-                metadata.result_batch_size,
+                inputs.source_profile,
+                inputs.destination_profile,
+                inputs.workspace_mappings,
+                inputs.product_batch_size,
+                inputs.result_batch_size,
                 plan.discovery,
             )
         except ValueError as exc:
@@ -138,20 +131,30 @@ def _read_plan(run: MigrationRun) -> MigrationPlan:
     except (OSError, ValidationError) as exc:
         raise click.ClickException(
             f"Cannot load the completed plan for migration '{run.migration_id}'. "
-            "The plan is unreadable, incomplete, or incompatible."
+            "The plan is unreadable, incomplete, or incompatible. Create a new plan with "
+            "'slcli migrate plan'."
         ) from exc
     except ValueError as exc:
         raise click.ClickException(str(exc)) from exc
 
 
-def run_plan(run: MigrationRun, metadata: RunMetadata, api_url: str) -> MigrationPlan:
+def finish_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
+    """Return the run's saved plan, finishing discovery first if it has none."""
+    try:
+        return _read_plan(run)
+    except FileNotFoundError:
+        return run_plan(run, api_url)
+
+
+def run_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
     """Discover all selected resources and atomically save the completed plan."""
-    mappings = metadata.workspace_mappings
+    inputs = run.inputs
+    mappings = inputs.workspace_mappings
     workspaces = list(mappings) if mappings is not None else None
     discovery = run_discovery(
         run,
-        metadata.source_profile,
-        metadata.destination_profile,
+        inputs.source_profile,
+        inputs.destination_profile,
         workspaces,
         mappings,
         api_url,

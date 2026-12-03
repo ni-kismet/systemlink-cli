@@ -70,7 +70,7 @@ def test_run_migration_saves_feed_plan_before_migrating(
 ) -> None:
     """``run_plan`` passes the run's mappings and saves the feed plan before applying it."""
     created = create_migration_run("source", "destination", {"Lab": "Dest"}, tmp_path)
-    run, metadata = open_migration_run(created.migration_id, tmp_path)
+    run = open_migration_run(created.migration_id, tmp_path)
     discover_calls: List[Dict[str, Any]] = []
 
     @contextmanager
@@ -101,7 +101,7 @@ def test_run_migration_saves_feed_plan_before_migrating(
     monkeypatch.setattr(orchestration, "migrate_flow", migrate_flow)
 
     with caplog.at_level("INFO", logger="slcli.migration.orchestration"):
-        orchestration.run_migration(run, metadata, "http://prefect")
+        orchestration.run_migration(run, "http://prefect")
 
     assert migrated == [PLANNED]
     assert discover_calls == [{"workspaces": ["Lab"], "mappings": {"Lab": "Dest"}}]

@@ -65,6 +65,7 @@ def test_migration_creates_missing_destination_workspace(
         cli,
         [
             "migrate",
+            "run",
             "--source-profile",
             source.profile_name,
             "--destination-profile",

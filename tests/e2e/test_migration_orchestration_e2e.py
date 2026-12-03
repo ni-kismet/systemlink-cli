@@ -252,15 +252,14 @@ def test_file_and_test_monitor_migrations_run_concurrently(
     monkeypatch.setattr(migrate_test_monitor_task, "fn", migrate_monitor)
 
     run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path)
-    metadata = run.read_metadata()
 
     if failing_task is None:
-        outcome = run_migration(run, metadata, test_prefect_server)
+        outcome = run_migration(run, test_prefect_server)
         assert outcome.files == FileTransfer(transferred=1)
         assert outcome.test_monitor == TestMonitorMigration()
     else:
         with pytest.raises(RuntimeError, match=f"{failing_task} failed"):
-            run_migration(run, metadata, test_prefect_server)
+            run_migration(run, test_prefect_server)
     assert completed.is_set()
 
 
@@ -335,10 +334,9 @@ def test_file_transfer_resume_skips_files_already_on_destination(
         "slcli.migration.files.transfer_task.FilesClient", lambda connection: Endpoint()
     )
     run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path)
-    metadata = run.read_metadata()
 
     with pytest.raises(click.ClickException, match="1 of 2 files failed"):
-        run_migration(run, metadata, test_prefect_server)
+        run_migration(run, test_prefect_server)
     assert run.read_plan().discovery.files == discovery
     assert uploads == [intended_good]
     assert downloads == ["good", "bad", "bad"]
@@ -348,7 +346,7 @@ def test_file_transfer_resume_skips_files_already_on_destination(
 
     monkeypatch.setattr("slcli.migration.orchestration.run_discovery", unexpected_discovery)
     fail = False
-    resumed = run_migration(run, metadata, test_prefect_server)
+    resumed = run_migration(run, test_prefect_server)
     assert resumed.discovery.files == discovery
     assert resumed.mapping == mapping
     assert resumed.files.transferred == 1
@@ -361,7 +359,7 @@ def test_file_transfer_resume_skips_files_already_on_destination(
         pytest.fail("A completed transfer must load its persisted result")
 
     monkeypatch.setattr("slcli.migration.files.transfer_task.FilesClient", unexpected_client)
-    cached = apply_saved_plan(run, metadata, test_prefect_server)
+    cached = apply_saved_plan(run, test_prefect_server)
     assert cached == resumed
 
 
@@ -481,12 +479,12 @@ def test_result_completion_follows_test_monitor_migration(
 
     if interrupt_stage is not None:
         with pytest.raises(RuntimeError, match="response lost|file transfer failed"):
-            run_migration(run, run.read_metadata(), test_prefect_server)
+            run_migration(run, test_prefect_server)
         if interrupt_stage == "transfer":
             assert all(record["properties"][STATUS] == COMPLETE for record in records.values())
-    outcome = run_migration(run, run.read_metadata(), test_prefect_server)
+    outcome = run_migration(run, test_prefect_server)
 
     assert all(record["properties"][STATUS] == COMPLETE for record in records.values())
-    resumed = run_migration(run, run.read_metadata(), test_prefect_server)
+    resumed = run_migration(run, test_prefect_server)
     assert resumed == outcome
     assert batch_calls == [0]
