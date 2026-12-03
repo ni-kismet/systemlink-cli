@@ -42,6 +42,9 @@ jobs:
 
       - name: Install Poetry
         uses: ni/python-actions/setup-poetry@edaf1454897cb4cd5f6fc0757cb62dee455e57fd # v0.10.1
+        with:
+          # The shared Poetry cache key does not distinguish macOS architectures.
+          use-cache: ${{ matrix.os != 'macos-15-intel' }}
 
       - name: Install dependencies
         run: poetry install
