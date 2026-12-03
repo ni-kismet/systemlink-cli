@@ -1,6 +1,6 @@
 """Tests for the owned Test Monitor E2E fixture."""
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from unittest.mock import Mock, call
 
 import pytest
@@ -212,18 +212,23 @@ def test_rejects_missing_workspaces() -> None:
         OwnedTestMonitorResources(connection, {}, owner=OWNER)
 
 
-@pytest.mark.parametrize("failure", ["test", "destination setup", "destination cleanup"])
+@pytest.mark.parametrize(
+    "failure", ["test", "source preflight", "destination setup", "destination cleanup"]
+)
 def test_file_test_contexts_attempt_all_cleanup(
     monkeypatch: pytest.MonkeyPatch, failure: str
 ) -> None:
     """Source and file cleanup still run after setup, test, or cleanup failures."""
     context = Mock()
-    source = Mock()
-    destination = Mock()
+    source = Mock(spec=OwnedTestMonitorResources)
+    destination = Mock(spec=OwnedTestMonitorResources)
     cleanup_order = Mock()
     cleanup_order.attach_mock(source.clean, "source")
+    cleanup_order.attach_mock(source.assert_source_ownership, "preflight")
     cleanup_order.attach_mock(destination.clean, "destination")
-    if failure == "destination setup":
+    if failure == "source preflight":
+        source.assert_source_ownership.side_effect = RuntimeError(failure)
+    elif failure == "destination setup":
         destination.clean.side_effect = [RuntimeError(failure), None]
     elif failure == "destination cleanup":
         destination.clean.side_effect = [None, RuntimeError(failure)]
@@ -248,15 +253,78 @@ def test_file_test_contexts_attempt_all_cleanup(
             if failure == "test":
                 raise RuntimeError(failure)
 
-    assert cleanup_order.mock_calls == [
+    expected_calls = [
         call.files(
             context.endpoints.destination, context.endpoints.destination_workspace_id, context.owner
         ),
         call.source(),
-        call.destination(),
-        call.destination(),
+        call.preflight(),
+    ]
+    if failure != "source preflight":
+        expected_calls += [
+            call.destination(),
+            call.destination(),
+        ]
+    assert cleanup_order.mock_calls == expected_calls + [
         call.source(),
         call.files(
             context.endpoints.destination, context.endpoints.destination_workspace_id, context.owner
         ),
+    ]
+
+
+@pytest.mark.parametrize("foreign_owner", [None, "another-fixture"])
+def test_source_preflight_rejects_foreign_results(foreign_owner: Optional[str]) -> None:
+    """Unmarked and other-fixture results cannot be copied to the destination."""
+    foreign = _result("foreign-result")
+    foreign.properties.clear()
+    if foreign_owner is not None:
+        foreign.properties[OWNER_PROPERTY] = foreign_owner
+    session = FakeSession(
+        {
+            "results": [
+                _result("owned-result").model_dump(by_alias=True),
+                foreign.model_dump(by_alias=True),
+            ]
+        },
+        {"results": []},
+    )
+
+    with pytest.raises(RuntimeError, match="ownership marker: foreign-result"):
+        _resources(session).assert_source_ownership()
+
+    assert session.posted == [
+        (
+            "https://example/nitestmonitor/v2/query-results",
+            {
+                "filter": "workspace == @0",
+                "substitutions": [workspace],
+                "take": 1000,
+                "descending": False,
+            },
+        )
+        for workspace in ("primary-id", "other-id")
+    ]
+
+
+def test_source_preflight_accepts_owned_results() -> None:
+    """Owned results and empty workspaces pass without changing any resources."""
+    session = FakeSession(
+        {"results": [_result("owned-result").model_dump(by_alias=True)]},
+        {"results": []},
+    )
+
+    _resources(session).assert_source_ownership()
+
+    assert session.posted == [
+        (
+            "https://example/nitestmonitor/v2/query-results",
+            {
+                "filter": "workspace == @0",
+                "substitutions": [workspace],
+                "take": 1000,
+                "descending": False,
+            },
+        )
+        for workspace in ("primary-id", "other-id")
     ]

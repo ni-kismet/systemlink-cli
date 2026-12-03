@@ -33,7 +33,7 @@ from slcli.migration.workspace_client import WorkspaceClient
 from slcli.migration.workspaces import discover_workspaces
 from slcli.ssl_trust import inject_os_trust
 from tests.e2e.migration_endpoints import get_or_create_disabled_workspace, get_or_create_workspace
-from tests.e2e.testmonitor_fixture import OwnedTestMonitorResources
+from tests.e2e.testmonitor_fixture import owned_source_test_monitor_resources
 from tests.e2e.workspaces import E2EWorkspace
 from tests.migration_servers import SERVERS
 
@@ -88,11 +88,9 @@ def seeded() -> Generator[Seeded, None, None]:
     }
     # Products with no results go to Default only when no source workspace is disabled.
     get_or_create_disabled_workspace(connection, E2EWorkspace.DISABLED_SOURCE)
-    resources = OwnedTestMonitorResources(
+    with owned_source_test_monitor_resources(
         connection, workspace_ids, owner="migration-e2e-discovery"
-    )
-    resources.clean()
-    try:
+    ) as resources:
         states, spanning, orphan = (f"migration-e2e-{n}" for n in ("states", "spanning", "orphan"))
         states_id, spanning_id, orphan_id = resources.create_products(
             [{"name": part, "partNumber": part} for part in (states, spanning, orphan)], PRIMARY
@@ -114,8 +112,6 @@ def seeded() -> Generator[Seeded, None, None]:
             spanning_newer_result=newer,
             orphan_product=orphan_id,
         )
-    finally:
-        resources.clean()
 
 
 def _discover(

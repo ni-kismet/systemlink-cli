@@ -213,6 +213,10 @@ Cleanup selects resources by a test-specific `slcli.e2e.owner` property and
 workspace. SLS products have no workspace, so they are selected by their
 test-specific owner alone. Migrated resources keep their source properties,
 including the ownership marker. Unmarked resources are left untouched.
+Source setup also checks all results in its managed workspaces and refuses
+to continue if any lack the expected ownership marker, so workspace-based
+discovery cannot migrate foreign results. Destination cleanup remains owner-scoped
+without requiring an otherwise empty workspace.
 Fixed workspaces are shared, so these tests are not parallel-safe.
 
 Each pytest session starts its own Prefect server (~10s). To reuse one across
@@ -323,7 +327,12 @@ workspace, uploads the packages in `tests/e2e/packages/`, and deletes the feed
 afterward. Recording it needs a source key that can create and delete feeds and
 upload packages.
 
-**4. Replay everything with no servers** (clear the variables from step 2 first):
+**4. Replay both SystemLink endpoints** (experimental; clear the variables from step 2 first):
+
+Destination replay is a local debugging option, not a pipeline-tested configuration,
+and requires locally recorded destination tapes. The file tests record and reuse
+migration-allocated destination file IDs as well as fixture-generated IDs.
+Prefect still starts locally.
 
 ```bash
 SLCLI_E2E_SOURCE_MODE=replay SLCLI_E2E_DESTINATION_MODE=replay \

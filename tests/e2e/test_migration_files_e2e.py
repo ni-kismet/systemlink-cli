@@ -15,6 +15,7 @@ from click.testing import CliRunner
 from slcli.main import cli
 from slcli.migration.annotations import COMPLETE, SOURCE_ID, STATUS
 from slcli.migration.connection import MigrationConnection
+from slcli.migration.files import discovery as file_discovery
 from slcli.migration.files.client import FilesClient, SourceFile
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery
 from slcli.migration.files.transfer import MIGRATED_SOURCE_ID, split_into_batches, transfer_batch
@@ -53,6 +54,27 @@ class TestContext(NamedTuple):
 
 class TestFileMigration:
     """Test file transfer and result references against migration endpoints."""
+
+    @pytest.fixture(scope="class", autouse=True)
+    @classmethod
+    def recorded_destination_file_ids(
+        cls, replay_decks: Dict[str, Deck]
+    ) -> Generator[None, None, None]:
+        """Reuse migration-allocated file IDs only when recording/replaying a destination."""
+        deck = replay_decks.get("destination")
+        if deck is None:
+            yield
+            return
+        generate = file_discovery._new_id
+
+        def recorded_id(taken: set[str]) -> str:
+            file_id = deck.generated("migrationFileId", lambda: generate(taken))
+            taken.add(file_id)
+            return file_id
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(file_discovery, "_new_id", recorded_id)
+            yield
 
     @pytest.fixture(scope="class")
     @classmethod

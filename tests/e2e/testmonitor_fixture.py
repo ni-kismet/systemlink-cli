@@ -64,6 +64,20 @@ class OwnedTestMonitorResources:
         if product_ids:
             self._post("delete-products", {"ids": product_ids})
 
+    def assert_source_ownership(self) -> None:
+        """Refuse source workspaces containing results owned by another fixture."""
+        foreign_ids = [
+            result.id
+            for workspace_id in self._workspaces.values()
+            for result in self._client.query_results("workspace == @0", [workspace_id])
+            if result.properties.get(OWNER_PROPERTY) != self._owner
+        ]
+        if foreign_ids:
+            raise RuntimeError(
+                "Source workspaces contain Test Monitor results without the expected "
+                f"ownership marker: {', '.join(sorted(foreign_ids))}"
+            )
+
     def _product_ids_to_delete(self) -> List[str]:
         if self._products_in_workspaces:
             workspace_filter = f'properties["{OWNER_PROPERTY}"] == @0 && workspace == @1'
@@ -152,6 +166,31 @@ class OwnedTestMonitorResources:
 
 
 @contextmanager
+def owned_source_test_monitor_resources(
+    connection: MigrationConnection,
+    workspaces: Mapping[str, str],
+    *,
+    owner: str,
+) -> Generator[OwnedTestMonitorResources, None, None]:
+    """Clean owned source resources and reject foreign results before seeding.
+
+    Args:
+        connection: Source server to manage.
+        workspaces: Managed source workspace IDs by name.
+        owner: Test-specific ownership marker.
+
+    Yields:
+        Source resource manager after ownership preflight.
+    """
+    with ExitStack() as cleanup:
+        source = OwnedTestMonitorResources(connection, workspaces, owner=owner)
+        cleanup.callback(source.clean)
+        source.clean()
+        source.assert_source_ownership()
+        yield source
+
+
+@contextmanager
 def owned_test_monitor_resources(
     endpoints: MigrationEndpoints,
     source_workspaces: Mapping[str, str],
@@ -169,9 +208,9 @@ def owned_test_monitor_resources(
         Source and destination resource managers.
     """
     with ExitStack() as cleanup:
-        source = OwnedTestMonitorResources(endpoints.source, source_workspaces, owner=owner)
-        cleanup.callback(source.clean)
-        source.clean()
+        source = cleanup.enter_context(
+            owned_source_test_monitor_resources(endpoints.source, source_workspaces, owner=owner)
+        )
         destination = OwnedTestMonitorResources(
             endpoints.destination,
             {endpoints.destination_workspace: endpoints.destination_workspace_id},
