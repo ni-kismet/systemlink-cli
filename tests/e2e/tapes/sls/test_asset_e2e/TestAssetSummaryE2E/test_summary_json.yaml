@@ -1,0 +1,15 @@
+exchanges:
+- request: GET /niapm/v1/asset-summary
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      active: 0
+      notActive: 1
+      total: 1
+      inUse: 0
+      notInUse: 1
+      withAlarms: 0
+      approachingRecommendedDueDate: 0
+      pastRecommendedDueDate: 0
+      totalCalibrated: 0

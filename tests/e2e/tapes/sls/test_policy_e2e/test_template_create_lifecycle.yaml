@@ -1,0 +1,138 @@
+generated:
+  uniqueId:
+  - ffcb2dfd
+exchanges:
+- request: POST /niauth/v1/policy-templates
+  body:
+    name: slcli-e2e-template-ffcb2dfd
+    type: user
+    statements:
+    - actions:
+      - testresult:Read
+      resource:
+      - '*'
+    properties:
+      description: slcli E2E test
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      builtIn: false
+      created: '2026-12-01T19:28:37.933Z'
+      deleted: false
+      id: a5218fdf-e50f-4855-8ad5-d599b20dbb0b
+      name: slcli-e2e-template-ffcb2dfd
+      properties:
+        description: slcli E2E test
+      statements:
+      - actions:
+        - testresult:Read
+        description: ''
+        resource:
+        - '*'
+      type: user
+      updated: '2026-12-01T19:28:37.933Z'
+      userId: 00000000-0000-4000-8000-000000000001
+  note: User identifier replaced with a synthetic value.
+- request: GET /niauth/v1/policy-templates/a5218fdf-e50f-4855-8ad5-d599b20dbb0b
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      builtIn: false
+      created: '2026-12-01T19:28:37.933Z'
+      deleted: false
+      id: a5218fdf-e50f-4855-8ad5-d599b20dbb0b
+      name: slcli-e2e-template-ffcb2dfd
+      properties:
+        description: slcli E2E test
+      statements:
+      - actions:
+        - testresult:Read
+        description: ''
+        resource:
+        - '*'
+      type: user
+      updated: '2026-12-01T19:28:37.933Z'
+      userId: 00000000-0000-4000-8000-000000000001
+  note: User identifier replaced with a synthetic value.
+- request: GET /niauth/v1/policy-templates/a5218fdf-e50f-4855-8ad5-d599b20dbb0b
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      builtIn: false
+      created: '2026-12-01T19:28:37.933Z'
+      deleted: false
+      id: a5218fdf-e50f-4855-8ad5-d599b20dbb0b
+      name: slcli-e2e-template-ffcb2dfd
+      properties:
+        description: slcli E2E test
+      statements:
+      - actions:
+        - testresult:Read
+        description: ''
+        resource:
+        - '*'
+      type: user
+      updated: '2026-12-01T19:28:37.933Z'
+      userId: 00000000-0000-4000-8000-000000000001
+  note: User identifier replaced with a synthetic value.
+- request: PUT /niauth/v1/policy-templates/a5218fdf-e50f-4855-8ad5-d599b20dbb0b
+  body:
+    name: slcli-e2e-template-ffcb2dfd-updated
+    type: user
+    statements:
+    - actions:
+      - testresult:Read
+      description: ''
+      resource:
+      - '*'
+    properties:
+      description: slcli E2E test
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      builtIn: false
+      created: '2026-12-01T19:28:37.933Z'
+      deleted: false
+      id: a5218fdf-e50f-4855-8ad5-d599b20dbb0b
+      name: slcli-e2e-template-ffcb2dfd-updated
+      properties:
+        description: slcli E2E test
+      statements:
+      - actions:
+        - testresult:Read
+        description: ''
+        resource:
+        - '*'
+      type: user
+      updated: '2026-12-01T19:28:43.599Z'
+      userId: 00000000-0000-4000-8000-000000000001
+  note: User identifier replaced with a synthetic value.
+- request: GET /niauth/v1/policy-templates/a5218fdf-e50f-4855-8ad5-d599b20dbb0b
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      builtIn: false
+      created: '2026-12-01T19:28:37.933Z'
+      deleted: false
+      id: a5218fdf-e50f-4855-8ad5-d599b20dbb0b
+      name: slcli-e2e-template-ffcb2dfd-updated
+      properties:
+        description: slcli E2E test
+      statements:
+      - actions:
+        - testresult:Read
+        description: ''
+        resource:
+        - '*'
+      type: user
+      updated: '2026-12-01T19:28:43.599Z'
+      userId: 00000000-0000-4000-8000-000000000001
+  note: User identifier replaced with a synthetic value.
+- request: DELETE /niauth/v1/policy-templates/a5218fdf-e50f-4855-8ad5-d599b20dbb0b
+  response:
+    status: 204

@@ -1,0 +1,562 @@
+exchanges:
+- request: POST /nifile/v1/service-groups/Default/search-files
+  body:
+    take: 25
+    orderBy: updated
+    orderByDescending: true
+  response:
+    status: 404
+    contentType: text/html; charset=iso-8859-1
+    body: |
+      <!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+      <html><head>
+      <title>404 Not Found</title>
+      </head><body>
+      <h1>Not Found</h1>
+      <p>The requested URL was not found on this server.</p>
+      </body></html>
+- request: POST /nifile/v1/service-groups/Default/query-files?take=25
+  body: {}
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      _links:
+        self:
+          href: /nifile/v1/service-groups/Default/query-files
+        search:
+          href: /nifile/v1/service-groups/Default/files
+        query:
+          href: /nifile/v1/service-groups/Default/query-files
+        upload:
+          href: /nifile/v1/service-groups/Default/upload-files
+        deleteFiles:
+          href: /nifile/v1/service-groups/Default/delete-files
+      availableFiles:
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a9b36bd4b069ed30a8c7b2f
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a9b36bd4b069ed30a8c7b2f/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a9b36bd4b069ed30a8c7b2f/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a9b36bd4b069ed30a8c7b2f
+        created: '2026-09-04T21:23:09.982Z'
+        id: 6a9b36bd4b069ed30a8c7b2f
+        path: C:\e2e-files\e2e-test-file-b9c7ce1ab6fc.xml
+        properties:
+          Name: e2e-test-file-b17af57eb280.xml
+          Source: niteststand
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 133610
+        size64: 133610
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-04T21:23:09.982Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a84b069ed30a8c7b2e
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a84b069ed30a8c7b2e/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a84b069ed30a8c7b2e/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a84b069ed30a8c7b2e
+        created: '2026-09-03T18:59:52.399Z'
+        id: 6a99c3a84b069ed30a8c7b2e
+        path: C:\e2e-files\e2e-test-file-d473d623b889.csv
+        properties:
+          minionId: e2e-inventory-system
+          Name: e2e-test-file-41af905ac00a.csv
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 91226
+        size64: 91226
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:59:52.399Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a84b069ed30a8c7b2d
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a84b069ed30a8c7b2d/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a84b069ed30a8c7b2d/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a84b069ed30a8c7b2d
+        created: '2026-09-03T18:59:52.377Z'
+        id: 6a99c3a84b069ed30a8c7b2d
+        path: C:\e2e-files\e2e-test-file-fe7de7828959.csv
+        properties:
+          Name: e2e-test-file-886d704f0dc1.csv
+          minionId: e2e-inventory-system
+        metaDataRevision: 2
+        serviceGroup: Default
+        size: 811
+        size64: 811
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:59:52.471Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a64b069ed30a8c7b2c
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a64b069ed30a8c7b2c/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a64b069ed30a8c7b2c/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a64b069ed30a8c7b2c
+        created: '2026-09-03T18:59:50.251Z'
+        id: 6a99c3a64b069ed30a8c7b2c
+        path: C:\e2e-files\e2e-test-file-e52b640789a5.xml
+        properties:
+          Name: e2e-test-file-b857a0605f9d.xml
+          Source: niteststand
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 266900
+        size64: 266900
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:59:50.251Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a04b069ed30a8c7b2b
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a04b069ed30a8c7b2b/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a04b069ed30a8c7b2b/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a04b069ed30a8c7b2b
+        created: '2026-09-03T18:59:44.368Z'
+        id: 6a99c3a04b069ed30a8c7b2b
+        path: C:\e2e-files\e2e-test-file-2fbb3ac18c59.xml
+        properties:
+          Name: e2e-test-file-b857a0605f9d.xml
+          Source: niteststand
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 133911
+        size64: 133911
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:59:44.368Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99c38b4b069ed30a8c7b2a
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99c38b4b069ed30a8c7b2a/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99c38b4b069ed30a8c7b2a/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99c38b4b069ed30a8c7b2a
+        created: '2026-09-03T18:59:23.662Z'
+        id: 6a99c38b4b069ed30a8c7b2a
+        path: C:\e2e-files\e2e-test-file-520f87910c2f.csv
+        properties:
+          minionId: e2e-inventory-system
+          Name: e2e-test-file-41af905ac00a.csv
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 91226
+        size64: 91226
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:59:23.662Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99c38b4b069ed30a8c7b29
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99c38b4b069ed30a8c7b29/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99c38b4b069ed30a8c7b29/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99c38b4b069ed30a8c7b29
+        created: '2026-09-03T18:59:23.633Z'
+        id: 6a99c38b4b069ed30a8c7b29
+        path: C:\e2e-files\e2e-test-file-76ddfb76a113.csv
+        properties:
+          Name: e2e-test-file-edfc1e13aad6.csv
+          minionId: e2e-inventory-system
+        metaDataRevision: 2
+        serviceGroup: Default
+        size: 811
+        size64: 811
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:59:23.65Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99c3894b069ed30a8c7b28
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99c3894b069ed30a8c7b28/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99c3894b069ed30a8c7b28/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99c3894b069ed30a8c7b28
+        created: '2026-09-03T18:59:21.498Z'
+        id: 6a99c3894b069ed30a8c7b28
+        path: C:\e2e-files\e2e-test-file-dfb4068398e0.xml
+        properties:
+          Name: e2e-test-file-8f54649c3019.xml
+          Source: niteststand
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 931831
+        size64: 931831
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:59:21.498Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99c37f4b069ed30a8c7b27
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99c37f4b069ed30a8c7b27/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99c37f4b069ed30a8c7b27/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99c37f4b069ed30a8c7b27
+        created: '2026-09-03T18:59:12Z'
+        id: 6a99c37f4b069ed30a8c7b27
+        path: C:\e2e-files\e2e-test-file-55ac36fb3118.xml
+        properties:
+          Name: e2e-test-file-8f54649c3019.xml
+          Source: niteststand
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 798839
+        size64: 798839
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:59:12Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99c37a4b069ed30a8c7b26
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99c37a4b069ed30a8c7b26/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99c37a4b069ed30a8c7b26/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99c37a4b069ed30a8c7b26
+        created: '2026-09-03T18:59:06.428Z'
+        id: 6a99c37a4b069ed30a8c7b26
+        path: C:\e2e-files\e2e-test-file-dfe581871180.xml
+        properties:
+          Name: e2e-test-file-8f54649c3019.xml
+          Source: niteststand
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 665799
+        size64: 665799
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:59:06.428Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99c3734b069ed30a8c7b25
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99c3734b069ed30a8c7b25/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99c3734b069ed30a8c7b25/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99c3734b069ed30a8c7b25
+        created: '2026-09-03T18:58:59.815Z'
+        id: 6a99c3734b069ed30a8c7b25
+        path: C:\e2e-files\e2e-test-file-cd62a9f76068.xml
+        properties:
+          Name: e2e-test-file-8f54649c3019.xml
+          Source: niteststand
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 532832
+        size64: 532832
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:58:59.815Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99c36a4b069ed30a8c7b24
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99c36a4b069ed30a8c7b24/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99c36a4b069ed30a8c7b24/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99c36a4b069ed30a8c7b24
+        created: '2026-09-03T18:58:50.506Z'
+        id: 6a99c36a4b069ed30a8c7b24
+        path: C:\e2e-files\e2e-test-file-0c7aa81b57c7.xml
+        properties:
+          Name: e2e-test-file-8f54649c3019.xml
+          Source: niteststand
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 399472
+        size64: 399472
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:58:50.506Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99c3654b069ed30a8c7b23
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99c3654b069ed30a8c7b23/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99c3654b069ed30a8c7b23/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99c3654b069ed30a8c7b23
+        created: '2026-09-03T18:58:45.477Z'
+        id: 6a99c3654b069ed30a8c7b23
+        path: C:\e2e-files\e2e-test-file-d0e6fa10a711.xml
+        properties:
+          Name: e2e-test-file-8f54649c3019.xml
+          Source: niteststand
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 266501
+        size64: 266501
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:58:45.477Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99c35e4b069ed30a8c7b22
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99c35e4b069ed30a8c7b22/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99c35e4b069ed30a8c7b22/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99c35e4b069ed30a8c7b22
+        created: '2026-09-03T18:58:38.261Z'
+        id: 6a99c35e4b069ed30a8c7b22
+        path: C:\e2e-files\e2e-test-file-98ce355d705f.xml
+        properties:
+          Name: e2e-test-file-8f54649c3019.xml
+          Source: niteststand
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 133572
+        size64: 133572
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:58:38.261Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99bb6d4b069ed30a8c7b21
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99bb6d4b069ed30a8c7b21/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99bb6d4b069ed30a8c7b21/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99bb6d4b069ed30a8c7b21
+        created: '2026-09-03T18:24:45.319Z'
+        id: 6a99bb6d4b069ed30a8c7b21
+        path: C:\e2e-files\e2e-test-file-bbb05368f2d5.csv
+        properties:
+          minionId: e2e-inventory-system
+          Name: e2e-test-file-41af905ac00a.csv
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 91226
+        size64: 91226
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:24:45.319Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99bb6d4b069ed30a8c7b20
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99bb6d4b069ed30a8c7b20/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99bb6d4b069ed30a8c7b20/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99bb6d4b069ed30a8c7b20
+        created: '2026-09-03T18:24:45.3Z'
+        id: 6a99bb6d4b069ed30a8c7b20
+        path: C:\e2e-files\e2e-test-file-d2a2bc765d24.csv
+        properties:
+          Name: e2e-test-file-847d330f9843.csv
+          minionId: e2e-inventory-system
+        metaDataRevision: 2
+        serviceGroup: Default
+        size: 811
+        size64: 811
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:24:45.319Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99bb6b4b069ed30a8c7b1f
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99bb6b4b069ed30a8c7b1f/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99bb6b4b069ed30a8c7b1f/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99bb6b4b069ed30a8c7b1f
+        created: '2026-09-03T18:24:43.396Z'
+        id: 6a99bb6b4b069ed30a8c7b1f
+        path: C:\e2e-files\e2e-test-file-2360db914997.xml
+        properties:
+          Name: e2e-test-file-45290579ece0.xml
+          Source: niteststand
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 586134
+        size64: 586134
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:24:43.396Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99bb644b069ed30a8c7b1e
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99bb644b069ed30a8c7b1e/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99bb644b069ed30a8c7b1e/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99bb644b069ed30a8c7b1e
+        created: '2026-09-03T18:24:36.411Z'
+        id: 6a99bb644b069ed30a8c7b1e
+        path: C:\e2e-files\e2e-test-file-b0afa3d81ec0.xml
+        properties:
+          Name: e2e-test-file-45290579ece0.xml
+          Source: niteststand
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 562507
+        size64: 562507
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:24:36.411Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99bb5f4b069ed30a8c7b1d
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99bb5f4b069ed30a8c7b1d/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99bb5f4b069ed30a8c7b1d/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99bb5f4b069ed30a8c7b1d
+        created: '2026-09-03T18:24:31.272Z'
+        id: 6a99bb5f4b069ed30a8c7b1d
+        path: C:\e2e-files\e2e-test-file-d4b851405a6e.xml
+        properties:
+          Name: e2e-test-file-45290579ece0.xml
+          Source: niteststand
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 429546
+        size64: 429546
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:24:31.272Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99bb594b069ed30a8c7b1c
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99bb594b069ed30a8c7b1c/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99bb594b069ed30a8c7b1c/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99bb594b069ed30a8c7b1c
+        created: '2026-09-03T18:24:25.282Z'
+        id: 6a99bb594b069ed30a8c7b1c
+        path: C:\e2e-files\e2e-test-file-c37acc61c996.xml
+        properties:
+          Name: e2e-test-file-45290579ece0.xml
+          Source: niteststand
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 296734
+        size64: 296734
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:24:25.282Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99bb504b069ed30a8c7b1b
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99bb504b069ed30a8c7b1b/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99bb504b069ed30a8c7b1b/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99bb504b069ed30a8c7b1b
+        created: '2026-09-03T18:24:16.007Z'
+        id: 6a99bb504b069ed30a8c7b1b
+        path: C:\e2e-files\e2e-test-file-8833f17c8278.xml
+        properties:
+          Name: e2e-test-file-45290579ece0.xml
+          Source: niteststand
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 157589
+        size64: 157589
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:24:16.007Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99bb484b069ed30a8c7b1a
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99bb484b069ed30a8c7b1a/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99bb484b069ed30a8c7b1a/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99bb484b069ed30a8c7b1a
+        created: '2026-09-03T18:24:08.025Z'
+        id: 6a99bb484b069ed30a8c7b1a
+        path: C:\e2e-files\e2e-test-file-a405be9f1ac6.xml
+        properties:
+          Name: e2e-test-file-45290579ece0.xml
+          Source: niteststand
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 133967
+        size64: 133967
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:24:08.025Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99bab34b069ed30a8c7b18
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99bab34b069ed30a8c7b18/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99bab34b069ed30a8c7b18/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99bab34b069ed30a8c7b18
+        created: '2026-09-03T18:21:39.87Z'
+        id: 6a99bab34b069ed30a8c7b18
+        path: C:\e2e-files\e2e-test-file-1afc9959016c.csv
+        properties:
+          minionId: e2e-inventory-system
+          Name: e2e-test-file-41af905ac00a.csv
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 91226
+        size64: 91226
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:21:39.87Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99bab34b069ed30a8c7b19
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99bab34b069ed30a8c7b19/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99bab34b069ed30a8c7b19/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99bab34b069ed30a8c7b19
+        created: '2026-09-03T18:21:39.868Z'
+        id: 6a99bab34b069ed30a8c7b19
+        path: C:\e2e-files\e2e-test-file-3446b0cc36dc.csv
+        properties:
+          minionId: e2e-inventory-system
+          Name: e2e-test-file-41af905ac00a.csv
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 91226
+        size64: 91226
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:21:39.868Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99bab34b069ed30a8c7b17
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99bab34b069ed30a8c7b17/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99bab34b069ed30a8c7b17/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99bab34b069ed30a8c7b17
+        created: '2026-09-03T18:21:39.745Z'
+        id: 6a99bab34b069ed30a8c7b17
+        path: C:\e2e-files\e2e-test-file-19e805c04756.csv
+        properties:
+          Name: e2e-test-file-ed93971f4cf6.csv
+          minionId: e2e-inventory-system
+        metaDataRevision: 2
+        serviceGroup: Default
+        size: 811
+        size64: 811
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:21:39.785Z'
+      totalCount: 38
+  note: VM and user metadata replaced with synthetic values.

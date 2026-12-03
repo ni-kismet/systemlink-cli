@@ -1,0 +1,280 @@
+generated:
+  uniqueId:
+  - 607f608b
+exchanges:
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: POST /nifile/v1/service-groups/Default/upload-files?workspace=b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+  body:
+    multipart:
+    - name: metadata
+      body:
+        Name: e2e-test-607f608b.txt
+    - name: file
+      filename: e2e-test-607f608b.txt
+      contentType: application/octet-stream
+      body: !file 'test_file_upload_download_delete_cycle/c090609c278e-e2e-test-607f608b.txt'
+  response:
+    status: 201
+    contentType: application/json
+    body:
+      uri: /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad
+- request: POST /nifile/v1/service-groups/Default/query-files?take=1
+  body:
+    idQuery:
+      operation: EQUAL
+      value: 6b0f22c12c6c3a6c4a5ad5ad
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      _links:
+        self:
+          href: /nifile/v1/service-groups/Default/query-files
+        search:
+          href: /nifile/v1/service-groups/Default/files
+        query:
+          href: /nifile/v1/service-groups/Default/query-files
+        upload:
+          href: /nifile/v1/service-groups/Default/upload-files
+        deleteFiles:
+          href: /nifile/v1/service-groups/Default/delete-files
+      availableFiles:
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad
+          data:
+            href: /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad
+        created: '2026-12-01T19:40:49.266Z'
+        id: 6b0f22c12c6c3a6c4a5ad5ad
+        path: C:\synthetic\FileIngestion\6b0f22c12c6c3a6c4a5ad5ad.txt
+        properties:
+          Name: e2e-test-607f608b.txt
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 83
+        size64: 83
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-12-01T19:40:49.266Z'
+      totalCount: 1
+  note: File ingestion path replaced with a synthetic path.
+- request: POST /nifile/v1/service-groups/Default/query-files?take=1
+  body:
+    idQuery:
+      operation: EQUAL
+      value: 6b0f22c12c6c3a6c4a5ad5ad
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      _links:
+        self:
+          href: /nifile/v1/service-groups/Default/query-files
+        search:
+          href: /nifile/v1/service-groups/Default/files
+        query:
+          href: /nifile/v1/service-groups/Default/query-files
+        upload:
+          href: /nifile/v1/service-groups/Default/upload-files
+        deleteFiles:
+          href: /nifile/v1/service-groups/Default/delete-files
+      availableFiles:
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad
+          data:
+            href: /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad
+        created: '2026-12-01T19:40:49.266Z'
+        id: 6b0f22c12c6c3a6c4a5ad5ad
+        path: C:\synthetic\FileIngestion\6b0f22c12c6c3a6c4a5ad5ad.txt
+        properties:
+          Name: e2e-test-607f608b.txt
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 83
+        size64: 83
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-12-01T19:40:49.266Z'
+      totalCount: 1
+  note: File ingestion path replaced with a synthetic path.
+- request: POST /nifile/v1/service-groups/Default/query-files?take=1
+  body:
+    idQuery:
+      operation: EQUAL
+      value: 6b0f22c12c6c3a6c4a5ad5ad
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      _links:
+        self:
+          href: /nifile/v1/service-groups/Default/query-files
+        search:
+          href: /nifile/v1/service-groups/Default/files
+        query:
+          href: /nifile/v1/service-groups/Default/query-files
+        upload:
+          href: /nifile/v1/service-groups/Default/upload-files
+        deleteFiles:
+          href: /nifile/v1/service-groups/Default/delete-files
+      availableFiles:
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad
+          data:
+            href: /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad
+        created: '2026-12-01T19:40:49.266Z'
+        id: 6b0f22c12c6c3a6c4a5ad5ad
+        path: C:\synthetic\FileIngestion\6b0f22c12c6c3a6c4a5ad5ad.txt
+        properties:
+          Name: e2e-test-607f608b.txt
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 83
+        size64: 83
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-12-01T19:40:49.266Z'
+      totalCount: 1
+  note: File ingestion path replaced with a synthetic path.
+- request: GET /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad/data
+  response:
+    status: 200
+    contentType: text/plain
+    body: !file 'test_file_upload_download_delete_cycle/c090609c278e-e2e-test-607f608b.txt'
+- request: POST /nifile/v1/service-groups/Default/query-files?take=1
+  body:
+    idQuery:
+      operation: EQUAL
+      value: 6b0f22c12c6c3a6c4a5ad5ad
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      _links:
+        self:
+          href: /nifile/v1/service-groups/Default/query-files
+        search:
+          href: /nifile/v1/service-groups/Default/files
+        query:
+          href: /nifile/v1/service-groups/Default/query-files
+        upload:
+          href: /nifile/v1/service-groups/Default/upload-files
+        deleteFiles:
+          href: /nifile/v1/service-groups/Default/delete-files
+      availableFiles:
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad
+          data:
+            href: /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad
+        created: '2026-12-01T19:40:49.266Z'
+        id: 6b0f22c12c6c3a6c4a5ad5ad
+        path: C:\synthetic\FileIngestion\6b0f22c12c6c3a6c4a5ad5ad.txt
+        properties:
+          Name: e2e-test-607f608b.txt
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 83
+        size64: 83
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-12-01T19:40:49.266Z'
+      totalCount: 1
+  note: File ingestion path replaced with a synthetic path.
+- request: DELETE /nifile/v1/service-groups/Default/files/6b0f22c12c6c3a6c4a5ad5ad
+  response:
+    status: 204

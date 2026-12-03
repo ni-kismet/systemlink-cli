@@ -8,6 +8,7 @@ import pytest
 
 @pytest.mark.e2e
 @pytest.mark.system
+@pytest.mark.e2e_sls_replay
 class TestSystemListE2E:
     """End-to-end tests for 'system list' command."""
 
@@ -177,6 +178,7 @@ class TestSystemGetE2E:
         assert "System Details" in result.stdout
         assert system_id in result.stdout
 
+    @pytest.mark.e2e_sls_replay
     def test_get_not_found(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test getting a nonexistent system."""
         result = cli_runner(
@@ -198,6 +200,7 @@ class TestSystemGetE2E:
 
 @pytest.mark.e2e
 @pytest.mark.system
+@pytest.mark.e2e_sls_replay
 class TestSystemSummaryE2E:
     """End-to-end tests for 'system summary' command."""
 
@@ -356,6 +359,7 @@ class TestSystemCompareE2E:
         assert "Software Comparison" in result.stdout
         assert "Asset Comparison" in result.stdout
 
+    @pytest.mark.e2e_sls_replay
     def test_compare_not_found(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test compare exits with error for nonexistent system."""
         result = cli_runner(

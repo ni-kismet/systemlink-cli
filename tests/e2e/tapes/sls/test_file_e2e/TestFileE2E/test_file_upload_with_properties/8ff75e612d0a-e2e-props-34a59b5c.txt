@@ -1,0 +1,2 @@
+E2E test file content - 34a59b5c
+This is a test file for file service E2E testing.

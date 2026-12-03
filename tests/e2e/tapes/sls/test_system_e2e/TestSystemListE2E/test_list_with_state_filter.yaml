@@ -1,0 +1,63 @@
+exchanges:
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: POST /nisysmgmt/v1/materialized/search-systems
+  body:
+    skip: 0
+    take: 5
+    projection:
+    - id
+    - alias
+    - workspace
+    - connected
+    - advancedGrains.host
+    - advancedGrains.os
+    filter: connected:"APPROVED"
+  response:
+    status: 404
+    contentType: application/json
+    body:
+      error:
+        name: Skyline.NotFound
+        code: -251038
+        message: Not found.
+        args: []
+        innerErrors: []
+- request: POST /nisysmgmt/v1/query-systems
+  body:
+    skip: 0
+    take: 5
+    filter: connected.data.state = "APPROVED"
+    projection: new(id, alias, workspace, connected.data.state as connected, grains.data.host as host,
+      grains.data.kernel as kernel)
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      count: 0
+      data: []
