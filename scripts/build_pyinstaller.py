@@ -3,6 +3,7 @@
 import os
 import subprocess
 import sys
+import sysconfig
 import tomllib
 from pathlib import Path
 
@@ -70,8 +71,12 @@ def _hidden_import_args(*modules: str) -> list[str]:
 
 def _python_abi3t_binary_args() -> list[str]:
     """Collect the Windows Python 3.15 stable ABI compatibility DLL."""
+    # Remove after locking a PyInstaller release containing pyinstaller/pyinstaller#9563.
+    if sys.platform != "win32" or sysconfig.get_config_var("Py_GIL_DISABLED"):
+        return []
+
     compat_dir = Path(sys.base_prefix) / "abi3t-compat"
-    if sys.platform != "win32" or not compat_dir.is_dir():
+    if not compat_dir.is_dir():
         return []
 
     source_file = compat_dir / "python3t.dll"

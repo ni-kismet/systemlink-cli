@@ -101,6 +101,7 @@ def test_pyinstaller_bundles_windows_abi3t_compat_dll(
     dll.touch()
     monkeypatch.setattr(build_pyinstaller.sys, "platform", "win32")
     monkeypatch.setattr(build_pyinstaller.sys, "base_prefix", str(tmp_path))
+    monkeypatch.setattr("sysconfig.get_config_var", lambda _: 0)
     monkeypatch.setattr(build_pyinstaller, "generate_version_file", lambda: "1.2.3")
     monkeypatch.chdir(tmp_path)
     commands: list[list[str]] = []
@@ -119,17 +120,25 @@ def test_pyinstaller_bundles_windows_abi3t_compat_dll(
     assert commands[1] == [str(executable), "--version"]
 
 
-@pytest.mark.parametrize("platform,compat_exists", [("linux", True), ("win32", False)])
-def test_pyinstaller_skips_absent_or_non_windows_abi3t_compat(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, platform: str, compat_exists: bool
+@pytest.mark.parametrize(
+    "platform,compat_exists,free_threaded",
+    [("linux", True, False), ("win32", False, False), ("win32", True, True)],
+)
+def test_pyinstaller_skips_unneeded_abi3t_compat(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    platform: str,
+    compat_exists: bool,
+    free_threaded: bool,
 ) -> None:
-    """Leave builds without a Windows ABI compatibility directory unchanged."""
+    """Only collect the compatibility DLL for standard Windows builds that have one."""
     if compat_exists:
         compat_dir = tmp_path / "abi3t-compat"
         compat_dir.mkdir()
         (compat_dir / "python3t.dll").touch()
     monkeypatch.setattr(build_pyinstaller.sys, "platform", platform)
     monkeypatch.setattr(build_pyinstaller.sys, "base_prefix", str(tmp_path))
+    monkeypatch.setattr("sysconfig.get_config_var", lambda _: int(free_threaded))
 
     assert build_pyinstaller._python_abi3t_binary_args() == []
 
@@ -141,6 +150,7 @@ def test_pyinstaller_rejects_incomplete_abi3t_compat_directory(
     (tmp_path / "abi3t-compat").mkdir()
     monkeypatch.setattr(build_pyinstaller.sys, "platform", "win32")
     monkeypatch.setattr(build_pyinstaller.sys, "base_prefix", str(tmp_path))
+    monkeypatch.setattr("sysconfig.get_config_var", lambda _: 0)
 
     with pytest.raises(SystemExit) as exc_info:
         build_pyinstaller._python_abi3t_binary_args()
