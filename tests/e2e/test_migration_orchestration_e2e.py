@@ -20,6 +20,7 @@ from slcli.migration.files.transfer import MIGRATED_SOURCE_ID
 from slcli.migration.files.transfer_task import transfer_files_task
 from slcli.migration.orchestration import (
     apply_saved_plan,
+    finish_plan,
     prefect_server,
     run_discovery,
     run_migration,
@@ -39,6 +40,8 @@ from slcli.migration.testmonitor.models import (
     TestMonitorMigration,
 )
 from slcli.migration.testmonitor.writer import Record, WriteResponse
+from slcli.migration.users.migration_task import migrate_users_task
+from slcli.migration.users.models import UserMigrationSelections
 from slcli.migration.workspace_client import Workspace
 from slcli.migration.workspace_task import discover_workspaces_task, synchronize_workspaces_task
 from slcli.migration.workspaces import (
@@ -68,6 +71,8 @@ class FakeSource:
 def fake_source(monkeypatch: pytest.MonkeyPatch) -> FakeSource:
     """Replace the discovery task bodies; Prefect still persists and caches them."""
     fake = FakeSource()
+    monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", lambda *_args: None)
+    monkeypatch.setattr(migrate_users_task, "fn", lambda *_args: 0)
 
     def workspaces_discovery(
         migration_id: str, source_profile: str, names: Optional[List[str]]
@@ -192,17 +197,17 @@ def test_cached_discovery_does_not_depend_on_server_history(
     assert len(fake_source.calls) == 1
 
 
-@pytest.mark.parametrize("failing_task", [None, "files", "test-monitor"])
-def test_file_and_test_monitor_migrations_run_concurrently(
+@pytest.mark.parametrize("failing_task", [None, "users", "files", "test-monitor"])
+def test_migrations_run_concurrently(
     fake_source: FakeSource,
     test_prefect_server: str,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     failing_task: Optional[str],
 ) -> None:
-    """Both tasks overlap, and either failure waits for the other task to finish."""
-    barrier = Barrier(2, timeout=30)
-    completed = Event()
+    """All tasks overlap, and failures are propagated."""
+    barrier = Barrier(3, timeout=30)
+    completed = {name: Event() for name in ("users", "files", "test-monitor")}
     mapping = WorkspaceMapping(
         workspaces=(
             MappedWorkspace(
@@ -215,24 +220,27 @@ def test_file_and_test_monitor_migrations_run_concurrently(
     )
     monkeypatch.setattr(synchronize_workspaces_task, "fn", lambda *args: mapping)
 
-    def transfer(*args: Any) -> FileTransfer:
+    def finish(name: str) -> None:
         barrier.wait()
-        if failing_task == "files":
-            raise RuntimeError("files failed")
-        if failing_task == "test-monitor":
+        if failing_task == name:
+            raise RuntimeError(f"{name} failed")
+        if failing_task is not None:
             sleep(0.5)
-        completed.set()
+        completed[name].set()
+
+    def migrate_users(*args: Any) -> int:
+        finish("users")
+        return 0
+
+    def transfer(*args: Any) -> FileTransfer:
+        finish("files")
         return FileTransfer(transferred=1)
 
     def migrate_monitor(*args: Any) -> TestMonitorMigration:
-        barrier.wait()
-        if failing_task == "test-monitor":
-            raise RuntimeError("test-monitor failed")
-        if failing_task == "files":
-            sleep(0.5)
-        completed.set()
+        finish("test-monitor")
         return TestMonitorMigration()
 
+    monkeypatch.setattr(migrate_users_task, "fn", migrate_users)
     monkeypatch.setattr(transfer_files_task, "fn", transfer)
     monkeypatch.setattr(migrate_test_monitor_task, "fn", migrate_monitor)
 
@@ -242,10 +250,44 @@ def test_file_and_test_monitor_migrations_run_concurrently(
         outcome = run_migration(run, test_prefect_server)
         assert outcome.files == FileTransfer(transferred=1)
         assert outcome.test_monitor == TestMonitorMigration()
+        assert all(event.is_set() for event in completed.values())
     else:
         with pytest.raises(RuntimeError, match=f"{failing_task} failed"):
             run_migration(run, test_prefect_server)
-    assert completed.is_set()
+
+
+def test_saved_plan_reviews_and_migrates_users_on_apply(
+    fake_source: FakeSource,
+    test_prefect_server: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Planning does not review users; applying the saved plan migrates the selection."""
+    events: List[str] = []
+    selected = UserMigrationSelections(users=[])
+
+    def review(*args: Any) -> UserMigrationSelections:
+        events.append("review")
+        return selected
+
+    def migrate_users(destination: str, users: UserMigrationSelections) -> int:
+        assert destination == "destination"
+        assert users == selected
+        events.append("users")
+        return 0
+
+    monkeypatch.setattr(synchronize_workspaces_task, "fn", lambda *args: WorkspaceMapping())
+    monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", review)
+    monkeypatch.setattr(migrate_users_task, "fn", migrate_users)
+    monkeypatch.setattr(transfer_files_task, "fn", lambda *args: FileTransfer())
+    monkeypatch.setattr(migrate_test_monitor_task, "fn", lambda *args: TestMonitorMigration())
+    run = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
+
+    finish_plan(run, test_prefect_server)
+    assert events == []
+
+    apply_saved_plan(run, test_prefect_server)
+    assert events == ["review", "users"]
 
 
 def test_file_transfer_resume_skips_files_already_on_destination(

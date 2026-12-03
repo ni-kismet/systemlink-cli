@@ -345,6 +345,13 @@ This repository is public: commit source (SLS) tapes only.
 `tests/e2e/tapes/destination/` is listed in `.gitignore`, so destination tapes
 stay local; record them yourself before replaying the destination.
 
+Workspace-mapping, Test Monitor migration, and manual workspace-creation tests
+bypass user review with an empty selection, avoiding interactive prompts and
+unrelated user grants.
+The dedicated user-migration module covers source discovery with a sanitized
+source tape (including multiple Super Users and the special `-` email account)
+and destination creation/reuse with ownership-scoped cleanup.
+
 #### Manually Test Destination Workspace Creation
 
 The Workspace API does not provide a way to delete workspaces, so to test creation of missing workspaces (without acumulating disabled workspaces over time), we have to use a temporary destination Valinor deployment that can be thrown away. These tests require an explicit opt-in (via env var) and are not run on the CI.
