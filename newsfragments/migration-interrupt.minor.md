@@ -1,0 +1,1 @@
+Pressing Ctrl+C during `slcli migrate` cancels queued tasks and waits for active batches. Press Ctrl+C again to stop immediately; in-flight destination writes may still have completed. Interrupted planning prints `plan --migration-id` so continuing it does not apply the migration. Interrupted runs exit with code 130 and print the log and continuation command.
