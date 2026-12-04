@@ -616,7 +616,7 @@ The GitHub Actions pipeline runs these E2E jobs:
 - `Native credentials` runs `poetry run pytest tests/e2e/test_credentials_e2e.py -k test_native_secure_read_logout --timeout=120 --no-cov -q` on Ubuntu, macOS, and Windows.
 
 The SLS job uses replay, while the SLE job uses
-`https://test-api.lifecyclesolutions.ni.com`. The migration job needs no SLS server: it
+`https://test-api.systemlink.ni.dev`. The migration job needs no SLS server: it
 replays the committed source tapes and runs the destination live against SLE
 with `SLCLI_E2E_SLE_API_KEY`, using the fixed migration fixture workspaces.
 
