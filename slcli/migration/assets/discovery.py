@@ -72,32 +72,46 @@ def map_systems_to_workspaces(
     }
 
 
+def _workspace(
+    record: SourceAsset,
+    location: AssetLocation,
+    workspace_names_by_id: Mapping[str, str],
+    system_workspaces: Mapping[str, str],
+) -> Optional[str]:
+    if record.workspace:
+        return workspace_names_by_id.get(record.workspace)
+    return system_workspaces.get(location.minion_id or "", DEFAULT_WORKSPACE)
+
+
 def discover_assets(
     records: Iterable[SourceAsset],
-    source_system_workspaces: Mapping[str, str],
+    workspace_names_by_id: Mapping[str, str],
+    system_workspaces: Mapping[str, str],
     selected_workspaces: Optional[Collection[str]] = None,
 ) -> AssetDiscovery:
     """Create compact asset discovery results from source Asset Service records.
 
-    The source workspace is determined from the owning system's minion ID. Assets
-    whose system is unknown fall back to Default. Assets outside the selected
-    source workspaces are counted but not retained. Assets are ordered newest-first
-    by update time, then by ID; assets without an update time are last.
-
-    Discovery uses only source state. Destination mapping and warnings are added
-    by :func:`plan_assets`.
+    An asset's source workspace is its own workspace. An asset without one is in its
+    owning system's workspace, or Default when the system is unknown. Assets outside
+    the selected source workspaces, including assets in workspaces missing from
+    ``workspace_names_by_id``, are counted but not retained. Assets are ordered
+    newest-first by update time, then by ID; assets without an update time are last.
 
     Args:
         records: Source Asset Service assets.
-        source_system_workspaces: Source workspace name by owning system minion ID.
+        workspace_names_by_id: Enabled source workspace names by ID.
+        system_workspaces: Workspace name by system minion ID, used for assets without
+            a workspace.
         selected_workspaces: Source workspace names to discover; all when None.
     """
     assets = []
     out_of_scope_count = 0
     for record in records:
         location = _location(record.location)
-        workspace = source_system_workspaces.get(location.minion_id or "", DEFAULT_WORKSPACE)
-        if selected_workspaces is not None and workspace not in selected_workspaces:
+        workspace = _workspace(record, location, workspace_names_by_id, system_workspaces)
+        if workspace is None or (
+            selected_workspaces is not None and workspace not in selected_workspaces
+        ):
             out_of_scope_count += 1
             continue
 

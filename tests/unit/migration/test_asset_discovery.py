@@ -41,7 +41,9 @@ def test_map_systems_to_workspaces_resolves_workspace_ids_to_names() -> None:
 def test_planning_maps_discovered_asset_to_destination_workspace() -> None:
     """System ownership determines source and destination workspace placement."""
     discovery = discover_assets(
-        [_asset("asset-1")], source_system_workspaces={"minion-1": "Source"}
+        [_asset("asset-1")],
+        workspace_names_by_id={},
+        system_workspaces={"minion-1": "Source"},
     )
     plan = plan_assets(
         discovery,
@@ -85,7 +87,8 @@ def test_discovery_preserves_numeric_metadata_and_external_calibration_capabilit
                 supportsExternalCalibration=True,
             )
         ],
-        source_system_workspaces={"minion-1": "Source"},
+        workspace_names_by_id={},
+        system_workspaces={"minion-1": "Source"},
     )
 
     asset = discovery.assets[0]
@@ -107,10 +110,11 @@ def test_discovery_preserves_numeric_metadata_and_external_calibration_capabilit
 
 
 def test_discovery_falls_back_to_default_for_unknown_system() -> None:
-    """Assets without a known owning system are placed in Default and not yet planned."""
+    """Assets without a workspace or known owning system are placed in Default."""
     discovery = discover_assets(
         [_asset("asset-1", minion_id="unknown", fileIds=[])],
-        source_system_workspaces={},
+        workspace_names_by_id={},
+        system_workspaces={},
     )
 
     asset = discovery.assets[0]
@@ -124,7 +128,9 @@ def test_discovery_falls_back_to_default_for_unknown_system() -> None:
 def test_planning_does_not_require_a_system_for_empty_minion_id() -> None:
     """A physical asset with no owning minion is eligible without a destination system."""
     discovery = discover_assets(
-        [_asset("asset-1", minion_id="", fileIds=[])], source_system_workspaces={}
+        [_asset("asset-1", minion_id="", fileIds=[])],
+        workspace_names_by_id={},
+        system_workspaces={},
     )
     plan = plan_assets(
         discovery,
@@ -151,7 +157,8 @@ def test_discovery_orders_assets_newest_first() -> None:
             _asset("new-b", updatedAt="2026-03-01T00:00:00Z"),
             _asset("new-a", updatedAt="2026-03-01T00:00:00Z"),
         ],
-        source_system_workspaces={"minion-1": "Source"},
+        workspace_names_by_id={},
+        system_workspaces={"minion-1": "Source"},
     )
 
     assert [asset.id for asset in discovery.assets] == ["new-a", "new-b", "old", "undated"]
@@ -161,7 +168,8 @@ def test_discovery_omits_assets_outside_selected_workspaces() -> None:
     """Selected source workspaces define the discovered asset scope."""
     discovery = discover_assets(
         [_asset("in"), _asset("out", minion_id="minion-2")],
-        source_system_workspaces={"minion-1": "Selected", "minion-2": "Other"},
+        workspace_names_by_id={},
+        system_workspaces={"minion-1": "Selected", "minion-2": "Other"},
         selected_workspaces={"Selected"},
     )
 
@@ -169,10 +177,37 @@ def test_discovery_omits_assets_outside_selected_workspaces() -> None:
     assert discovery.out_of_scope_count == 1
 
 
+def test_discovery_uses_the_asset_workspace_over_its_system() -> None:
+    """An asset's own workspace decides its scope, even when its system is elsewhere."""
+    discovery = discover_assets(
+        [_asset("in", workspace="selected-id"), _asset("out", workspace="other-id")],
+        workspace_names_by_id={"selected-id": "Selected", "other-id": "Other"},
+        system_workspaces={"minion-1": "Other"},
+        selected_workspaces={"Selected"},
+    )
+
+    assert [(asset.id, asset.workspace) for asset in discovery.assets] == [("in", "Selected")]
+    assert discovery.out_of_scope_count == 1
+
+
+def test_discovery_omits_assets_in_disabled_workspaces() -> None:
+    """An asset in an unknown or disabled workspace is out of scope, not placed in Default."""
+    discovery = discover_assets(
+        [_asset("asset-1", workspace="disabled-id")],
+        workspace_names_by_id={"default-id": "Default"},
+        system_workspaces={},
+    )
+
+    assert discovery.assets == ()
+    assert discovery.out_of_scope_count == 1
+
+
 def test_planning_excludes_assets_without_destination_workspace_mapping() -> None:
     """An unmapped source workspace excludes its assets with a reason."""
     discovery = discover_assets(
-        [_asset("asset-1")], source_system_workspaces={"minion-1": "Source"}
+        [_asset("asset-1")],
+        workspace_names_by_id={},
+        system_workspaces={"minion-1": "Source"},
     )
     plan = plan_assets(
         discovery,
@@ -190,7 +225,9 @@ def test_planning_excludes_assets_without_destination_workspace_mapping() -> Non
 def test_planning_warns_about_missing_destination_system() -> None:
     """System-located assets are still planned when their minion is not yet on the destination."""
     discovery = discover_assets(
-        [_asset("asset-1")], source_system_workspaces={"minion-1": "Source"}
+        [_asset("asset-1")],
+        workspace_names_by_id={},
+        system_workspaces={"minion-1": "Source"},
     )
     plan = plan_assets(
         discovery,
@@ -210,7 +247,8 @@ def test_planning_records_unmapped_file_links_with_cause() -> None:
     """Unmapped links are recorded, not blocking, with whether the source file still exists."""
     discovery = discover_assets(
         [_asset("asset-1", fileIds=["file-2", "file-1", "file-3"])],
-        source_system_workspaces={"minion-1": "Source"},
+        workspace_names_by_id={},
+        system_workspaces={"minion-1": "Source"},
     )
     plan = plan_assets(
         discovery,
@@ -233,7 +271,8 @@ def test_unmapped_file_ids_are_distinct_across_assets() -> None:
     """Each unmapped source file is listed once, however many assets link it."""
     discovery = discover_assets(
         [_asset("asset-1", fileIds=["file-2", "file-1"]), _asset("asset-2", fileIds=["file-2"])],
-        source_system_workspaces={"minion-1": "Source"},
+        workspace_names_by_id={},
+        system_workspaces={"minion-1": "Source"},
     )
 
     assert unmapped_file_ids(discovery, {"file-1": "destination-file-1"}) == ("file-2",)

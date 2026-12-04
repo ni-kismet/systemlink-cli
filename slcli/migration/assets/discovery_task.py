@@ -25,10 +25,7 @@ def discover_assets_task(
 ) -> AssetDiscovery:
     """Discover source assets in the discovered source workspaces.
 
-    Inputs are references, never credentials. ``migration_id`` is unused by the
-    body but scopes the cache key to one migration. Each system's workspace is
-    resolved from every enabled source workspace, so assets of systems in
-    unselected workspaces are out of scope.
+    Source systems are queried only when an asset has no workspace of its own.
 
     Args:
         migration_id: Migration that scopes the task cache key.
@@ -36,11 +33,18 @@ def discover_assets_task(
         workspaces: Discovered source workspaces.
     """
     source = resolve_migration_connection(source_profile)
+    records = list(AssetClient(source).query_assets())
+    workspace_names_by_id = {
+        workspace.id: workspace.name for workspace in workspaces.source.values()
+    }
+    system_workspaces = (
+        map_systems_to_workspaces(SystemClient(source).query_systems(), workspace_names_by_id)
+        if any(not record.workspace for record in records)
+        else {}
+    )
     return discover_assets(
-        AssetClient(source).query_assets(),
-        map_systems_to_workspaces(
-            SystemClient(source).query_systems(),
-            {workspace.id: workspace.name for workspace in workspaces.source.values()},
-        ),
+        records,
+        workspace_names_by_id,
+        system_workspaces,
         selected_workspaces=workspaces.selected,
     )

@@ -33,6 +33,8 @@ class SourceAsset(ApiModel):
     """A source Asset Service asset, limited to the fields discovery uses."""
 
     id: str
+    workspace: Optional[str] = None
+    """Workspace ID, when the source Asset Service reports one."""
     discovery_type: Optional[str] = None
     name: Optional[str] = None
     model_name: Optional[str] = None
