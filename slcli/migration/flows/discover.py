@@ -47,6 +47,7 @@ def discover_flow(
     test_monitor = discover_test_monitor_task(migration_id, source_profile, workspaces)
     assets = plan_assets_task(
         migration_id,
+        source_profile,
         destination_profile,
         discover_assets_task(migration_id, source_profile, workspaces),
         destination_names(workspaces, workspace_mappings),

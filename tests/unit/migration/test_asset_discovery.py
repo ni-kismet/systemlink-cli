@@ -5,6 +5,7 @@ from slcli.migration.assets.discovery import (
     discover_assets,
     map_systems_to_workspaces,
     plan_assets,
+    unmapped_file_ids,
 )
 from slcli.migration.system_client import System
 
@@ -47,6 +48,7 @@ def test_planning_maps_discovered_asset_to_destination_workspace() -> None:
         workspace_mappings={"Source": "Target"},
         destination_minion_ids={"minion-1"},
         destination_file_ids_by_source_id={"file-1": "destination-file-1"},
+        existing_source_file_ids=set(),
     )
 
     assert len(plan.assets) == 1
@@ -129,6 +131,7 @@ def test_planning_does_not_require_a_system_for_empty_minion_id() -> None:
         workspace_mappings={"Default": "Default"},
         destination_minion_ids=set(),
         destination_file_ids_by_source_id={},
+        existing_source_file_ids=set(),
     )
 
     asset = plan.assets[0]
@@ -176,6 +179,7 @@ def test_planning_excludes_assets_without_destination_workspace_mapping() -> Non
         workspace_mappings={},
         destination_minion_ids={"minion-1"},
         destination_file_ids_by_source_id={"file-1": "destination-file-1"},
+        existing_source_file_ids=set(),
     )
 
     asset = plan.assets[0]
@@ -193,6 +197,7 @@ def test_planning_warns_about_missing_destination_system() -> None:
         workspace_mappings={"Source": "Target"},
         destination_minion_ids=set(),
         destination_file_ids_by_source_id={"file-1": "destination-file-1"},
+        existing_source_file_ids=set(),
     )
 
     asset = plan.assets[0]
@@ -201,8 +206,8 @@ def test_planning_warns_about_missing_destination_system() -> None:
     assert asset.unmapped_file_links == ()
 
 
-def test_planning_records_unmapped_file_links() -> None:
-    """Source file links without a destination ID are recorded, not blocking."""
+def test_planning_records_unmapped_file_links_with_cause() -> None:
+    """Unmapped links are recorded, not blocking, with whether the source file still exists."""
     discovery = discover_assets(
         [_asset("asset-1", fileIds=["file-2", "file-1", "file-3"])],
         source_system_workspaces={"minion-1": "Source"},
@@ -212,10 +217,23 @@ def test_planning_records_unmapped_file_links() -> None:
         workspace_mappings={"Source": "Target"},
         destination_minion_ids={"minion-1"},
         destination_file_ids_by_source_id={"file-3": "destination-file-3"},
+        existing_source_file_ids={"file-1"},
     )
 
     asset = plan.assets[0]
     assert asset.decision == "include"
     assert asset.missing_destination_system is False
-    assert [link.file_id for link in asset.unmapped_file_links] == ["file-1", "file-2"]
-    assert all(link.cause is None for link in asset.unmapped_file_links)
+    assert [(link.file_id, link.cause) for link in asset.unmapped_file_links] == [
+        ("file-1", "workspace-not-selected"),
+        ("file-2", "source-file-missing"),
+    ]
+
+
+def test_unmapped_file_ids_are_distinct_across_assets() -> None:
+    """Each unmapped source file is listed once, however many assets link it."""
+    discovery = discover_assets(
+        [_asset("asset-1", fileIds=["file-2", "file-1"]), _asset("asset-2", fileIds=["file-2"])],
+        source_system_workspaces={"minion-1": "Source"},
+    )
+
+    assert unmapped_file_ids(discovery, {"file-1": "destination-file-1"}) == ("file-2",)
