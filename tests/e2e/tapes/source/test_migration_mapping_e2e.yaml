@@ -1,4 +1,48 @@
 exchanges:
+- request: GET /niauth/v1/auth
+  note: Sanitized authorization response from the E2E source profile.
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      policies:
+      - statements:
+        - actions: ['*']
+          resource: ['*']
+          workspace: '*'
+- request: GET /niauth/v1/auth
+  note: Duplicate authorization response for the plan preflight.
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      policies:
+      - statements:
+        - actions: ['*']
+          resource: ['*']
+          workspace: '*'
+- request: GET /niauth/v1/auth
+  note: Duplicate authorization response for the disabled-workspace test.
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      policies:
+      - statements:
+        - actions: ['*']
+          resource: ['*']
+          workspace: '*'
+- request: GET /niauth/v1/auth
+  note: Duplicate plan authorization response for the disabled-workspace test.
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      policies:
+      - statements:
+        - actions: ['*']
+          resource: ['*']
+          workspace: '*'
 - request: GET /niuser/v1/workspaces?name=e2e-slcli-migration-source
   response:
     status: 200

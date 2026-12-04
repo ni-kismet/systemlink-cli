@@ -128,7 +128,7 @@ def _plan(
     prefect_api_url: Optional[str],
 ) -> None:
     log_path = run.directory / MIGRATION_LOG
-    reused = run.plan_path.is_file()
+    reused = run.plan_complete
     with _run_log(log_path):
         plan = _execute(run, source, destination, prefect_api_url, finish_plan)
         discovery = plan.discovery
