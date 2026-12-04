@@ -14,7 +14,11 @@ from prefect.settings import (
 )
 from pydantic import ValidationError
 
-from slcli.migration.authorization import check_migration_permissions, report_permission_findings
+from slcli.migration.authorization import (
+    check_discovery_permissions,
+    check_migration_permissions,
+)
+from slcli.migration.authorization_report import report_permission_findings
 from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.flows.discover import discover_flow
 from slcli.migration.flows.migrate import MigrationOutcome, migrate_flow
@@ -151,13 +155,14 @@ def finish_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
     try:
         return _read_plan(run)
     except FileNotFoundError:
-        return run_plan(run, api_url)
+        return create_plan(run, api_url)
 
 
-def run_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
+def create_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
     """Discover all selected resources and atomically save the completed plan."""
     inputs = run.inputs
     mappings = inputs.workspace_mappings
+    _verify_source_permissions(inputs.source_profile, mappings)
     workspaces = list(mappings) if mappings is not None else None
     discovery = run_discovery(
         run, inputs.source_profile, inputs.destination_profile, workspaces, api_url
@@ -172,3 +177,9 @@ def run_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
     except OSError as exc:
         raise click.ClickException(f"Cannot save the migration plan: {exc}") from exc
     return plan
+
+
+def _verify_source_permissions(profile: str, mappings: dict[str, str] | None) -> None:
+    source = resolve_migration_connection(profile)
+    report = check_discovery_permissions(source, mappings)
+    report_permission_findings(report, "discovery")

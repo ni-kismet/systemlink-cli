@@ -80,10 +80,18 @@ def fake_source(monkeypatch: pytest.MonkeyPatch) -> FakeSource:
     )
     monkeypatch.setattr(
         orchestration,
-        "check_migration_permissions",
-        lambda *args: MigrationPermissionReport(source_can_list_all_workspaces=True),
+        "check_discovery_permissions",
+        lambda *args: MigrationPermissionReport(missing_source_workspace_read_access=True),
     )
-    monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", lambda *_args: None)
+    monkeypatch.setattr(
+        orchestration,
+        "check_migration_permissions",
+        lambda *args: MigrationPermissionReport(missing_source_workspace_read_access=True),
+    )
+    monkeypatch.setattr(
+        "slcli.migration.flows.migrate.select_users_task",
+        lambda *_args: UserMigrationSelections(users=[]),
+    )
     monkeypatch.setattr(migrate_users_task, "fn", lambda *_args: 0)
 
     def workspaces_discovery(
@@ -283,13 +291,17 @@ def test_saved_plan_reviews_and_migrates_users_on_apply(
         events.append("review")
         return selected
 
+    def synchronize(*args: Any) -> WorkspaceMapping:
+        events.append("workspaces")
+        return WorkspaceMapping()
+
     def migrate_users(destination: str, users: UserMigrationSelections) -> int:
         assert destination == "destination"
-        assert users == selected
+        assert users == UserMigrationSelections(users=[])
         events.append("users")
         return 0
 
-    monkeypatch.setattr(synchronize_workspaces_task, "fn", lambda *args: WorkspaceMapping())
+    monkeypatch.setattr(synchronize_workspaces_task, "fn", synchronize)
     monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", review)
     monkeypatch.setattr(migrate_users_task, "fn", migrate_users)
     monkeypatch.setattr(transfer_files_task, "fn", lambda *args: FileTransfer())
@@ -300,7 +312,7 @@ def test_saved_plan_reviews_and_migrates_users_on_apply(
     assert events == []
 
     apply_saved_plan(run, test_prefect_server)
-    assert events == ["review", "users"]
+    assert events == ["workspaces", "review", "users"]
 
 
 def test_file_transfer_resume_skips_files_already_on_destination(

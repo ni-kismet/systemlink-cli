@@ -1,170 +1,25 @@
 """Preflight migration permissions using each profile's effective auth context."""
 
-from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
-import click
 import requests
 
-from slcli.migration.api import REQUEST_TIMEOUT_SECONDS
+from slcli.migration.authorization_policy import (
+    available_in_any_workspace,
+    fetch_policy,
+    grants,
+    has_action,
+)
+from slcli.migration.authorization_report import (
+    MigrationPermissionReport,
+    PermissionFinding,
+    PermissionRequirement,
+)
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.state import MigrationDiscovery
+from slcli.migration.users.models import UserMigrationSelections
 from slcli.migration.workspace_client import WorkspaceClient
-from slcli.migration.workspaces import destination_names
-
-AUTH_PATH = "/niauth/v1/auth"
-
-
-@dataclass(frozen=True)
-class PermissionRequirement:
-    """One action required by a profile for an operation in a workspace."""
-
-    profile: str
-    system: str
-    workspace: str
-    workspace_id: Optional[str]
-    operation: str
-    action: str
-
-
-@dataclass(frozen=True)
-class PermissionFinding:
-    """One missing permission or a permission that could not be verified."""
-
-    requirement: PermissionRequirement
-    reason: str
-
-
-@dataclass(frozen=True)
-class MigrationPermissionReport:
-    """Permission findings and workspace-listing limitations for one migration."""
-
-    missing: Tuple[PermissionRequirement, ...] = ()
-    unverified: Tuple[PermissionFinding, ...] = ()
-    source_can_list_all_workspaces: bool = False
-
-
-def report_permission_findings(report: MigrationPermissionReport, stage: str) -> None:
-    """Display authorization findings and stop when required permissions are missing."""
-    if report.missing:
-        click.echo(f"Authorization {stage} check found missing permissions:", err=True)
-        for requirement in report.missing:
-            click.echo(
-                f"  profile={requirement.profile} system={requirement.system} "
-                f"workspace={requirement.workspace} operation={requirement.operation} "
-                f"permission={requirement.action}",
-                err=True,
-            )
-    elif not report.unverified:
-        click.echo(f"No missing permissions were found in the {stage} check.")
-
-    for finding in report.unverified:
-        requirement = finding.requirement
-        click.echo(
-            f"Warning: could not verify permissions for profile={requirement.profile} "
-            f"system={requirement.system} "
-            f"workspace={requirement.workspace} operation={requirement.operation}: "
-            f"{finding.reason}",
-            err=True,
-        )
-
-    if not report.source_can_list_all_workspaces:
-        click.echo(
-            "Warning: the source profile's access to all workspaces could not be confirmed; "
-            "there may be workspaces that are not migrated.",
-            err=True,
-        )
-    elif stage == "plan":
-        click.echo("Source workspace listing is available; selected workspaces were checked.")
-
-    if report.missing:
-        raise click.ClickException(
-            f"Migration stopped because required permissions are missing "
-            f"from the {stage} authorization check."
-        )
-
-
-def _auth_context(connection: MigrationConnection) -> Dict[str, Any]:
-    """Fetch the effective authorization context for one profile."""
-    response = connection.create_session().get(
-        f"{connection.base_url.rstrip('/')}{AUTH_PATH}",
-        timeout=REQUEST_TIMEOUT_SECONDS,
-    )
-    response.raise_for_status()
-    payload = response.json()
-    if not isinstance(payload, dict) or not isinstance(payload.get("policies"), list):
-        raise ValueError("The authorization response does not contain policy statements")
-    return payload
-
-
-def _strings(value: Any) -> Iterable[str]:
-    if isinstance(value, str):
-        yield value
-    elif isinstance(value, list):
-        yield from (item for item in value if isinstance(item, str))
-
-
-def _action_matches(granted: str, required: str) -> bool:
-    granted = granted.casefold()
-    required = required.casefold()
-    return (
-        granted in {"*", "*:*"}
-        or granted == required
-        or (granted.endswith(":*") and required.startswith(granted[:-1]))
-    )
-
-
-def _statement_grants(statement: Dict[str, Any], action: str, workspace_id: Optional[str]) -> bool:
-    granted_actions = tuple(_strings(statement.get("actions")))
-    if not any(_action_matches(granted, action) for granted in granted_actions):
-        return False
-
-    workspaces = tuple(_strings(statement.get("workspace", "*")))
-    if workspace_id is not None and not any(
-        workspace == "*" or workspace.casefold() == workspace_id.casefold()
-        for workspace in workspaces
-    ):
-        return False
-    if workspace_id is None and not any(workspace == "*" for workspace in workspaces):
-        return False
-
-    resources = tuple(_strings(statement.get("resource", "*")))
-    return not resources or "*" in resources
-
-
-def _grants(context: Dict[str, Any], action: str, workspace_id: Optional[str]) -> bool:
-    for policy in context["policies"]:
-        if not isinstance(policy, dict):
-            continue
-        statements = policy.get("statements", [])
-        if not isinstance(statements, list):
-            continue
-        if any(
-            _statement_grants(statement, action, workspace_id)
-            for statement in statements
-            if isinstance(statement, dict)
-        ):
-            return True
-    return False
-
-
-def _action_available_in_any_workspace(context: Dict[str, Any], action: str) -> bool:
-    for policy in context["policies"]:
-        if not isinstance(policy, dict):
-            continue
-        statements = policy.get("statements", [])
-        if not isinstance(statements, list):
-            continue
-        for statement in statements:
-            if not isinstance(statement, dict):
-                continue
-            actions = tuple(_strings(statement.get("actions")))
-            resources = tuple(_strings(statement.get("resource", "*")))
-            if any(_action_matches(granted, action) for granted in actions) and (
-                not resources or "*" in resources
-            ):
-                return True
-    return False
+from slcli.migration.workspaces import WorkspaceMappingError, destination_names
 
 
 def check_discovery_permissions(
@@ -187,45 +42,27 @@ def check_discovery_permissions(
             profile=source.profile_name,
             system=source.base_url,
             workspace=requirement_workspace,
-            workspace_id=None,
+            workspace_id="*",
             operation=operation,
             action=action,
+            resource=resource,
         )
-        for operation, action in (
-            ("list source workspaces", "workspace:Read"),
-            ("read Test Monitor products", "testproduct:Read"),
-            ("read Test Monitor results", "testresult:Read"),
-            ("read files", "file:Read"),
+        for operation, action, resource in (
+            ("list source workspaces", "workspace:Read", "*"),
+            ("read Test Monitor products", "testmonitor:Query", "Product"),
+            ("read Test Monitor results", "testmonitor:Query", "Result"),
+            ("read files", "file:Query", "*"),
         )
     ]
 
-    try:
-        context = _auth_context(source)
-    except (requests.RequestException, ValueError) as exc:
-        response = getattr(exc, "response", None)
-        status = f"HTTP {response.status_code}" if response is not None else type(exc).__name__
-        return MigrationPermissionReport(
-            unverified=(
-                PermissionFinding(
-                    PermissionRequirement(
-                        source.profile_name,
-                        source.base_url,
-                        requirement_workspace,
-                        None,
-                        "read effective permissions",
-                        "",
-                    ),
-                    f"Could not verify permissions ({status}).",
-                ),
-            )
-        )
+    context = fetch_policy(source)
 
     missing: List[PermissionRequirement] = []
     unverified: List[PermissionFinding] = []
     for requirement in requirements:
-        if _grants(context, requirement.action, None):
+        if grants(context, requirement.action, "*", requirement.resource):
             continue
-        if _action_available_in_any_workspace(context, requirement.action):
+        if available_in_any_workspace(context, requirement.action, requirement.resource):
             unverified.append(
                 PermissionFinding(
                     requirement,
@@ -236,11 +73,11 @@ def check_discovery_permissions(
         else:
             missing.append(requirement)
 
-    can_list_all = _grants(context, "workspace:Read", None)
+    can_list_all = grants(context, "workspace:Read", "*")
     return MigrationPermissionReport(
         missing=tuple(missing),
         unverified=tuple(unverified),
-        source_can_list_all_workspaces=can_list_all,
+        missing_source_workspace_read_access=not can_list_all,
     )
 
 
@@ -262,6 +99,7 @@ def _requirements(
         workspace_id: Optional[str],
         operation: str,
         action: str,
+        resource: str = "*",
     ) -> None:
         requirements.append(
             PermissionRequirement(
@@ -271,32 +109,76 @@ def _requirements(
                 workspace_id=workspace_id,
                 operation=operation,
                 action=action,
+                resource=resource,
             )
         )
+
+    if selected:
+        add(source, "(global)", "global", "read source users", "user:Read")
+        add(source, "(global)", "global", "read source policies", "policy:Read")
 
     for name in selected:
         source_workspace = discovery.workspaces.source[name]
         add(source, name, source_workspace.id, "read workspace resources", "workspace:Read")
-        add(source, name, source_workspace.id, "read Test Monitor products", "testproduct:Read")
-        add(source, name, source_workspace.id, "read Test Monitor results", "testresult:Read")
-        add(source, name, source_workspace.id, "read files", "file:Read")
+        add(
+            source,
+            name,
+            source_workspace.id,
+            "read Test Monitor products",
+            "testmonitor:Query",
+            "Product",
+        )
+        add(
+            source,
+            name,
+            source_workspace.id,
+            "read Test Monitor results",
+            "testmonitor:Query",
+            "Result",
+        )
+        add(source, name, source_workspace.id, "read files", "file:Query")
         if any(result.workspace == name for result in discovery.test_monitor.results):
-            add(source, name, source_workspace.id, "read Test Monitor steps", "teststep:Read")
+            add(
+                source,
+                name,
+                source_workspace.id,
+                "read Test Monitor steps",
+                "testmonitor:Query",
+                "Step",
+            )
+
+    downloads_by_workspace: Dict[str, Set[str]] = {}
+    uploads_by_workspace: Dict[str, Set[str]] = {}
+    for file in discovery.files.files:
+        downloads_by_workspace.setdefault(file.workspace, set()).add(file.name or "*")
+        uploads_by_workspace.setdefault(file.workspace, set()).add(file.name or file.id)
+    for name, resources in downloads_by_workspace.items():
+        for resource in sorted(resources):
+            add(
+                source,
+                name,
+                discovery.workspaces.source[name].id,
+                "download files",
+                "file:Download",
+                resource,
+            )
 
     if discovery.files.files:
-        add(destination, "(all)", None, "check destination file IDs", "file:Read")
+        add(destination, "(all)", "*", "check destination file IDs", "file:Query")
 
     products_by_workspace = {product.workspace for product in discovery.test_monitor.products}
     results_by_workspace = {result.workspace for result in discovery.test_monitor.results}
-    files_by_workspace = {file.workspace for file in discovery.files.files}
-
     for source_name, destination_name in target_names.items():
-        destination_id = destination_workspace_ids.get(destination_name)
+        destination_id = (
+            "*"
+            if destination_name in known_missing_destination_names
+            else destination_workspace_ids.get(destination_name)
+        )
         if destination_name in known_missing_destination_names:
             add(
                 destination,
                 destination_name,
-                None,
+                "*",
                 "create destination workspace",
                 "workspace:Create",
             )
@@ -308,38 +190,57 @@ def _requirements(
                 "read destination workspace",
                 "workspace:Read",
             )
-        if source_name in products_by_workspace:
+        if source_name in products_by_workspace or source_name in results_by_workspace:
             add(
                 destination,
                 destination_name,
                 destination_id,
                 "create Test Monitor products",
-                "testproduct:Create",
+                "testmonitor:Create",
+                "Product",
             )
         if source_name in results_by_workspace:
             add(
                 destination,
                 destination_name,
                 destination_id,
+                "query Test Monitor products",
+                "testmonitor:Query",
+                "Product",
+            )
+            add(
+                destination,
+                destination_name,
+                destination_id,
                 "create Test Monitor results",
-                "testresult:Create",
+                "testmonitor:Create",
+                "Result",
             )
             add(
                 destination,
                 destination_name,
                 destination_id,
                 "complete Test Monitor results",
-                "testresult:Update",
+                "testmonitor:Update",
+                "Result",
             )
             add(
                 destination,
                 destination_name,
                 destination_id,
                 "create Test Monitor steps",
-                "teststep:Create",
+                "testmonitor:Create",
+                "Step",
             )
-        if source_name in files_by_workspace:
-            add(destination, destination_name, destination_id, "upload files", "file:Create")
+        for resource in sorted(uploads_by_workspace.get(source_name, set())):
+            add(
+                destination,
+                destination_name,
+                destination_id,
+                "upload files",
+                "file:Upload",
+                resource,
+            )
 
     return requirements
 
@@ -350,41 +251,55 @@ def check_migration_permissions(
     discovery: MigrationDiscovery,
     workspace_mappings: Optional[Dict[str, str]],
 ) -> MigrationPermissionReport:
-    """Check policy actions required by the discovered migration before writes.
-
-    The authorization endpoint can be unavailable on some deployments. Such
-    failures are returned as unverified findings; API authorization remains
-    authoritative when migration proceeds.
-    """
-    contexts: Dict[str, Dict[str, Any]] = {}
-    unverified: List[PermissionFinding] = []
-    for connection in (source, destination):
-        requirement = PermissionRequirement(
-            profile=connection.profile_name,
-            system=connection.base_url,
-            workspace="(all)",
-            workspace_id=None,
-            operation="read effective permissions",
-            action="",
-        )
-        try:
-            contexts[connection.profile_name] = _auth_context(connection)
-        except (requests.RequestException, ValueError) as exc:
-            response = getattr(exc, "response", None)
-            status = f"HTTP {response.status_code}" if response is not None else type(exc).__name__
-            unverified.append(
-                PermissionFinding(requirement, f"Could not verify permissions ({status}).")
-            )
-
+    """Check policy actions required by the discovered migration before writes."""
+    contexts = {
+        connection.profile_name: fetch_policy(connection) for connection in (source, destination)
+    }
     target_names = destination_names(discovery.workspaces, workspace_mappings)
+    destination_context = contexts[destination.profile_name]
+    scopes, unverified = _destination_scopes(
+        destination, target_names.values(), destination_context
+    )
+    destination_workspace_ids = {
+        name: workspace for name, workspace in scopes.items() if workspace not in (None, "*")
+    }
+    known_missing_destination_names = {
+        name for name, workspace in scopes.items() if workspace == "*"
+    }
+    requirements = _requirements(
+        source,
+        destination,
+        discovery,
+        workspace_mappings,
+        destination_workspace_ids,
+        known_missing_destination_names,
+    )
+    missing, unresolved = _evaluate(requirements, contexts)
+    unverified.extend(unresolved)
+    source_context = contexts[source.profile_name]
+    can_list_all = grants(source_context, "workspace:Read", "*")
+    return MigrationPermissionReport(
+        missing=tuple(missing),
+        unverified=tuple(unverified),
+        missing_source_workspace_read_access=not can_list_all,
+    )
+
+
+def _destination_scopes(
+    destination: MigrationConnection,
+    names: Iterable[str],
+    context: Dict[str, Any],
+) -> Tuple[Dict[str, Optional[str]], List[PermissionFinding]]:
+    target_destination_names = set(names)
+    unverified: List[PermissionFinding] = []
     destination_workspace_ids: Dict[str, str] = {}
     destination_lookup_succeeded = True
     try:
-        names = target_names.values()
-        destination_workspace_ids = {
-            workspace.name: workspace.id
-            for workspace in WorkspaceClient(destination).find_workspaces(names)
-        }
+        workspaces = list(WorkspaceClient(destination).find_workspaces(target_destination_names))
+        disabled = sorted(workspace.name for workspace in workspaces if not workspace.enabled)
+        if disabled:
+            raise WorkspaceMappingError(disabled_destination=disabled)
+        destination_workspace_ids = {workspace.name: workspace.id for workspace in workspaces}
     except requests.RequestException as exc:
         destination_lookup_succeeded = False
         response = getattr(exc, "response", None)
@@ -395,7 +310,7 @@ def check_migration_permissions(
                     destination.profile_name,
                     destination.base_url,
                     "(all)",
-                    None,
+                    "*",
                     "list destination workspaces",
                     "workspace:Read",
                 ),
@@ -403,11 +318,7 @@ def check_migration_permissions(
             )
         )
 
-    destination_context = contexts.get(destination.profile_name)
-    destination_can_list_all = destination_context is not None and _grants(
-        destination_context, "workspace:Read", None
-    )
-    target_destination_names = set(target_names.values())
+    destination_can_list_all = grants(context, "workspace:Read", "*")
     if destination_lookup_succeeded and not destination_can_list_all:
         unknown_names = target_destination_names.difference(destination_workspace_ids)
         if unknown_names:
@@ -425,30 +336,23 @@ def check_migration_permissions(
                     "inaccessible workspaces rather than missing ones.",
                 )
             )
-    known_missing_destination_names = (
-        target_destination_names.difference(destination_workspace_ids)
-        if destination_lookup_succeeded and destination_can_list_all
-        else set()
-    )
-    requirements = _requirements(
-        source,
-        destination,
-        discovery,
-        workspace_mappings,
-        destination_workspace_ids,
-        known_missing_destination_names,
-    )
+    scopes: Dict[str, Optional[str]] = dict(destination_workspace_ids)
+    for name in target_destination_names.difference(destination_workspace_ids):
+        scopes[name] = "*" if destination_lookup_succeeded and destination_can_list_all else None
+    return scopes, unverified
+
+
+def _evaluate(
+    requirements: Iterable[PermissionRequirement],
+    contexts: Dict[str, Dict[str, Any]],
+) -> Tuple[List[PermissionRequirement], List[PermissionFinding]]:
     missing: List[PermissionRequirement] = []
+    unverified: List[PermissionFinding] = []
     for requirement in requirements:
-        context = contexts.get(requirement.profile)
-        if context is None:
-            continue
-        if (
-            requirement.profile == destination.profile_name
-            and requirement.workspace_id is None
-            and requirement.action not in {"workspace:Create", "file:Read"}
-            and not _grants(context, requirement.action, None)
-        ):
+        context = contexts[requirement.profile]
+        if requirement.workspace_id is None:
+            if grants(context, requirement.action, "*", requirement.resource):
+                continue
             unverified.append(
                 PermissionFinding(
                     requirement,
@@ -456,13 +360,78 @@ def check_migration_permissions(
                 )
             )
             continue
-        if not _grants(context, requirement.action, requirement.workspace_id):
+        if not grants(context, requirement.action, requirement.workspace_id, requirement.resource):
             missing.append(requirement)
 
-    source_context = contexts.get(source.profile_name)
-    can_list_all = source_context is not None and _grants(source_context, "workspace:Read", None)
+    return missing, unverified
+
+
+def check_user_migration_permissions(
+    destination: MigrationConnection,
+    selections: UserMigrationSelections,
+) -> MigrationPermissionReport:
+    """Check selected user operations before creating users or workspace grants."""
+    if not selections.users:
+        return MigrationPermissionReport()
+
+    context = fetch_policy(destination)
+    workspaces = {
+        workspace.destination_id: workspace
+        for user in selections.users
+        for workspace in user.workspaces
+    }
+    requirements = [
+        PermissionRequirement(
+            destination.profile_name, destination.base_url, "(global)", "global", operation, action
+        )
+        for operation, action in (
+            ("read destination users", "user:Read"),
+            ("read destination policies", "policy:Read"),
+            ("read destination policy templates", "policy-template:Read"),
+            ("create destination users", "user:Create"),
+        )
+    ]
+    for workspace in workspaces.values():
+        for operation, action in (
+            ("read user workspace grants", "auth-mapping:Read"),
+            ("create user workspace grants", "auth-mapping:Create"),
+        ):
+            requirements.append(
+                PermissionRequirement(
+                    destination.profile_name,
+                    destination.base_url,
+                    workspace.destination_name,
+                    workspace.destination_id,
+                    operation,
+                    action,
+                    "user-id",
+                )
+            )
+    if not workspaces and not has_action(context, "auth-mapping:Read"):
+        requirements.append(
+            PermissionRequirement(
+                destination.profile_name,
+                destination.base_url,
+                "(all)",
+                "*",
+                "read user workspace grants",
+                "auth-mapping:Read",
+            )
+        )
+    if not workspaces and not available_in_any_workspace(context, "auth-mapping:Create", "user-id"):
+        requirements.append(
+            PermissionRequirement(
+                destination.profile_name,
+                destination.base_url,
+                "(all)",
+                "*",
+                "create user workspace grants",
+                "auth-mapping:Create",
+                "user-id",
+            )
+        )
+    missing, unverified = _evaluate(requirements, {destination.profile_name: context})
     return MigrationPermissionReport(
         missing=tuple(missing),
         unverified=tuple(unverified),
-        source_can_list_all_workspaces=can_list_all,
     )

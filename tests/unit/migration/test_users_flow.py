@@ -7,17 +7,21 @@ from unittest.mock import MagicMock
 import click
 import pytest
 
+from slcli.migration.authorization_report import MigrationPermissionReport, PermissionRequirement
+from slcli.migration.connection import MigrationConnection
 from slcli.migration.files.models import FileDiscovery, FileTransfer
 from slcli.migration.flows.migrate import migrate_flow as migration_flow
 from slcli.migration.state import MigrationDiscovery
 from slcli.migration.testmonitor.models import TestMonitorDiscovery, TestMonitorMigration
-from slcli.migration.workspaces import DiscoveredWorkspaces, WorkspaceMapping
+from slcli.migration.users.models import UserMigrationSelections, UserToMigrate
+from slcli.migration.workspace_client import Workspace
+from slcli.migration.workspaces import DiscoveredWorkspaces, WorkspaceMapping, discover_workspaces
 from tests.unit.migration.users_test_helpers import (
     FakeClient,
     make_mapping,
-    patch_clients,
     make_policies,
     make_source_user,
+    patch_clients,
     prefect_results as _prefect_results,
 )
 
@@ -45,9 +49,9 @@ def test_flow_reviews_users_after_workspace_synchronization(
         events.append("workspaces")
         return WorkspaceMapping()
 
-    def review_users(*_args: object) -> str:
+    def review_users(*_args: object) -> UserMigrationSelections:
         events.append("review")
-        return "review"
+        return UserMigrationSelections(users=[])
 
     class _UsersTask:
         def submit(self, *_args: object) -> MagicMock:
@@ -84,9 +88,8 @@ def test_flow_does_not_start_migrations_if_review_aborts(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """An aborted review leaves all three migrations unstarted."""
-    monkeypatch.setattr(
-        "slcli.migration.flows.migrate.synchronize_workspaces_task", lambda *_args: make_mapping()
-    )
+    synchronize = MagicMock(return_value=make_mapping())
+    monkeypatch.setattr("slcli.migration.flows.migrate.synchronize_workspaces_task", synchronize)
     review = MagicMock(side_effect=click.Abort())
     users, files, test_monitor = MagicMock(), MagicMock(), MagicMock()
     monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", review)
@@ -103,8 +106,147 @@ def test_flow_does_not_start_migrations_if_review_aborts(
         migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery)
 
     users.submit.assert_not_called()
+    synchronize.assert_called_once()
     files.submit.assert_not_called()
     test_monitor.submit.assert_not_called()
+
+
+def test_missing_selected_user_permission_stops_after_workspace_synchronization(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A selected user's missing grant stops resource migrations after synchronization."""
+    plan_workspace = make_mapping().workspaces[0]
+    review = UserMigrationSelections(
+        users=[UserToMigrate(user=make_source_user(), workspaces=(plan_workspace,))]
+    )
+    missing = PermissionRequirement(
+        "destination",
+        "https://destination",
+        "Lab1",
+        "destination-lab1",
+        "create user workspace grants",
+        "auth-mapping:Create",
+        "user-id",
+    )
+    monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", lambda *_args: review)
+    monkeypatch.setattr(
+        "slcli.migration.flows.migrate.resolve_migration_connection",
+        lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
+    )
+    monkeypatch.setattr(
+        "slcli.migration.flows.migrate.check_user_migration_permissions",
+        lambda *_args: MigrationPermissionReport(missing=(missing,)),
+    )
+    synchronize = MagicMock(return_value=make_mapping())
+    monkeypatch.setattr("slcli.migration.flows.migrate.synchronize_workspaces_task", synchronize)
+    users, files, test_monitor = MagicMock(), MagicMock(), MagicMock()
+    monkeypatch.setattr("slcli.migration.flows.migrate.migrate_users_task", users)
+    monkeypatch.setattr("slcli.migration.flows.migrate.transfer_files_task", files)
+    monkeypatch.setattr("slcli.migration.flows.migrate.migrate_test_monitor_task", test_monitor)
+    discovery = MigrationDiscovery(
+        workspaces=DiscoveredWorkspaces(),
+        files=FileDiscovery(),
+        test_monitor=TestMonitorDiscovery(),
+    )
+
+    with pytest.raises(click.ClickException, match="required permissions are missing"):
+        migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery)
+
+    synchronize.assert_called_once()
+    users.submit.assert_not_called()
+    files.submit.assert_not_called()
+    test_monitor.submit.assert_not_called()
+
+
+def test_resume_after_missing_user_permissions_reuses_workspaces_and_review(
+    monkeypatch: pytest.MonkeyPatch, prefect_results: None
+) -> None:
+    """A permission failure leaves workspaces in place and preserves the user review."""
+    source = FakeClient([make_source_user()], make_policies())
+    destination = FakeClient([])
+    patch_clients(monkeypatch, source, destination, ["source-user"])
+    created: List[str] = []
+    existing: List[Workspace] = []
+
+    class WorkspaceClient:
+        def __init__(self, _connection: MigrationConnection) -> None:
+            pass
+
+        def find_workspaces(self, names: object) -> List[Workspace]:
+            return existing
+
+        def create_workspace(self, name: str) -> Workspace:
+            created.append(name)
+            workspace = Workspace(id=f"destination-{name}", name=name)
+            existing.append(workspace)
+            return workspace
+
+    monkeypatch.setattr("slcli.migration.workspace_task.WorkspaceClient", WorkspaceClient)
+    monkeypatch.setattr(
+        "slcli.migration.workspace_task.resolve_migration_connection",
+        lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
+    )
+    monkeypatch.setattr(
+        "slcli.migration.flows.migrate.resolve_migration_connection",
+        lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
+    )
+    missing = PermissionRequirement(
+        "destination",
+        "https://destination",
+        "Lab1",
+        "destination-Lab1",
+        "create user workspace grants",
+        "auth-mapping:Create",
+        "user-id",
+    )
+    check = MagicMock(
+        side_effect=[
+            MigrationPermissionReport(missing=(missing,)),
+            MigrationPermissionReport(),
+        ]
+    )
+    monkeypatch.setattr("slcli.migration.flows.migrate.check_user_migration_permissions", check)
+    file_future = MagicMock()
+    file_future.result.return_value = FileTransfer()
+    test_future = MagicMock()
+    test_future.result.return_value = TestMonitorMigration()
+    monkeypatch.setattr(
+        "slcli.migration.flows.migrate.transfer_files_task",
+        SimpleNamespace(submit=lambda *_: file_future),
+    )
+    monkeypatch.setattr(
+        "slcli.migration.flows.migrate.migrate_test_monitor_task",
+        SimpleNamespace(submit=lambda *_: test_future),
+    )
+    discovery = MigrationDiscovery(
+        workspaces=discover_workspaces(
+            [Workspace(id="source-lab1", name="Lab1"), Workspace(id="source-lab2", name="Lab2")],
+            None,
+        ),
+        files=FileDiscovery(),
+        test_monitor=TestMonitorDiscovery(),
+    )
+
+    def apply() -> None:
+        migration_flow("migration", "source", "destination", None, 10, 10, discovery)
+
+    with pytest.raises(click.ClickException, match="required permissions are missing"):
+        apply()
+    assert created == ["Lab1", "Lab2"]
+    assert destination.created_users == []
+    assert destination.created_mappings == []
+
+    def unexpected(*_args: object, **_kwargs: object) -> None:
+        pytest.fail("A completed user review must not be repeated")
+
+    monkeypatch.setattr("slcli.migration.users.select_task.select_users", unexpected)
+    apply()
+
+    assert created == ["Lab1", "Lab2"]
+    assert check.call_count == 2
+    assert source.user_query_options == [False]
+    assert len(destination.created_users) == 1
+    assert len(destination.created_mappings) == 2
 
 
 def test_flow_reports_first_failure_without_joining_later_migrations(
@@ -114,7 +256,10 @@ def test_flow_reports_first_failure_without_joining_later_migrations(
     monkeypatch.setattr(
         "slcli.migration.flows.migrate.synchronize_workspaces_task", lambda *_args: make_mapping()
     )
-    monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", lambda *_args: "review")
+    monkeypatch.setattr(
+        "slcli.migration.flows.migrate.select_users_task",
+        lambda *_args: UserMigrationSelections(users=[]),
+    )
     users, files, test_monitor = MagicMock(), MagicMock(), MagicMock()
     users.state.is_completed.return_value = False
     users.state.message = "users failed"
@@ -167,8 +312,19 @@ def test_flow_resume_after_resource_failure_keeps_user_review(
     monkeypatch.setattr(
         "slcli.migration.flows.migrate.synchronize_workspaces_task", lambda *_args: make_mapping()
     )
+    monkeypatch.setattr(
+        "slcli.migration.flows.migrate.resolve_migration_connection",
+        lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
+    )
+    monkeypatch.setattr(
+        "slcli.migration.flows.migrate.check_user_migration_permissions",
+        lambda *_args: MigrationPermissionReport(),
+    )
     discovery = MigrationDiscovery(
-        workspaces=DiscoveredWorkspaces(),
+        workspaces=discover_workspaces(
+            [Workspace(id="source-lab1", name="Lab1"), Workspace(id="source-lab2", name="Lab2")],
+            None,
+        ),
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
     )
@@ -195,7 +351,7 @@ def test_flow_resume_after_resource_failure_keeps_user_review(
             "migration",
             "source",
             "destination",
-            None,
+            {"Lab2": "New Lab2"},
             10,
             10,
             discovery,

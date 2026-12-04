@@ -7,6 +7,9 @@ import click
 from prefect import flow
 from pydantic import ConfigDict
 
+from slcli.migration.authorization import check_user_migration_permissions
+from slcli.migration.authorization_report import report_permission_findings
+from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.files.models import FileTransfer
 from slcli.migration.files.transfer_task import transfer_files_task
 from slcli.migration.flows.service import migration_task_runner
@@ -15,6 +18,7 @@ from slcli.migration.state import MigrationDiscovery
 from slcli.migration.testmonitor.migration_task import migrate_test_monitor_task
 from slcli.migration.testmonitor.models import TestMonitorMigration
 from slcli.migration.users.migration_task import migrate_users_task
+from slcli.migration.users.models import UserMigrationSelections
 from slcli.migration.users.select_task import select_users_task
 from slcli.migration.workspace_task import synchronize_workspaces_task
 from slcli.migration.workspaces import WorkspaceMapping
@@ -61,9 +65,6 @@ def migrate_flow(
 ) -> MigrationOutcome:
     """Apply previously discovered resources to the destination.
 
-    Interactive user review/selection follows workspace synchronization, then all other migrations
-    run in parallel.
-
     Args:
         migration_id: Migration that scopes task cache keys.
         source_profile: Name of the source profile.
@@ -80,6 +81,7 @@ def migrate_flow(
         migration_id, destination_profile, discovery.workspaces, workspace_mappings
     )
     selected_users = select_users_task(source_profile, mapping)
+    _verify_user_migration_permissions(destination_profile, selected_users)
     users_future = migrate_users_task.submit(destination_profile, selected_users)
     files_future = transfer_files_task.submit(
         migration_id, source_profile, destination_profile, discovery.files, mapping
@@ -108,6 +110,13 @@ def migrate_flow(
         test_monitor=test_monitor_result,
         files=files,
     )
+
+
+def _verify_user_migration_permissions(profile: str, selected_users: UserMigrationSelections) -> None:
+    if selected_users.users:
+        destination = resolve_migration_connection(profile)
+        report = check_user_migration_permissions(destination, selected_users)
+        report_permission_findings(report, "user")
 
 
 def join(label: str, future: Any) -> Any:

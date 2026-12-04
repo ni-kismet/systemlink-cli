@@ -21,7 +21,10 @@ from slcli.migration import command, orchestration, trust
 from slcli.migration.authorization import (
     MigrationPermissionReport,
     PermissionRequirement,
+    check_discovery_permissions,
+    check_migration_permissions,
 )
+from slcli.migration.connection import MigrationConnection
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileTransfer
 from slcli.migration.flows.discover import MigrationDiscovery
 from slcli.migration.flows.migrate import MigrationOutcome
@@ -171,14 +174,14 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
         )
 
     monkeypatch.setattr(
-        command,
+        orchestration,
         "check_discovery_permissions",
-        lambda *args: MigrationPermissionReport(source_can_list_all_workspaces=True),
+        lambda *args: MigrationPermissionReport(),
     )
     monkeypatch.setattr(
         orchestration,
         "check_migration_permissions",
-        lambda *args: MigrationPermissionReport(source_can_list_all_workspaces=True),
+        lambda *args: MigrationPermissionReport(),
     )
     monkeypatch.setattr(command, "prefect_server", prefect_server)
     monkeypatch.setattr(command, "run_migration", run_migration)
@@ -200,16 +203,14 @@ def test_missing_permissions_stop_before_migration(
         action="file:Create",
     )
     monkeypatch.setattr(
-        command,
+        orchestration,
         "check_discovery_permissions",
-        lambda *args: MigrationPermissionReport(source_can_list_all_workspaces=True),
+        lambda *args: MigrationPermissionReport(),
     )
     monkeypatch.setattr(
         orchestration,
         "check_migration_permissions",
-        lambda *args: MigrationPermissionReport(
-            missing=(missing,), source_can_list_all_workspaces=True
-        ),
+        lambda *args: MigrationPermissionReport(missing=(missing,)),
     )
     monkeypatch.setattr(command, "is_interactive_environment", lambda: True, raising=False)
     confirm = MagicMock(return_value=MagicMock(ask=MagicMock(return_value=True)))
@@ -247,21 +248,26 @@ def test_missing_source_read_permission_stops_before_discovery(
         operation="read files",
         action="file:Read",
     )
-    monkeypatch.setattr(
-        command,
-        "check_discovery_permissions",
-        lambda *args: MigrationPermissionReport(
-            missing=(missing,), source_can_list_all_workspaces=True
-        ),
+    check = MagicMock(
+        return_value=MigrationPermissionReport(missing=(missing,))
     )
+    monkeypatch.setattr(orchestration, "check_discovery_permissions", check)
     monkeypatch.setattr(command, "is_interactive_environment", lambda: True, raising=False)
     confirm = MagicMock(return_value=MagicMock(ask=MagicMock(return_value=True)))
     monkeypatch.setattr(questionary, "confirm", confirm)
-    prefect_server = MagicMock()
-    monkeypatch.setattr(command, "prefect_server", prefect_server)
+    monkeypatch.setattr(command, "run_migration", orchestration.run_migration)
+    monkeypatch.setattr(command, "finish_plan", orchestration.finish_plan)
+    discover = MagicMock()
+    monkeypatch.setattr(orchestration, "run_discovery", discover)
 
     result = _migrate(
-        subcommand, "--source-profile", "source", "--destination-profile", "destination"
+        subcommand,
+        "--source-profile",
+        "source",
+        "--destination-profile",
+        "destination",
+        "--workspace-mappings",
+        "Lab:Dest",
     )
 
     assert result.exit_code == 1
@@ -269,8 +275,58 @@ def test_missing_source_read_permission_stops_before_discovery(
     assert "before discovery" in result.output
     assert "Migration stopped because required permissions are missing" in result.output
     confirm.assert_not_called()
-    prefect_server.assert_not_called()
+    discover.assert_not_called()
+    assert check.call_args.args[0].profile_name == "source"
+    assert check.call_args.args[1] == {"Lab": "Dest"}
     assert fake_discovery.calls == []
+
+
+@pytest.mark.parametrize("subcommand", ["plan", "apply"])
+def test_authorization_lookup_failure_stops_migration(
+    fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch, subcommand: str
+) -> None:
+    """Authorization failures stop discovery or writes and identify the affected profile."""
+    run = create_migration_run("source", "destination", None, fake_discovery.state_root, **SERVERS)
+    failing_profile = "source" if subcommand == "plan" else "destination"
+    if subcommand == "apply":
+        run.write_plan(
+            MigrationPlan(
+                migration_id=run.migration_id,
+                discovery=MigrationDiscovery(
+                    workspaces=discover_workspaces(_named(["Lab"]), None),
+                    files=FileDiscovery(),
+                    test_monitor=TestMonitorDiscovery(),
+                ),
+            )
+        )
+    monkeypatch.setattr(command, "finish_plan", orchestration.finish_plan)
+    monkeypatch.setattr(command, "apply_saved_plan", orchestration.apply_saved_plan)
+    monkeypatch.setattr(orchestration, "check_discovery_permissions", check_discovery_permissions)
+    monkeypatch.setattr(orchestration, "check_migration_permissions", check_migration_permissions)
+    discover = MagicMock()
+    migrate_flow = MagicMock()
+    monkeypatch.setattr(orchestration, "run_discovery", discover)
+    monkeypatch.setattr(orchestration, "migrate_flow", migrate_flow)
+
+    def get(url: str, **kwargs: object) -> requests.Response:
+        assert url.endswith("/niauth/v1/auth")
+        response = requests.Response()
+        response.status_code = 403 if url.startswith(f"https://{failing_profile}/") else 200
+        response._content = b'{"policies":[]}'
+        response.url = url
+        return response
+
+    session = MagicMock()
+    session.get.side_effect = get
+    monkeypatch.setattr(MigrationConnection, "create_session", lambda self, query_paths=(): session)
+
+    result = _migrate(subcommand, "--migration-id", run.migration_id)
+
+    assert result.exit_code == 1
+    assert f"profile '{failing_profile}'" in result.output
+    assert "HTTP 403" in result.output
+    discover.assert_not_called()
+    migrate_flow.assert_not_called()
 
 
 def test_unknown_mapped_workspace_fails_discovery(fake_discovery: FakeDiscovery) -> None:
@@ -787,7 +843,7 @@ def fake_plan(fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch) ->
     calls: List[str] = []
 
     def finish_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
-        if run.plan_path.is_file():
+        if run.plan_complete:
             return run.read_plan()
         calls.append("plan")
         plan = MigrationPlan(
@@ -880,16 +936,14 @@ def test_saved_plan_checks_permissions_before_writes_without_rediscovery(
     assert planned.exit_code == 0, planned.output
     [run] = fake_discovery.runs()
     discovery_check = MagicMock(side_effect=AssertionError("unexpected discovery check"))
-    monkeypatch.setattr(command, "check_discovery_permissions", discovery_check)
+    monkeypatch.setattr(orchestration, "check_discovery_permissions", discovery_check)
     missing = PermissionRequirement(
         "destination", "https://destination", "Lab", "Lab-id", "upload files", "file:Create"
     )
     monkeypatch.setattr(
         orchestration,
         "check_migration_permissions",
-        lambda *args: MigrationPermissionReport(
-            missing=(missing,), source_can_list_all_workspaces=True
-        ),
+        lambda *args: MigrationPermissionReport(missing=(missing,)),
     )
     monkeypatch.setattr(command, "run_migration", orchestration.run_migration)
     monkeypatch.setattr(command, "apply_saved_plan", orchestration.apply_saved_plan)
@@ -927,9 +981,7 @@ def test_orchestration_checks_plan_before_writes(
     monkeypatch.setattr(
         orchestration,
         "check_migration_permissions",
-        lambda *args: MigrationPermissionReport(
-            missing=(missing,), source_can_list_all_workspaces=True
-        ),
+        lambda *args: MigrationPermissionReport(missing=(missing,)),
     )
     migrate_flow = MagicMock()
     monkeypatch.setattr(orchestration, "migrate_flow", migrate_flow)

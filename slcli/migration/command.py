@@ -12,10 +12,6 @@ import requests
 from pydantic import ValidationError
 
 from slcli._version import __version__
-from slcli.migration.authorization import (
-    check_discovery_permissions,
-    report_permission_findings,
-)
 from slcli.migration.connection import (
     MigrationConnection,
     migration_base_url,
@@ -33,7 +29,6 @@ from slcli.migration.state import (
     DEFAULT_PRODUCT_BATCH_SIZE,
     DEFAULT_RESULT_BATCH_SIZE,
     MigrationRun,
-    RunInputs,
     create_migration_run,
     open_migration_run,
 )
@@ -76,7 +71,7 @@ def start_migration(
         product_batch_size,
         result_batch_size,
     )
-    _apply(run, source, destination, prefect_api_url, run_migration, may_discover=True)
+    _apply(run, source, destination, prefect_api_url, run_migration)
 
 
 def plan_migration(
@@ -105,7 +100,7 @@ def apply_migration(migration_id: str, prefect_api_url: Optional[str]) -> None:
     _verify_servers(run)
     inputs = run.inputs
     source, destination = _connections(inputs.source_profile, inputs.destination_profile)
-    _apply(run, source, destination, prefect_api_url, apply_saved_plan, may_discover=False)
+    _apply(run, source, destination, prefect_api_url, apply_saved_plan)
 
 
 def continue_migration(migration_id: str, prefect_api_url: Optional[str]) -> None:
@@ -114,7 +109,7 @@ def continue_migration(migration_id: str, prefect_api_url: Optional[str]) -> Non
     _verify_servers(run)
     inputs = run.inputs
     source, destination = _connections(inputs.source_profile, inputs.destination_profile)
-    _apply(run, source, destination, prefect_api_url, run_migration, may_discover=True)
+    _apply(run, source, destination, prefect_api_url, run_migration)
 
 
 def continue_plan(migration_id: str, prefect_api_url: Optional[str]) -> None:
@@ -133,9 +128,9 @@ def _plan(
     prefect_api_url: Optional[str],
 ) -> None:
     log_path = run.directory / MIGRATION_LOG
-    reused = run.plan_path.is_file()
+    reused = run.plan_complete
     with _run_log(log_path):
-        plan = _execute(run, source, destination, prefect_api_url, finish_plan, may_discover=True)
+        plan = _execute(run, source, destination, prefect_api_url, finish_plan)
         discovery = plan.discovery
         status = "Plan reused" if reused else "Plan saved"
         _logger.info(
@@ -262,7 +257,6 @@ def _execute(
     destination: MigrationConnection,
     prefect_api_url: Optional[str],
     work: Callable[[MigrationRun, str], _T],
-    may_discover: bool,
 ) -> _T:
     """Run ``work`` on a Prefect server, logging inputs and translating failures."""
     inputs = run.inputs
@@ -287,8 +281,6 @@ def _execute(
     )
     log_path = run.directory / MIGRATION_LOG
     try:
-        if may_discover and not run.plan_path.is_file():
-            _preflight_discovery_permissions(source, inputs)
         with prefect_server(run, prefect_api_url) as api_url:
             return work(run, api_url)
     except WorkspaceMappingError as exc:
@@ -309,11 +301,10 @@ def _apply(
     destination: MigrationConnection,
     prefect_api_url: Optional[str],
     work: Callable[[MigrationRun, str], MigrationOutcome],
-    may_discover: bool,
 ) -> None:
     log_path = run.directory / MIGRATION_LOG
     with _run_log(log_path):
-        outcome = _execute(run, source, destination, prefect_api_url, work, may_discover)
+        outcome = _execute(run, source, destination, prefect_api_url, work)
         _logger.info(
             "Workspace mapping: %s",
             [
@@ -348,10 +339,3 @@ def _apply(
 def _log_failure(exc: BaseException, log_path: Path) -> None:
     _logger.error("Migration failed: %s: %s", type(exc).__name__, exc)
     click.echo(f"Log: {log_path}", err=True)
-
-
-def _preflight_discovery_permissions(source: MigrationConnection, metadata: RunInputs) -> None:
-    """Check baseline source reads before attempting workspace and resource discovery."""
-    click.echo("Checking source permissions before discovery.")
-    report = check_discovery_permissions(source, metadata.workspace_mappings)
-    report_permission_findings(report, "discovery")
