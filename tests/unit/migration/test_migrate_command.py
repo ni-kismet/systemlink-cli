@@ -17,6 +17,7 @@ from click.testing import CliRunner, Result
 from slcli import migrate_click
 from slcli.migrate_click import register_migrate_command
 from slcli.migration import command, trust
+from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileTransfer
 from slcli.migration.flows.discover import MigrationDiscovery
 from slcli.migration.flows.migrate import MigrationOutcome
@@ -159,9 +160,11 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
                 workspaces=discovered,
                 files=fake.files_outcome,
                 test_monitor=fake.test_monitor_outcome,
+                assets=AssetDiscovery(),
             ),
             test_monitor=fake.migration,
             files=FileTransfer(),
+            assets=AssetDiscovery(),
         )
 
     monkeypatch.setattr(command, "prefect_server", prefect_server)
@@ -503,11 +506,15 @@ def test_destination_readonly_applies_to_workspace_creation(
         )
         return MigrationOutcome(
             discovery=MigrationDiscovery(
-                workspaces=discovered, files=FileDiscovery(), test_monitor=TEST_MONITOR_DISCOVERY
+                workspaces=discovered,
+                files=FileDiscovery(),
+                test_monitor=TEST_MONITOR_DISCOVERY,
+                assets=AssetDiscovery(),
             ),
             mapping=mapping,
             test_monitor=fake_discovery.migration,
             files=FileTransfer(),
+            assets=AssetDiscovery(),
         )
 
     monkeypatch.setattr(command, "run_migration", run_migration)
@@ -693,6 +700,7 @@ def fake_plan(fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch) ->
                 workspaces=discover_workspaces(_named(["Lab"]), None),
                 files=FileDiscovery(),
                 test_monitor=TEST_MONITOR_DISCOVERY.model_copy(update={"failures": ()}),
+                assets=AssetDiscovery(),
             ),
         )
         run.write_plan(plan)
@@ -708,6 +716,7 @@ def fake_plan(fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch) ->
             discovery=run.read_plan().discovery,
             test_monitor=TestMonitorMigration(),
             files=FileTransfer(),
+            assets=AssetDiscovery(),
         )
 
     def run_migration(run: MigrationRun, api_url: str) -> MigrationOutcome:

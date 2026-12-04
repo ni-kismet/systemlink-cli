@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery
 from slcli.migration.schema import SCHEMA_VERSION
 from slcli.migration.state import (
@@ -132,6 +133,7 @@ def test_saved_plan_preserves_file_ids_and_cannot_be_used_by_another_run(tmp_pat
                 source_to_destination_id_map={"source-file": "ef" * 12},
             ),
             test_monitor=TestMonitorDiscovery(),
+            assets=AssetDiscovery(),
         ),
     )
     created.write_plan(plan)

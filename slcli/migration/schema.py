@@ -2,7 +2,7 @@
 
 from pydantic import BaseModel, field_validator
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 class VersionedModel(BaseModel):
