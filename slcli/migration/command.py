@@ -19,13 +19,18 @@ from slcli.migration.connection import (
 )
 from slcli.migration.files.models import FileDiscovery
 from slcli.migration.flows.migrate import MigrationOutcome
-from slcli.migration.interrupt import resume_hint, stop_on_interrupt
+from slcli.migration.interrupt import (
+    MigrationInterruptedError,
+    resume_hint,
+    run_interruptible_worker_thread,
+)
 from slcli.migration.orchestration import (
     apply_saved_plan,
     finish_plan,
     prefect_server,
     run_migration,
 )
+from slcli.migration.prefect_server import ManagedPrefectServer
 from slcli.migration.state import (
     DEFAULT_PRODUCT_BATCH_SIZE,
     DEFAULT_RESULT_BATCH_SIZE,
@@ -287,13 +292,17 @@ def _execute(
         inputs.result_batch_size,
     )
     log_path = run.directory / MIGRATION_LOG
+    server = ManagedPrefectServer(run.server_home) if prefect_api_url is None else None
     try:
-        with (
-            stop_on_interrupt(run.migration_id, resume_command),
-            prefect_server(run, prefect_api_url) as api_url,
-        ):
-            return work(run, api_url)
-    except KeyboardInterrupt:
+
+        def execute() -> _T:
+            with prefect_server(run, prefect_api_url, server) as api_url:
+                return work(run, api_url)
+
+        return run_interruptible_worker_thread(
+            execute, run.migration_id, resume_command, server, log_path
+        )
+    except (KeyboardInterrupt, MigrationInterruptedError):
         _logger.warning("Interrupted: migration=%s", run.migration_id)
         click.echo(
             f"Migration interrupted. {resume_hint(run.migration_id, resume_command)}", err=True
