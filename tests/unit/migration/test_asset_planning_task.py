@@ -5,7 +5,6 @@ import pytest
 from slcli.migration.assets.models import AssetDiscovery, AssetLocation, DiscoveredAsset
 from slcli.migration.assets.planning_task import plan_assets_task
 from slcli.migration.system_client import System
-from slcli.migration.workspaces import MappedWorkspace, WorkspaceMapping
 
 
 class _FakeSystemClient:
@@ -43,19 +42,13 @@ def test_plans_assets_against_destination_systems_and_file_map(
         ),
         out_of_scope_count=1,
     )
-    mapping = WorkspaceMapping(
-        workspaces=(
-            MappedWorkspace(
-                source_name="Source",
-                source_id="source-workspace",
-                destination_name="Destination",
-                destination_id="destination-workspace",
-            ),
-        )
-    )
 
     plan = plan_assets_task.fn(
-        "migration-id", "destination", discovery, mapping, {"file-1": "destination-file-1"}
+        "migration-id",
+        "destination",
+        discovery,
+        {"Source": "Destination"},
+        {"file-1": "destination-file-1"},
     )
 
     assert profiles == ["destination"]
