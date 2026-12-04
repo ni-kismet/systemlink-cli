@@ -33,12 +33,13 @@ from tests.e2e.migration_endpoints import (
     get_or_create_workspace,
     resolve_endpoints,
 )
-from tests.e2e.testmonitor_fixture import OwnedTestMonitorResources
+from tests.e2e.testmonitor_fixture import owned_test_monitor_resources
 from tests.e2e.workspaces import E2EWorkspace
 
 # Shared with the other migration E2E modules: workspaces cannot be deleted on shared
 # servers, so tests reuse fixed names. Each module cleans the workspace before and after.
 SOURCE_WORKSPACE = E2EWorkspace.SOURCE.value
+OWNER = "migration-e2e-testmonitor"
 
 pytestmark = [pytest.mark.e2e_migration, pytest.mark.testmonitor]
 
@@ -82,15 +83,9 @@ def seeded() -> Generator[Seeded, None, None]:
     """Seed the source, plant one conflicting destination product, and clean both after."""
     endpoints = resolve_endpoints()
     source_workspace_id = get_or_create_workspace(endpoints.source, E2EWorkspace.SOURCE)
-    source = OwnedTestMonitorResources(endpoints.source, {SOURCE_WORKSPACE: source_workspace_id})
-    destination = OwnedTestMonitorResources(
-        endpoints.destination,
-        {endpoints.destination_workspace: endpoints.destination_workspace_id},
-        products_in_workspaces=True,
-    )
-    source.clean()
-    destination.clean()
-    try:
+    with owned_test_monitor_resources(
+        endpoints, {SOURCE_WORKSPACE: source_workspace_id}, owner=OWNER
+    ) as (source, destination):
         fresh, conflicting = (f"migration-e2e-{n}" for n in ("fresh", "conflicting"))
         fresh_id, conflicting_id = source.create_products(
             [{"name": part, "partNumber": part} for part in (fresh, conflicting)],
@@ -115,9 +110,6 @@ def seeded() -> Generator[Seeded, None, None]:
             stepped_result=stepped,
             plain_result=plain,
         )
-    finally:
-        destination.clean()
-        source.clean()
 
 
 def _invoke(args: List[str], prefect_api_url: str) -> Result:

@@ -192,7 +192,8 @@ identifier during recording and the same identifier during replay.
 ### Run Migration Tests
 
 Migration tests use their own markers and are selected separately from
-the server-backed `e2e` tests.
+the server-backed `e2e` tests. Prefect-backed non-server tests also run
+here to keep unit tests fast.
 
 ```bash
 poetry run pytest tests/e2e/ -m e2e_migration --timeout=300 --no-cov
@@ -208,13 +209,15 @@ between, and after migration tests. Workspaces cannot be deleted on shared
 servers, so every name a test creates leaks permanently. Fixtures may only
 create the fixed names in `tests/e2e/workspaces.py` (`E2EWorkspace`); never make
 names unique per run.
-Fixtures only modify the dedicated `e2e-slcli-migration-*` workspaces, the
-destination workspace, and resources carrying the fixture ownership property.
-Cleanup refuses to run if a fixture or destination workspace holds Test Monitor
-resources without the expected ownership marker. The error reports each
-blocker's type and ID, whether its owner marker is missing or mismatched, and
-whether it has a migration ID, without printing property values. Migrated
-resources keep their source properties, so they should carry the marker too.
+Cleanup selects resources by a test-specific `slcli.e2e.owner` property and
+workspace. SLS products have no workspace, so they are selected by their
+test-specific owner alone. Migrated resources keep their source properties,
+including the ownership marker. Unmarked resources are left untouched.
+Source setup also checks all results in its managed workspaces and refuses
+to continue if any lack the expected ownership marker, so workspace-based
+discovery cannot migrate foreign results. Destination cleanup remains owner-scoped
+without requiring an otherwise empty workspace.
+Fixed workspaces are shared, so these tests are not parallel-safe.
 
 Each pytest session starts its own Prefect server (~10s). To reuse one across
 runs, start it in another terminal and point the tests at it:
@@ -245,8 +248,9 @@ Select modes with `SLCLI_E2E_SOURCE_MODE` (default `replay`) and
 side's profile (`SLCLI_E2E_SOURCE_PROFILE`, `SLCLI_E2E_DESTINATION_PROFILE`);
 `replay` needs none. The default — replayed source, live destination — is the
 pre-submit configuration, so the retired SLS server is never needed.
-`test_migration_files_e2e.py` seeds unique files on the source, so it has no
-tape and skips unless the source is `live`.
+The file migration tests replay a seeded source file, including its binary
+payload and a Test Monitor result referencing it, while transferring to the
+live destination.
 
 **1. Log in to both servers** (once; keys can expire):
 
@@ -323,7 +327,12 @@ workspace, uploads the packages in `tests/e2e/packages/`, and deletes the feed
 afterward. Recording it needs a source key that can create and delete feeds and
 upload packages.
 
-**4. Replay everything with no servers** (clear the variables from step 2 first):
+**4. Replay both SystemLink endpoints** (experimental; clear the variables from step 2 first):
+
+Destination replay is a local debugging option, not a pipeline-tested configuration,
+and requires locally recorded destination tapes. The file tests record and reuse
+migration-allocated destination file IDs as well as fixture-generated IDs.
+Prefect still starts locally.
 
 ```bash
 SLCLI_E2E_SOURCE_MODE=replay SLCLI_E2E_DESTINATION_MODE=replay \
@@ -607,7 +616,7 @@ The GitHub Actions pipeline runs these E2E jobs:
 - `Native credentials` runs `poetry run pytest tests/e2e/test_credentials_e2e.py -k test_native_secure_read_logout --timeout=120 --no-cov -q` on Ubuntu, macOS, and Windows.
 
 The SLS job uses replay, while the SLE job uses
-`https://test-api.lifecyclesolutions.ni.com`. The migration job needs no SLS server: it
+`https://test-api.systemlink.ni.dev`. The migration job needs no SLS server: it
 replays the committed source tapes and runs the destination live against SLE
 with `SLCLI_E2E_SLE_API_KEY`, using the fixed migration fixture workspaces.
 

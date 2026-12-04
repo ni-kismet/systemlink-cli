@@ -223,8 +223,8 @@ jobs:
       SLCLI_E2E_SOURCE_MODE: replay
       SLCLI_E2E_DESTINATION_MODE: live
       SLCLI_E2E_DESTINATION_PROFILE: migration-destination
-      SLCLI_E2E_SLE_BASE_URL: https://test-api.lifecyclesolutions.ni.com
-      SLCLI_E2E_SLE_WEB_URL: https://test.lifecyclesolutions.ni.com
+      SLCLI_E2E_SLE_BASE_URL: https://test-api.systemlink.ni.dev
+      SLCLI_E2E_SLE_WEB_URL: https://test.systemlink.ni.dev
       SLCLI_TEST_PREFECT_API_URL: http://127.0.0.1:4200/api
     steps:
       - name: Check migration E2E configuration
@@ -307,7 +307,7 @@ jobs:
     needs: build-test-lint
     timeout-minutes: 45
     env:
-      SLCLI_E2E_SLE_BASE_URL: https://test-api.lifecyclesolutions.ni.com
+      SLCLI_E2E_SLE_BASE_URL: https://test-api.systemlink.ni.dev
     steps:
       - name: Check SLE E2E configuration
         id: sle-config
