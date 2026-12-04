@@ -1,39 +1,43 @@
-"""Live SLS-to-Valinor file transfer tests using fixture-owned files only."""
+"""SLS-to-SLE file migration tests using fixture-owned files only."""
 
 import json
 import secrets
 import uuid
-from typing import NamedTuple, Sequence
+from collections.abc import Generator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Dict, NamedTuple, Sequence
 from urllib.parse import quote
 
 import pytest
+from click.testing import CliRunner
 
+from slcli.main import cli
+from slcli.migration.annotations import COMPLETE, SOURCE_ID, STATUS
 from slcli.migration.connection import MigrationConnection
+from slcli.migration.files import discovery as file_discovery
 from slcli.migration.files.client import FilesClient, SourceFile
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery
 from slcli.migration.files.transfer import MIGRATED_SOURCE_ID, split_into_batches, transfer_batch
+from slcli.migration.state import STATE_DIR_ENV
+from slcli.migration.testmonitor.client import TestMonitorClient
+from slcli.migration.users.models import UserMigrationSelections
 from slcli.migration.workspaces import MappedWorkspace, WorkspaceMapping
 from tests.e2e.migration_endpoints import (
     MigrationEndpoints,
     get_or_create_workspace,
     resolve_endpoints,
 )
+from tests.e2e.owned_resource_helpers import OWNER_PROPERTY
+from tests.e2e.testmonitor_fixture import owned_test_monitor_resources
 from tests.e2e.workspaces import E2EWorkspace
-from tests.replay.pytest_plugin import SIDES
+from tests.replay.server import Deck
 
-# The test seeds a uniquely named file on the source, so it cannot be replayed.
-pytestmark = [
-    pytest.mark.e2e_migration,
-    pytest.mark.file,
-    pytest.mark.skipif(
-        SIDES["source"].mode() != "live",
-        reason="File migration E2E seeds unique source data and needs a live source",
-    ),
-]
+pytestmark = [pytest.mark.e2e_migration, pytest.mark.file]
 
 SOURCE_WORKSPACE = E2EWorkspace.FILES_SOURCE.value
 DESTINATION_WORKSPACE = E2EWorkspace.DESTINATION.value
-OWNER_PROPERTY = "slcliMigrationFileTestOwner"
+FILE_OWNER = "migration-files"
 
 
 class TestContext(NamedTuple):
@@ -49,93 +53,241 @@ class TestContext(NamedTuple):
     file_data: bytes
 
 
-def test_file_transfer() -> None:
-    """Verify upload and resume avoid re-uploading a file."""
-    (
-        endpoints,
-        source,
-        destination,
-        source_workspace,
-        owner,
-        properties,
-        file,
-        file_data,
-    ) = _setup()
-    try:
-        intended_id = secrets.token_hex(12)
-        discovery = FileDiscovery(
-            workspaces=(SOURCE_WORKSPACE,),
-            files=(
-                DiscoveredFile(
-                    id=file.id,
-                    workspace=SOURCE_WORKSPACE,
-                    name=file.name,
-                    size_bytes=file.size_bytes,
-                    properties=file.properties,
-                ),
-            ),
-            source_to_destination_id_map={file.id: intended_id},
+class TestFileMigration:
+    """Test file transfer and result references against migration endpoints."""
+
+    @pytest.fixture(scope="class", autouse=True)
+    @classmethod
+    def recorded_destination_file_ids(
+        cls, replay_decks: Dict[str, Deck]
+    ) -> Generator[None, None, None]:
+        """Reuse migration-allocated file IDs only when recording/replaying a destination."""
+        deck = replay_decks.get("destination")
+        if deck is None:
+            yield
+            return
+        generate = file_discovery._new_id
+
+        def recorded_id(taken: set[str]) -> str:
+            file_id = deck.generated("migrationFileId", lambda: generate(taken))
+            taken.add(file_id)
+            return file_id
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(file_discovery, "_new_id", recorded_id)
+            yield
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def unique_id(cls, replay_decks: Dict[str, Deck]) -> str:
+        """Return a fresh source fixture identifier, or the recorded one on replay."""
+        source_deck = replay_decks.get("source")
+        return (
+            source_deck.generated("fileUniqueId", lambda: uuid.uuid4().hex)
+            if source_deck
+            else uuid.uuid4().hex
         )
-        (batch,) = split_into_batches(discovery)
-        destination_workspace = endpoints.destination_workspace_id
-        mapping = WorkspaceMapping(
-            workspaces=(
-                MappedWorkspace(
-                    source_name=SOURCE_WORKSPACE,
-                    source_id=source_workspace,
-                    destination_name=DESTINATION_WORKSPACE,
-                    destination_id=destination_workspace,
+
+    @pytest.fixture
+    def destination_file_id(self, replay_decks: Dict[str, Deck]) -> str:
+        """Return a fresh destination file ID, or the recorded one on replay."""
+        destination_deck = replay_decks.get("destination")
+        return (
+            destination_deck.generated("fileId", lambda: secrets.token_hex(12))
+            if destination_deck
+            else secrets.token_hex(12)
+        )
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def file_context(cls, unique_id: str) -> Generator[TestContext, None, None]:
+        """Seed one source file for both tests and remove it afterward."""
+        context = _setup(unique_id)
+        try:
+            yield context
+        finally:
+            _cleanup_files(context.endpoints.source, context.source_workspace, context.owner)
+
+    def test_file_transfer(self, file_context: TestContext, destination_file_id: str) -> None:
+        """Verify upload and resume avoid re-uploading a file."""
+        (
+            endpoints,
+            source,
+            destination,
+            source_workspace,
+            owner,
+            properties,
+            file,
+            file_data,
+        ) = file_context
+        with _owned_destination_files(file_context):
+            discovery = FileDiscovery(
+                workspaces=(SOURCE_WORKSPACE,),
+                files=(
+                    DiscoveredFile(
+                        id=file.id,
+                        workspace=SOURCE_WORKSPACE,
+                        name=file.name,
+                        size_bytes=file.size_bytes,
+                        properties=file.properties,
+                    ),
                 ),
+                source_to_destination_id_map={file.id: destination_file_id},
             )
-        )
+            (batch,) = split_into_batches(discovery)
+            destination_workspace = endpoints.destination_workspace_id
+            mapping = WorkspaceMapping(
+                workspaces=(
+                    MappedWorkspace(
+                        source_name=SOURCE_WORKSPACE,
+                        source_id=source_workspace,
+                        destination_name=DESTINATION_WORKSPACE,
+                        destination_id=destination_workspace,
+                    ),
+                )
+            )
 
-        result = transfer_batch(
+            result = transfer_batch(
+                source,
+                destination,
+                batch,
+                discovery.source_to_destination_id_map,
+                mapping,
+            )
+            assert result.failures == ()
+            assert result.transferred == 1
+            _validate_upload(
+                destination,
+                destination_workspace,
+                owner,
+                destination_file_id,
+                file.id,
+                file_data,
+                properties,
+            )
+
+            resumed = transfer_batch(
+                source,
+                destination,
+                batch,
+                discovery.source_to_destination_id_map,
+                mapping,
+            )
+            assert resumed.failures == ()
+            assert resumed.transferred == 0
+            assert resumed.already_present == 1
+            assert [
+                item.id for item in _query_owned_files(destination, destination_workspace, owner)
+            ] == [destination_file_id]
+
+    def test_migration_preserves_result_file_reference(
+        self,
+        file_context: TestContext,
+        unique_id: str,
+        test_prefect_server: str,
+        tmp_path: Path,
+    ) -> None:
+        """Migrate a file and verify its result references the uploaded destination file."""
+        (
+            endpoints,
             source,
             destination,
-            batch,
-            discovery.source_to_destination_id_map,
-            mapping,
-        )
-        assert result.failures == ()
-        assert result.transferred == 1
-        _validate_upload(
-            destination, destination_workspace, owner, intended_id, file.id, file_data, properties
-        )
+            source_workspace,
+            owner,
+            properties,
+            file,
+            file_data,
+        ) = file_context
+        part = f"migration-e2e-file-{unique_id}"
+        with (
+            _owned_destination_files(file_context),
+            owned_test_monitor_resources(
+                endpoints, {SOURCE_WORKSPACE: source_workspace}, owner=owner
+            ) as (source_monitor, _),
+        ):
+            source_files = list(source.query_files(source_workspace))
+            assert [item.id for item in source_files] == [file.id]
+            source_monitor.create_products([{"name": part, "partNumber": part}], SOURCE_WORKSPACE)
+            [source_result_id] = source_monitor.create_results(
+                [
+                    {
+                        "programName": part,
+                        "partNumber": part,
+                        "status": {"statusType": "PASSED", "statusName": "Passed"},
+                        "fileIds": [file.id],
+                    }
+                ],
+                SOURCE_WORKSPACE,
+            )
+            source_records = list(
+                TestMonitorClient(endpoints.source).query_records(
+                    "results", "id == @0", [source_result_id]
+                )
+            )
+            assert [record.get("fileIds") for record in source_records] == [[file.id]]
 
-        resumed = transfer_batch(
-            source,
-            destination,
-            batch,
-            discovery.source_to_destination_id_map,
-            mapping,
-        )
-        assert resumed.failures == ()
-        assert resumed.transferred == 0
-        assert resumed.already_present == 1
-        assert [
-            item.id for item in _query_owned_files(destination, destination_workspace, owner)
-        ] == [intended_id]
-    finally:
-        source_files = _query_owned_files(source, source_workspace, owner)
-        destination_files = _query_owned_files(
-            destination, endpoints.destination_workspace_id, owner
-        )
-        _delete_files(endpoints.destination, [file.id for file in destination_files])
-        _delete_files(endpoints.source, [file.id for file in source_files])
+            # Keep migration state out of the user's saved runs.
+            with pytest.MonkeyPatch.context() as patch:
+                patch.setattr(
+                    "slcli.migration.flows.migrate.select_users_task",
+                    lambda *_args: UserMigrationSelections(users=[]),
+                )
+                result = CliRunner().invoke(
+                    cli,
+                    [
+                        "migrate",
+                        "run",
+                        "--source-profile",
+                        endpoints.source.profile_name,
+                        "--destination-profile",
+                        endpoints.destination.profile_name,
+                        "--workspace-mappings",
+                        f"{SOURCE_WORKSPACE}:{DESTINATION_WORKSPACE}",
+                        "--prefect-api-url",
+                        test_prefect_server,
+                    ],
+                    env={STATE_DIR_ENV: str(tmp_path)},
+                )
+            assert result.exit_code == 0, result.output
+            uploaded = _query_owned_files(destination, endpoints.destination_workspace_id, owner)
+            assert len(uploaded) == 1
+            assert uploaded[0].id != file.id
+            _validate_upload(
+                destination,
+                endpoints.destination_workspace_id,
+                owner,
+                uploaded[0].id,
+                file.id,
+                file_data,
+                properties,
+            )
+            results = list(
+                TestMonitorClient(endpoints.destination).query_records(
+                    "results", "workspace == @0", [endpoints.destination_workspace_id]
+                )
+            )
+            matching = [
+                item for item in results if item["properties"].get(SOURCE_ID) == source_result_id
+            ]
+            assert [(item["properties"][STATUS], item.get("fileIds")) for item in matching] == [
+                (COMPLETE, [uploaded[0].id])
+            ]
 
 
-def _setup() -> TestContext:
+def _setup(unique_id: str) -> TestContext:
     endpoints = resolve_endpoints()
     if endpoints.source.readonly or endpoints.destination.readonly:
         pytest.skip("File migration E2E requires writable source and destination profiles")
     source_workspace = get_or_create_workspace(endpoints.source, E2EWorkspace.FILES_SOURCE)
-    owner = uuid.uuid4().hex
-    filename = f"slcli-migration-{owner}.bin"
+    source = FilesClient(endpoints.source)
+    owner = FILE_OWNER
+    _cleanup_files(endpoints.source, source_workspace, owner)
+    filename = f"slcli-migration-{unique_id}.bin"
     properties = {"Name": filename, OWNER_PROPERTY: owner, "Description": "Migration E2E"}
     payload = bytes(range(256)) * 8193
     return TestContext(
         endpoints=endpoints,
-        source=FilesClient(endpoints.source),
+        source=source,
         destination=FilesClient(endpoints.destination),
         source_workspace=source_workspace,
         owner=owner,
@@ -167,7 +319,7 @@ def _seed_source_with_one_file(
     seeded = [
         file
         for file in FilesClient(source).query_files(source_workspace)
-        if file.properties.get(OWNER_PROPERTY) == owner
+        if file.properties.get(OWNER_PROPERTY) == owner and file.name == filename
     ]
     assert len(seeded) == 1
     return seeded[0]
@@ -183,8 +335,7 @@ def _validate_upload(
     properties: dict[str, str],
 ) -> None:
     uploaded = _query_owned_files(destination, workspace, owner)
-    assert len(uploaded) == 1
-    assert uploaded[0].id == file_id
+    assert [item.id for item in uploaded] == [file_id]
     assert uploaded[0].name == properties["Name"]
     assert uploaded[0].properties[MIGRATED_SOURCE_ID] == source_file_id
     for key, value in properties.items():
@@ -199,6 +350,22 @@ def _query_owned_files(client: FilesClient, workspace_id: str, owner: str) -> li
         for item in client.query_files(workspace_id)
         if item.properties.get(OWNER_PROPERTY) == owner
     ]
+
+
+@contextmanager
+def _owned_destination_files(context: TestContext) -> Generator[None, None, None]:
+    connection = context.endpoints.destination
+    workspace = context.endpoints.destination_workspace_id
+    try:
+        _cleanup_files(connection, workspace, context.owner)
+        yield
+    finally:
+        _cleanup_files(connection, workspace, context.owner)
+
+
+def _cleanup_files(connection: MigrationConnection, workspace: str, owner: str) -> None:
+    files = _query_owned_files(FilesClient(connection), workspace, owner)
+    _delete_files(connection, [file.id for file in files])
 
 
 def _delete_files(connection: MigrationConnection, file_ids: Sequence[str]) -> None:

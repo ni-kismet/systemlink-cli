@@ -112,6 +112,42 @@ def test_query_products_reads_product_endpoint() -> None:
     assert "filter" not in session.calls[0]["json"]
 
 
+@pytest.mark.parametrize(
+    ("filter_expr", "substitutions"),
+    [("workspace == @0", ["workspace-id"]), ('properties["owner"] == "test"', [])],
+)
+def test_query_products_filters_and_pages(
+    monkeypatch: pytest.MonkeyPatch, filter_expr: str, substitutions: List[str]
+) -> None:
+    """Filtered product queries return typed records from every page."""
+    monkeypatch.setattr("slcli.migration.testmonitor.client.PAGE_SIZE", 1)
+    session = FakeSession(
+        [
+            {"products": [{"id": "p1", "partNumber": "first"}], "continuationToken": "next"},
+            {"products": [{"id": "p2", "partNumber": "second"}]},
+        ]
+    )
+    client = TestMonitorClient(CONNECTION, session)  # type: ignore[arg-type]
+
+    products = list(client.query_products(filter_expr, substitutions))
+
+    assert [product.part_number for product in products] == ["first", "second"]
+    query = {
+        "filter": filter_expr,
+        "substitutions": substitutions,
+        "take": 1,
+        "descending": False,
+    }
+    assert session.calls == [
+        {"url": "https://source/nitestmonitor/v2/query-products", "json": query, "timeout": 30},
+        {
+            "url": "https://source/nitestmonitor/v2/query-products",
+            "json": {**query, "continuationToken": "next"},
+            "timeout": 30,
+        },
+    ]
+
+
 def test_query_results_accepts_null_property_values() -> None:
     """Null result properties do not prevent discovery of the entire workspace."""
     session = FakeSession(
