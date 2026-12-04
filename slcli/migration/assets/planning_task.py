@@ -28,16 +28,13 @@ def plan_assets_task(
 ) -> AssetDiscovery:
     """Plan discovered assets against the destination workspaces, systems, and files.
 
-    Inputs are references, never credentials. ``migration_id`` is unused by the
-    body but scopes the cache key to one migration. File links missing from
-    ``file_id_map`` are recorded as unmapped.
-
     Args:
         migration_id: Migration that scopes the task cache key.
         destination_profile: Name of the destination profile.
         discovery: Persisted source asset discovery.
         workspace_mapping: Source to destination workspace mapping.
-        file_id_map: Pre-allocated destination file IDs keyed by source file ID.
+        file_id_map: Pre-allocated destination file IDs keyed by source file ID; asset
+            file links missing from it are recorded as unmapped.
     """
     destination = resolve_migration_connection(destination_profile)
     return plan_assets(
