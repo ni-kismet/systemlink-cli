@@ -116,11 +116,10 @@ def test_flow_reports_first_failure_without_joining_later_migrations(
     )
     monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", lambda *_args: "review")
     users, files, test_monitor = MagicMock(), MagicMock(), MagicMock()
+    users.state.is_final.return_value = True
     users.state.is_completed.return_value = False
     users.state.message = "users failed"
     users.result.side_effect = RuntimeError("users failed")
-    files.state.is_completed.return_value = False
-    files.state.message = "files failed"
     monkeypatch.setattr(
         "slcli.migration.flows.migrate.migrate_users_task", SimpleNamespace(submit=lambda *_: users)
     )
@@ -141,11 +140,9 @@ def test_flow_reports_first_failure_without_joining_later_migrations(
     with pytest.raises(RuntimeError, match="users failed"):
         migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery)
 
-    users.wait.assert_called_once()
-    files.wait.assert_not_called()
-    test_monitor.wait.assert_not_called()
-    assert "User migration failed: users failed" in caplog.text
-    assert "File migration failed: files failed" not in caplog.text
+    files.result.assert_not_called()
+    test_monitor.result.assert_not_called()
+    assert caplog.messages == ["User migration failed: users failed"]
 
 
 @pytest.mark.parametrize("failed_resource", ["files", "test monitor"])
