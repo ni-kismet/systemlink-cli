@@ -2,6 +2,38 @@
 
 <!-- towncrier release notes start -->
 
+## v3.9.3 (2026-12-03)
+
+### Other Changes
+
+- Document explicit reasons for remaining SLS E2E skips. (sls-explicit-skips)
+
+
+## v3.9.2 (2026-12-03)
+
+### Documentation
+
+- Add a SECURITY.md describing how to privately report security vulnerabilities. (add-security-policy)
+
+
+## v3.9.1 (2026-12-03)
+
+### Other Changes
+
+- Replay SLS inventory, error handling, and resource lifecycle E2E tests offline. (sls-inventory-replay)
+
+
+## v3.9.0 (2026-12-03)
+
+### Features
+
+- Add interactive migration of active users and their workspace access to `slcli migrate`. User records without an account type are treated as users, special users with a `-` email are excluded, and users matching multiple destination accounts are skipped with a warning. Duplicate selected source emails fail the review before it is cached so the selection can be corrected on resume; destination service accounts and users without usable emails are ignored for matching. Existing policy-derived destination workspace access is preserved. (valinor-user-migration)
+
+### Other Changes
+
+- Migration E2E fixtures leave already-disabled workspaces untouched, so tests no longer need permission to disable them. (e2e-conditional-disable-workspace)
+
+
 ## v3.8.1 (2026-12-03)
 
 ### Bug Fixes

@@ -10,6 +10,7 @@ import pytest
 class TestProductListE2E:
     """End-to-end tests for 'testmonitor product list' command."""
 
+    @pytest.mark.e2e_sls_replay
     def test_list_json(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test listing products in JSON format."""
         result = cli_runner(["testmonitor", "product", "list", "--format", "json", "--take", "10"])
@@ -18,6 +19,7 @@ class TestProductListE2E:
         products = cli_helper.get_json_output(result)
         assert isinstance(products, list)
 
+    @pytest.mark.e2e_sls_replay
     def test_list_table(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test listing products in table format."""
         result = cli_runner(
@@ -29,6 +31,7 @@ class TestProductListE2E:
         # Should show table headers or empty message
         assert "Part Number" in result.stdout or "No products found" in result.stdout
 
+    @pytest.mark.e2e_sls_replay
     def test_list_with_take(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test listing with --take pagination limit (table output)."""
         result = cli_runner(
@@ -40,6 +43,7 @@ class TestProductListE2E:
         # Table should render with take=3 page size
         assert "Part Number" in result.stdout or "No products found" in result.stdout
 
+    @pytest.mark.skip_sls(reason="Requires an existing product with a name")
     def test_list_with_name_filter(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test listing products filtered by name."""
         # First get a product to filter by
@@ -85,6 +89,7 @@ class TestProductListE2E:
         products = cli_helper.get_json_output(result)
         assert isinstance(products, list)
 
+    @pytest.mark.e2e_sls_replay
     def test_list_empty_results(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test listing with a filter that matches nothing."""
         result = cli_runner(
@@ -104,6 +109,7 @@ class TestProductListE2E:
         assert isinstance(products, list)
         assert len(products) == 0
 
+    @pytest.mark.e2e_sls_replay
     def test_list_with_order_by(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test listing with order-by option."""
         result = cli_runner(
@@ -124,6 +130,7 @@ class TestProductListE2E:
         products = cli_helper.get_json_output(result)
         assert isinstance(products, list)
 
+    @pytest.mark.e2e_sls_replay
     def test_list_summary(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test listing with --summary flag."""
         result = cli_runner(["testmonitor", "product", "list", "--format", "json", "--summary"])
@@ -138,6 +145,7 @@ class TestProductListE2E:
 class TestProductGetE2E:
     """End-to-end tests for 'testmonitor product get' command."""
 
+    @pytest.mark.e2e_sls_replay
     def test_get_json(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test getting a specific product by ID."""
         result = cli_runner(["testmonitor", "product", "list", "--format", "json", "--take", "1"])
@@ -157,6 +165,7 @@ class TestProductGetE2E:
         assert isinstance(product, dict)
         assert product.get("id") == product_id
 
+    @pytest.mark.e2e_sls_replay
     def test_get_table(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test getting a product in table format."""
         result = cli_runner(["testmonitor", "product", "list", "--format", "json", "--take", "1"])
@@ -172,6 +181,7 @@ class TestProductGetE2E:
 
         assert "Product Details" in result.stdout or product_id in result.stdout
 
+    @pytest.mark.e2e_sls_replay
     def test_get_not_found(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test getting a nonexistent product."""
         result = cli_runner(
@@ -190,6 +200,7 @@ class TestProductGetE2E:
 
 @pytest.mark.e2e
 @pytest.mark.testmonitor
+@pytest.mark.e2e_sls_replay
 class TestResultListE2E:
     """End-to-end tests for 'testmonitor result list' command."""
 
@@ -323,6 +334,7 @@ class TestResultListE2E:
 class TestResultGetE2E:
     """End-to-end tests for 'testmonitor result get' command."""
 
+    @pytest.mark.e2e_sls_replay
     def test_get_json(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test getting a specific test result by ID."""
         result = cli_runner(["testmonitor", "result", "list", "--format", "json", "--take", "1"])
@@ -342,6 +354,7 @@ class TestResultGetE2E:
         assert isinstance(test_result, dict)
         assert test_result.get("id") == result_id
 
+    @pytest.mark.e2e_sls_replay
     def test_get_table(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test getting a test result in table format."""
         result = cli_runner(["testmonitor", "result", "list", "--format", "json", "--take", "1"])
@@ -355,6 +368,7 @@ class TestResultGetE2E:
         result = cli_runner(["testmonitor", "result", "get", result_id, "--format", "table"])
         cli_helper.assert_success(result)
 
+    @pytest.mark.e2e_sls_replay
     def test_get_not_found(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test getting a nonexistent test result."""
         result = cli_runner(

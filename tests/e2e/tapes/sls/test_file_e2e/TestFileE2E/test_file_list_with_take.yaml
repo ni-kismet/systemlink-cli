@@ -1,0 +1,100 @@
+exchanges:
+- request: POST /nifile/v1/service-groups/Default/search-files
+  body:
+    take: 3
+    orderBy: updated
+    orderByDescending: true
+  response:
+    status: 404
+    contentType: text/html; charset=iso-8859-1
+    body: |
+      <!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML 2.0//EN">
+      <html><head>
+      <title>404 Not Found</title>
+      </head><body>
+      <h1>Not Found</h1>
+      <p>The requested URL was not found on this server.</p>
+      </body></html>
+- request: POST /nifile/v1/service-groups/Default/query-files?take=3
+  body: {}
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      _links:
+        self:
+          href: /nifile/v1/service-groups/Default/query-files
+        search:
+          href: /nifile/v1/service-groups/Default/files
+        query:
+          href: /nifile/v1/service-groups/Default/query-files
+        upload:
+          href: /nifile/v1/service-groups/Default/upload-files
+        deleteFiles:
+          href: /nifile/v1/service-groups/Default/delete-files
+      availableFiles:
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a9b36bd4b069ed30a8c7b2f
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a9b36bd4b069ed30a8c7b2f/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a9b36bd4b069ed30a8c7b2f/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a9b36bd4b069ed30a8c7b2f
+        created: '2026-09-04T21:23:09.982Z'
+        id: 6a9b36bd4b069ed30a8c7b2f
+        path: C:\e2e-files\e2e-test-file-b9c7ce1ab6fc.xml
+        properties:
+          Name: e2e-test-file-b17af57eb280.xml
+          Source: niteststand
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 133610
+        size64: 133610
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-04T21:23:09.982Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a84b069ed30a8c7b2e
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a84b069ed30a8c7b2e/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a84b069ed30a8c7b2e/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a84b069ed30a8c7b2e
+        created: '2026-09-03T18:59:52.399Z'
+        id: 6a99c3a84b069ed30a8c7b2e
+        path: C:\e2e-files\e2e-test-file-d473d623b889.csv
+        properties:
+          minionId: e2e-inventory-system
+          Name: e2e-test-file-41af905ac00a.csv
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 91226
+        size64: 91226
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:59:52.399Z'
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a84b069ed30a8c7b2d
+          data:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a84b069ed30a8c7b2d/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a84b069ed30a8c7b2d/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6a99c3a84b069ed30a8c7b2d
+        created: '2026-09-03T18:59:52.377Z'
+        id: 6a99c3a84b069ed30a8c7b2d
+        path: C:\e2e-files\e2e-test-file-fe7de7828959.csv
+        properties:
+          Name: e2e-test-file-886d704f0dc1.csv
+          minionId: e2e-inventory-system
+        metaDataRevision: 2
+        serviceGroup: Default
+        size: 811
+        size64: 811
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-09-03T18:59:52.471Z'
+      totalCount: 38
+  note: VM and user metadata replaced with synthetic values.

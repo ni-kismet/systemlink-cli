@@ -1,7 +1,6 @@
 """E2E tests for Authorization API policy templates."""
 
 import json
-import uuid
 from pathlib import Path
 from typing import Any
 
@@ -9,9 +8,12 @@ import pytest
 
 
 @pytest.mark.e2e
-def test_template_create_lifecycle(cli_runner: Any, cli_helper: Any, tmp_path: Path) -> None:
+@pytest.mark.e2e_sls_replay
+def test_template_create_lifecycle(
+    cli_runner: Any, cli_helper: Any, tmp_path: Path, e2e_unique_id: str
+) -> None:
     """Create, retrieve, update, and clean up a workspace-free template."""
-    name = f"slcli-e2e-template-{uuid.uuid4().hex}"
+    name = f"slcli-e2e-template-{e2e_unique_id}"
     statements = [{"actions": ["testresult:Read"], "resource": ["*"]}]
     statements_file = tmp_path / "statements.json"
     statements_file.write_text(json.dumps(statements), encoding="utf-8")

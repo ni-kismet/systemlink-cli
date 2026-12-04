@@ -126,6 +126,7 @@ def test_native_secure_read_logout(tmp_path: Path, auth_mode: str) -> None:
         _run_cli(["logout", "--all", "--force"], env)
 
 
+@pytest.mark.skip_sls(reason="Requires a native credential store and live SLS authentication")
 def test_native_login_authenticated_command_logout(
     tmp_path: Path, selected_platform_config: Optional[dict[str, Any]]
 ) -> None:

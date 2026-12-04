@@ -152,15 +152,15 @@ poetry run pytest tests/e2e/ -m "e2e and not sls" --e2e-platform sle -v
 The `e2e` family includes server-backed and local runtime tests; `sls` and `sle`
 are exclusivity markers. Tests without either exclusivity marker are included in
 both backend jobs. Tests marked `e2e_no_server` do not require a SystemLink
-server and continue to run when the selected SLS host has been decommissioned.
+server.
 
 ### Record and Replay SLS E2E Tests
 
 The SLS CI job uses `SLCLI_E2E_SLS_MODE=replay` and needs no server or API
 key. Tests marked `e2e_sls_replay` use individual tapes in
 `tests/e2e/tapes/sls/`; tests marked `e2e_no_server` run without tapes.
-Other SLS E2E tests are skipped until they are enabled for offline runs. A
-missing tape for a marked test fails the run.
+Tests marked `skip_sls` are skipped on SLS with a reason, but still run on SLE
+when selected. A missing tape for a test marked `e2e_sls_replay` fails the run.
 
 SLS record/replay does not support flat E2E configuration or the
 `SLCLI_E2E_BASE_URL`, `SLCLI_E2E_API_KEY`, and `SLCLI_E2E_WORKSPACE`
@@ -173,6 +173,8 @@ then select the desired tests with `--e2e-platform sls`. Record sequentially,
 inspect the resulting tapes for sensitive data, and replay them before committing.
 Use the same workspace configuration for replay as for recording; the recorded
 requests and responses are specific to that workspace.
+Replace sensitive values consistently in recorded requests and responses, and
+add an exchange `note` explaining each edit.
 The default mode is `live`; SLE and migration E2E configuration is unchanged.
 
 ```bash

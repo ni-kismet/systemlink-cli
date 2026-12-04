@@ -8,6 +8,7 @@ import pytest
 
 @pytest.mark.e2e
 @pytest.mark.system
+@pytest.mark.e2e_sls_replay
 class TestSystemListE2E:
     """End-to-end tests for 'system list' command."""
 
@@ -156,6 +157,7 @@ class TestSystemGetE2E:
         assert system_id
         return system_id
 
+    @pytest.mark.skip_sls(reason="Requires an approved registered system")
     def test_get_json(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test getting a specific system by ID."""
         system_id = self._get_system_id(cli_runner, cli_helper)
@@ -167,6 +169,7 @@ class TestSystemGetE2E:
         assert isinstance(system, dict)
         assert system.get("id") == system_id
 
+    @pytest.mark.skip_sls(reason="Requires an approved registered system")
     def test_get_table(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test getting a system in table format."""
         system_id = self._get_system_id(cli_runner, cli_helper)
@@ -177,6 +180,7 @@ class TestSystemGetE2E:
         assert "System Details" in result.stdout
         assert system_id in result.stdout
 
+    @pytest.mark.e2e_sls_replay
     def test_get_not_found(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test getting a nonexistent system."""
         result = cli_runner(
@@ -185,6 +189,7 @@ class TestSystemGetE2E:
         )
         cli_helper.assert_failure(result)
 
+    @pytest.mark.skip_sls(reason="Requires an approved registered system")
     def test_get_with_packages(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test getting a system with --include-packages."""
         system_id = self._get_system_id(cli_runner, cli_helper)
@@ -198,6 +203,7 @@ class TestSystemGetE2E:
 
 @pytest.mark.e2e
 @pytest.mark.system
+@pytest.mark.e2e_sls_replay
 class TestSystemSummaryE2E:
     """End-to-end tests for 'system summary' command."""
 
@@ -322,6 +328,7 @@ class TestSystemCompareE2E:
             pytest.skip("Need at least 2 APPROVED systems for compare E2E")
         return [systems[0]["id"], systems[1]["id"]]
 
+    @pytest.mark.skip_sls(reason="Requires two approved registered systems")
     def test_compare_json(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test compare command with JSON output."""
         ids = self._get_two_system_ids(cli_runner, cli_helper)
@@ -346,6 +353,7 @@ class TestSystemCompareE2E:
         assert "slot_differences" in assets
         assert "matching_count" in assets
 
+    @pytest.mark.skip_sls(reason="Requires two approved registered systems")
     def test_compare_table(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test compare command with table output."""
         ids = self._get_two_system_ids(cli_runner, cli_helper)
@@ -356,6 +364,7 @@ class TestSystemCompareE2E:
         assert "Software Comparison" in result.stdout
         assert "Asset Comparison" in result.stdout
 
+    @pytest.mark.e2e_sls_replay
     def test_compare_not_found(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test compare exits with error for nonexistent system."""
         result = cli_runner(
