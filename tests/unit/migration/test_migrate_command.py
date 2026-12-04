@@ -22,6 +22,7 @@ from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileTransfer
 from slcli.migration.flows.discover import MigrationDiscovery
 from slcli.migration.flows.migrate import MigrationOutcome
+from slcli.migration.prefect_server import ManagedPrefectServer
 from slcli.migration.state import (
     STATE_DIR_ENV,
     MigrationPlan,
@@ -123,7 +124,9 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
     monkeypatch.setenv(STATE_DIR_ENV, str(fake.state_root))
 
     @contextmanager
-    def prefect_server(run: MigrationRun, api_url: Optional[str]) -> Generator[str, None, None]:
+    def prefect_server(
+        run: MigrationRun, api_url: Optional[str], managed_server: Optional[ManagedPrefectServer]
+    ) -> Generator[str, None, None]:
         yield api_url or "http://managed/api"
 
     def run_migration(run: MigrationRun, api_url: str) -> MigrationOutcome:

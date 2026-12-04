@@ -9,6 +9,7 @@ from slcli.migration.assets.planning_task import plan_assets_task
 from slcli.migration.feeds.discovery_task import discover_feeds_task
 from slcli.migration.feeds.planning_task import plan_feeds_task
 from slcli.migration.files.discovery_task import discover_files_task
+from slcli.migration.interrupt import raise_if_interrupted
 from slcli.migration.state import MigrationDiscovery
 from slcli.migration.testmonitor.discovery_task import discover_test_monitor_task
 from slcli.migration.workspace_task import discover_workspaces_task
@@ -43,26 +44,36 @@ def discover_flow(
     Raises:
         WorkspaceMappingError: If a requested workspace does not exist on the source.
     """
+    raise_if_interrupted()
     workspaces = discover_workspaces_task(
         migration_id,
         source_profile,
         list(workspace_mappings) if workspace_mappings is not None else None,
     )
+    raise_if_interrupted()
     files = discover_files_task(migration_id, source_profile, destination_profile, workspaces)
+    raise_if_interrupted()
     test_monitor = discover_test_monitor_task(migration_id, source_profile, workspaces)
+    raise_if_interrupted()
+    discovered_assets = discover_assets_task(migration_id, source_profile, workspaces)
+    raise_if_interrupted()
     assets = plan_assets_task(
         migration_id,
         source_profile,
         destination_profile,
-        discover_assets_task(migration_id, source_profile, workspaces),
+        discovered_assets,
         destination_names(workspaces, workspace_mappings),
         files.source_to_destination_id_map,
     )
+    raise_if_interrupted()
     feeds = discover_feeds_task(migration_id, source_profile, workspaces, workspace_mappings)
+    raise_if_interrupted()
+    planned_feeds = plan_feeds_task(migration_id, feeds)
+    raise_if_interrupted()
     return MigrationDiscovery(
         workspaces=workspaces,
         files=files,
         test_monitor=test_monitor,
-        feeds=plan_feeds_task(migration_id, feeds),
+        feeds=planned_feeds,
         assets=assets,
     )

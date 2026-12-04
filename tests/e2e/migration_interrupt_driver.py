@@ -1,0 +1,185 @@
+"""Subprocess fixture for exercising interruption of real Prefect migration batches."""
+
+import os
+import subprocess
+import sys
+import time
+from concurrent.futures import Future
+from pathlib import Path
+from typing import Any, List, Optional
+
+from prefect.task_runners import ThreadPoolTaskRunner
+
+from slcli.main import cli
+from slcli.migration import command, orchestration
+from slcli.migration.assets.discovery_task import discover_assets_task
+from slcli.migration.assets.models import AssetDiscovery
+from slcli.migration.assets.planning_task import plan_assets_task
+from slcli.migration.connection import MigrationConnection
+from slcli.migration.files import transfer_task
+from slcli.migration.files.discovery_task import discover_files_task
+from slcli.migration.files.models import FileDiscovery
+from slcli.migration.flows.service import migration_task_runner
+from slcli.migration.prefect_server import ManagedPrefectServer
+from slcli.migration.state import (
+    STATE_DIR_ENV,
+    MigrationDiscovery,
+    MigrationPlan,
+    create_migration_run,
+)
+from slcli.migration.testmonitor import migration_task
+from slcli.migration.testmonitor.discovery_task import discover_test_monitor_task
+from slcli.migration.testmonitor.models import (
+    BatchResult,
+    DiscoveredProduct,
+    MigratedItem,
+    TestMonitorDiscovery,
+)
+from slcli.migration.trust import ServerEvidence
+from slcli.migration.workspace_task import discover_workspaces_task, synchronize_workspaces_task
+from slcli.migration.workspaces import DiscoveredWorkspaces, WorkspaceMapping
+
+
+def _connection(profile: str) -> MigrationConnection:
+    return MigrationConnection(profile, f"https://{profile}", {})
+
+
+def _connections(source: str, destination: str) -> tuple[MigrationConnection, MigrationConnection]:
+    return _connection(source), _connection(destination)
+
+
+def _migration_id(root: Path) -> str:
+    os.environ[STATE_DIR_ENV] = str(root / "state")
+    id_path = root / "migration-id"
+    if not id_path.exists():
+        run = create_migration_run(
+            "source",
+            "destination",
+            None,
+            product_batch_size=1,
+            source_server=ServerEvidence(url="https://source"),
+            destination_server=ServerEvidence(url="https://destination"),
+        )
+        if not (root / "plan").exists():
+            run.write_plan(
+                MigrationPlan(
+                    migration_id=run.migration_id,
+                    discovery=MigrationDiscovery(
+                        workspaces=DiscoveredWorkspaces(),
+                        files=FileDiscovery(),
+                        assets=AssetDiscovery(),
+                        test_monitor=TestMonitorDiscovery(
+                            products=tuple(
+                                DiscoveredProduct(id=f"product-{index}", workspace="Lab")
+                                for index in range(8 if (root / "queue").exists() else 2)
+                            )
+                        ),
+                    ),
+                )
+            )
+        id_path.write_text(run.migration_id, encoding="utf-8")
+    return id_path.read_text(encoding="utf-8")
+
+
+def _configure_driver(root: Path) -> None:
+    def migrate_product_batch(
+        migration_id: str,
+        source_profile: str,
+        destination_profile: str,
+        mapping: WorkspaceMapping,
+        batch: int,
+        products: List[DiscoveredProduct],
+    ) -> BatchResult:
+        count = root / f"batch-{batch}-count"
+        count.write_text(str(int(count.read_text()) + 1 if count.exists() else 1))
+        if batch != 0:
+            (root / "active").touch()
+            while not (root / "release").exists():
+                time.sleep(0.1)
+        return BatchResult(
+            resource="products",
+            batch=batch,
+            migrated=(
+                MigratedItem(source_id=products[0].id, destination_id=f"destination-{batch}"),
+            ),
+        )
+
+    def discover_workspaces(
+        migration_id: str, source_profile: str, explicit_workspace_selection: Optional[List[str]]
+    ) -> DiscoveredWorkspaces:
+        (root / "active").touch()
+        while not (root / "release").exists():
+            time.sleep(0.1)
+        return DiscoveredWorkspaces()
+
+    original_stop = ManagedPrefectServer.stop
+    original_popen = subprocess.Popen
+    original_submit = ThreadPoolTaskRunner.submit
+
+    def record_cancelled_batch(future: Future[Any]) -> None:
+        if future.cancelled():
+            (root / "queued-cancelled").touch()
+
+    def submit(runner: Any, task: Any, *args: Any, **kwargs: Any) -> Any:
+        future = original_submit(runner, task, *args, **kwargs)
+        if task.name == "migrate-test-monitor-products":
+            future.wrapped_future.add_done_callback(record_cancelled_batch)
+        return future
+
+    def popen(*args: Any, **kwargs: Any) -> subprocess.Popen[str]:
+        process: subprocess.Popen[str] = original_popen(*args, **kwargs)
+        pid_file = root / "server-pid.tmp"
+        pid_file.write_text(str(process.pid), encoding="utf-8")
+        pid_file.replace(root / "server-pid")
+        if (root / "slow-start").exists():
+            (root / "starting").touch()
+            while not (root / "release-start").exists():
+                time.sleep(0.1)
+        return process
+
+    def stop(server: ManagedPrefectServer) -> None:
+        if (root / "slow-stop").exists():
+            (root / "stopping").touch()
+            while not (root / "release-stop").exists():
+                time.sleep(0.1)
+        original_stop(server)
+
+    setattr(command, "_connections", _connections)
+    setattr(command, "migration_base_url", lambda profile: f"https://{profile}")
+    setattr(command, "certificate_sha256", lambda url: None)
+    setattr(migration_task, "resolve_migration_connection", _connection)
+    setattr(transfer_task, "resolve_migration_connection", _connection)
+    synchronize_workspaces_task.fn = lambda *args: WorkspaceMapping()
+    discover_workspaces_task.fn = discover_workspaces
+    discover_files_task.fn = lambda *args: FileDiscovery()
+    discover_test_monitor_task.fn = lambda *args: TestMonitorDiscovery()
+    discover_assets_task.fn = lambda *args: AssetDiscovery()
+    plan_assets_task.fn = lambda *args: AssetDiscovery()
+    migration_task.migrate_products_task.fn = migrate_product_batch
+    setattr(ManagedPrefectServer, "stop", stop)
+    setattr(subprocess, "Popen", popen)
+    if (root / "queue").exists():
+        orchestration.migrate_flow = orchestration.migrate_flow.with_options(
+            task_runner=migration_task_runner(batch_workers=1)
+        )
+        setattr(ThreadPoolTaskRunner, "submit", submit)
+
+
+def main() -> None:
+    """Run the CLI with process-local fakes and file-based test checkpoints."""
+    root = Path(sys.argv[1])
+    migration_id = _migration_id(root)
+    _configure_driver(root)
+    arguments = [
+        "migrate",
+        "plan" if (root / "plan").exists() else "run",
+        "--migration-id",
+        migration_id,
+    ]
+    if len(sys.argv) > 2:
+        arguments += ["--prefect-api-url", sys.argv[2]]
+    cli(arguments)
+
+
+if __name__ == "__main__":
+    main()
