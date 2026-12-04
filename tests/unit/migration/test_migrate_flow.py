@@ -1,17 +1,7 @@
 """Tests for the migration flow composition."""
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, List, Tuple
 from unittest.mock import MagicMock
-
-import pytest
-
-from slcli.migration.assets.models import AssetDiscovery
-from slcli.migration.files.models import FileDiscovery, FileTransfer
-from slcli.migration.flows.migrate import MigrationOutcome, migrate_flow
-from slcli.migration.state import MigrationDiscovery
-from slcli.migration.testmonitor.models import TestMonitorDiscovery, TestMonitorMigration
-from slcli.migration.workspace_client import Workspace
-from slcli.migration.workspaces import DiscoveredWorkspaces, MappedWorkspace, WorkspaceMapping
 
 
 class _Completed:
