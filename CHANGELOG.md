@@ -2,6 +2,14 @@
 
 <!-- towncrier release notes start -->
 
+## v3.9.4 (2026-12-04)
+
+### Other Changes
+
+- Exercise file migration and result file references with a replayed SLS source.
+  Run Prefect-backed file transfer task tests with migration E2E tests. (file-migration-replay)
+
+
 ## v3.9.3 (2026-12-03)
 
 ### Other Changes
