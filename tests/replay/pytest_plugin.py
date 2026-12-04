@@ -19,13 +19,15 @@ Variable                        Default     Values
 
 import json
 import os
+import ssl
 import tempfile
 import warnings
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Generator, Literal, Optional, Tuple, cast, get_args
+from typing import Any, Dict, Generator, Literal, Optional, Tuple, cast, get_args
 
 import pytest
+from requests.adapters import HTTPAdapter
 
 from slcli.migration import state
 from tests.replay.server import Deck, FakeServer, Upstream
@@ -76,18 +78,41 @@ class Fakes:
     config: Path
 
 
+class _TlsContextAdapter(HTTPAdapter):
+    """Adapter that always connects with one prebuilt TLS context."""
+
+    def __init__(self, context: ssl.SSLContext) -> None:
+        self._context = context
+        super().__init__()
+
+    def init_poolmanager(self, *args: Any, **kwargs: Any) -> None:
+        kwargs["ssl_context"] = self._context
+        super().init_poolmanager(*args, **kwargs)
+
+
 def _upstream(side: Side) -> Upstream:
-    """Resolve the real server to record from, before profiles are redirected."""
+    """Resolve the real server to record from, before profiles are redirected.
+
+    Managed certificate trust is looked up relative to the slcli config, which
+    recording redirects to the generated profiles. An explicit CA bundle is
+    therefore turned into a TLS context now, while the real config is in effect.
+    """
     # Imported lazily: replay must not depend on profiles or credentials.
     from slcli.migration.connection import resolve_migration_connection
-    from slcli.ssl_trust import inject_os_trust
+    from slcli.ssl_trust import create_explicit_tls_context, inject_os_trust
 
     profile = os.getenv(side.profile_env)
     if not profile:
         raise pytest.UsageError(f"Recording needs {side.profile_env}")
     inject_os_trust()
     connection = resolve_migration_connection(profile)
-    return Upstream(connection.base_url, connection.create_session())
+    session = connection.create_session()
+    if isinstance(connection.ssl_verify, str):
+        session.mount(
+            connection.base_url,
+            _TlsContextAdapter(create_explicit_tls_context(connection.ssl_verify)),
+        )
+    return Upstream(connection.base_url, session)
 
 
 def _live_profiles() -> Dict[str, object]:
