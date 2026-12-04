@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 import click
 import pytest
 
+from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.models import FileDiscovery, FileTransfer
 from slcli.migration.flows.migrate import migrate_flow as migration_flow
@@ -35,12 +36,15 @@ def test_flow_reviews_users_after_workspace_synchronization(
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
         feeds=FeedDiscovery(),
+        assets=AssetDiscovery(),
     )
     migration = TestMonitorMigration()
     future = MagicMock()
     future.result.return_value = migration
     file_future = MagicMock()
     file_future.result.return_value = FileTransfer()
+    assets_future = MagicMock()
+    assets_future.result.return_value = AssetDiscovery()
     users_future = MagicMock()
 
     def synchronize(*_args: object) -> WorkspaceMapping:
@@ -66,10 +70,16 @@ def test_flow_reviews_users_after_workspace_synchronization(
             events.append("files")
             return file_future
 
+    class _AssetsTask:
+        def submit(self, *_args: object, **_kwargs: object) -> MagicMock:
+            events.append("assets")
+            return assets_future
+
     monkeypatch.setattr("slcli.migration.flows.migrate.synchronize_workspaces_task", synchronize)
     monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", review_users)
     monkeypatch.setattr("slcli.migration.flows.migrate.migrate_users_task", _UsersTask())
     monkeypatch.setattr("slcli.migration.flows.migrate.transfer_files_task", _FileTransferTask())
+    monkeypatch.setattr("slcli.migration.flows.migrate.plan_assets_task", _AssetsTask())
     monkeypatch.setattr(
         "slcli.migration.flows.migrate.migrate_test_monitor_task",
         _TestMonitorTask(),
@@ -77,7 +87,7 @@ def test_flow_reviews_users_after_workspace_synchronization(
 
     outcome = migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery)
 
-    assert events == ["workspaces", "review", "users", "files", "test monitor"]
+    assert events == ["workspaces", "review", "users", "files", "assets", "test monitor"]
     users_future.result.assert_called_once()
     assert outcome.test_monitor == migration
 
@@ -90,16 +100,18 @@ def test_flow_does_not_start_migrations_if_review_aborts(
         "slcli.migration.flows.migrate.synchronize_workspaces_task", lambda *_args: make_mapping()
     )
     review = MagicMock(side_effect=click.Abort())
-    users, files, test_monitor = MagicMock(), MagicMock(), MagicMock()
+    users, files, assets, test_monitor = MagicMock(), MagicMock(), MagicMock(), MagicMock()
     monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", review)
     monkeypatch.setattr("slcli.migration.flows.migrate.migrate_users_task", users)
     monkeypatch.setattr("slcli.migration.flows.migrate.transfer_files_task", files)
+    monkeypatch.setattr("slcli.migration.flows.migrate.plan_assets_task", assets)
     monkeypatch.setattr("slcli.migration.flows.migrate.migrate_test_monitor_task", test_monitor)
     discovery = MigrationDiscovery(
         workspaces=DiscoveredWorkspaces(),
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
         feeds=FeedDiscovery(),
+        assets=AssetDiscovery(),
     )
 
     with pytest.raises(click.Abort):
@@ -107,6 +119,7 @@ def test_flow_does_not_start_migrations_if_review_aborts(
 
     users.submit.assert_not_called()
     files.submit.assert_not_called()
+    assets.submit.assert_not_called()
     test_monitor.submit.assert_not_called()
 
 
@@ -118,7 +131,7 @@ def test_flow_reports_first_failure_without_joining_later_migrations(
         "slcli.migration.flows.migrate.synchronize_workspaces_task", lambda *_args: make_mapping()
     )
     monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", lambda *_args: "review")
-    users, files, test_monitor = MagicMock(), MagicMock(), MagicMock()
+    users, files, assets, test_monitor = MagicMock(), MagicMock(), MagicMock(), MagicMock()
     users.state.is_completed.return_value = False
     users.state.message = "users failed"
     users.result.side_effect = RuntimeError("users failed")
@@ -132,6 +145,10 @@ def test_flow_reports_first_failure_without_joining_later_migrations(
         SimpleNamespace(submit=lambda *_: files),
     )
     monkeypatch.setattr(
+        "slcli.migration.flows.migrate.plan_assets_task",
+        SimpleNamespace(submit=lambda *_: assets),
+    )
+    monkeypatch.setattr(
         "slcli.migration.flows.migrate.migrate_test_monitor_task",
         SimpleNamespace(submit=lambda *_: test_monitor),
     )
@@ -140,6 +157,7 @@ def test_flow_reports_first_failure_without_joining_later_migrations(
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
         feeds=FeedDiscovery(),
+        assets=AssetDiscovery(),
     )
 
     with pytest.raises(RuntimeError, match="users failed"):
@@ -147,6 +165,7 @@ def test_flow_reports_first_failure_without_joining_later_migrations(
 
     users.wait.assert_called_once()
     files.wait.assert_not_called()
+    assets.wait.assert_not_called()
     test_monitor.wait.assert_not_called()
     assert "User migration failed: users failed" in caplog.text
     assert "File migration failed: files failed" not in caplog.text
@@ -176,9 +195,12 @@ def test_flow_resume_after_resource_failure_keeps_user_review(
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
         feeds=FeedDiscovery(),
+        assets=AssetDiscovery(),
     )
     file_future = MagicMock()
     file_future.result.return_value = FileTransfer()
+    assets_future = MagicMock()
+    assets_future.result.return_value = AssetDiscovery()
     test_future = MagicMock()
     test_future.result.return_value = TestMonitorMigration()
     failing_future = file_future if failed_resource == "files" else test_future
@@ -189,6 +211,10 @@ def test_flow_resume_after_resource_failure_keeps_user_review(
     monkeypatch.setattr(
         "slcli.migration.flows.migrate.transfer_files_task",
         SimpleNamespace(submit=lambda *_: file_future),
+    )
+    monkeypatch.setattr(
+        "slcli.migration.flows.migrate.plan_assets_task",
+        SimpleNamespace(submit=lambda *_: assets_future),
     )
     monkeypatch.setattr(
         "slcli.migration.flows.migrate.migrate_test_monitor_task",

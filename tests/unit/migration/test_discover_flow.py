@@ -7,6 +7,7 @@ from typing import Any, Dict, Generator, List, Optional
 import pytest
 
 from slcli.migration import orchestration
+from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.feeds.models import DiscoveredFeed, FeedDiscovery
 from slcli.migration.feeds.planning import plan_feeds
 from slcli.migration.files.models import FileDiscovery
@@ -45,6 +46,7 @@ def test_discover_flow_plans_discovered_feeds(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(
         discover, "discover_test_monitor_task", lambda *args: TestMonitorDiscovery()
     )
+    monkeypatch.setattr(discover, "discover_assets_task", lambda *args: AssetDiscovery())
 
     def discover_feeds(*args: Any) -> FeedDiscovery:
         calls.append(("discover", *args))
@@ -91,6 +93,7 @@ def test_run_migration_saves_feed_plan_before_migrating(
             files=FileDiscovery(),
             test_monitor=TestMonitorDiscovery(),
             feeds=PLANNED,
+            assets=AssetDiscovery(),
         )
 
     def migrate_flow(*args: Any) -> None:

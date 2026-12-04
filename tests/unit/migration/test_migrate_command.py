@@ -17,6 +17,7 @@ from click.testing import CliRunner, Result
 from slcli import migrate_click
 from slcli.migrate_click import register_migrate_command
 from slcli.migration import command, trust
+from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileTransfer
 from slcli.migration.flows.discover import MigrationDiscovery
@@ -161,9 +162,11 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
                 files=fake.files_outcome,
                 test_monitor=fake.test_monitor_outcome,
                 feeds=FeedDiscovery(),
+                assets=AssetDiscovery(),
             ),
             test_monitor=fake.migration,
             files=FileTransfer(),
+            assets=AssetDiscovery(),
         )
 
     monkeypatch.setattr(command, "prefect_server", prefect_server)
@@ -509,10 +512,12 @@ def test_destination_readonly_applies_to_workspace_creation(
                 files=FileDiscovery(),
                 test_monitor=TEST_MONITOR_DISCOVERY,
                 feeds=FeedDiscovery(),
+                assets=AssetDiscovery(),
             ),
             mapping=mapping,
             test_monitor=fake_discovery.migration,
             files=FileTransfer(),
+            assets=AssetDiscovery(),
         )
 
     monkeypatch.setattr(command, "run_migration", run_migration)
@@ -699,6 +704,7 @@ def fake_plan(fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch) ->
                 files=FileDiscovery(),
                 test_monitor=TEST_MONITOR_DISCOVERY.model_copy(update={"failures": ()}),
                 feeds=FeedDiscovery(),
+                assets=AssetDiscovery(),
             ),
         )
         run.write_plan(plan)
@@ -714,6 +720,7 @@ def fake_plan(fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch) ->
             discovery=run.read_plan().discovery,
             test_monitor=TestMonitorMigration(),
             files=FileTransfer(),
+            assets=AssetDiscovery(),
         )
 
     def run_migration(run: MigrationRun, api_url: str) -> MigrationOutcome:

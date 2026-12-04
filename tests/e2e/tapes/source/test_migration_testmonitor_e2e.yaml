@@ -1,4 +1,28 @@
 exchanges:
+- request: POST /nisysmgmt/v1/query-systems
+  note: Temporary hand-written placeholder for asset discovery; replace by re-recording.
+  body:
+    skip: 0
+    take: 100
+    projection: new(id, workspace)
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      count: 0
+      data: []
+- request: POST /niapm/v1/query-assets
+  note: Temporary hand-written placeholder for asset discovery; replace by re-recording.
+  body:
+    skip: 0
+    take: 1000
+    descending: false
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      assets: []
+      totalCount: 0
 - request: GET /niuser/v1/workspaces?name=e2e-slcli-migration-source
   response:
     status: 200

@@ -13,6 +13,7 @@ from pydantic import ConfigDict, model_validator
 from pydantic.alias_generators import to_camel
 
 from slcli._version import __version__
+from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.models import FileDiscovery
 from slcli.migration.schema import VersionedModel
@@ -36,6 +37,7 @@ class MigrationDiscovery(VersionedModel):
     test_monitor: TestMonitorDiscovery
     feeds: FeedDiscovery
     """The planned feed discovery result."""
+    assets: AssetDiscovery
 
 
 class MigrationPlan(VersionedModel):

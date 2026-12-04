@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.feeds.models import DiscoveredFeed, DiscoveredPackage, FeedDiscovery
 from slcli.migration.feeds.planning import plan_feeds
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery
@@ -152,6 +153,7 @@ def test_saved_plan_preserves_file_ids_and_cannot_be_used_by_another_run(tmp_pat
                     out_of_scope_count=2,
                 )
             ),
+            assets=AssetDiscovery(),
         ),
     )
     created.write_plan(plan)

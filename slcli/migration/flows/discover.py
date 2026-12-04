@@ -4,6 +4,7 @@ from typing import Dict, List, Optional
 
 from prefect import flow
 
+from slcli.migration.assets.discovery_task import discover_assets_task
 from slcli.migration.feeds.discovery_task import discover_feeds_task
 from slcli.migration.feeds.planning_task import plan_feeds_task
 from slcli.migration.files.discovery_task import discover_files_task
@@ -50,4 +51,5 @@ def discover_flow(
         files=discover_files_task(migration_id, source_profile, destination_profile, workspaces),
         test_monitor=discover_test_monitor_task(migration_id, source_profile, workspaces),
         feeds=plan_feeds_task(migration_id, feeds),
+        assets=discover_assets_task(migration_id, source_profile, workspaces),
     )
