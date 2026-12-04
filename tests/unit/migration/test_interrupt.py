@@ -1,43 +1,212 @@
-"""Tests for stopping a migration on Ctrl+C."""
+"""Tests for cooperative migration cancellation."""
 
-import signal
-from typing import Any, Callable, List, Literal
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from typing import Any
+from unittest.mock import MagicMock
 
+import click
 import pytest
 
 from slcli.migration import interrupt
-from slcli.migration.interrupt import stop_on_interrupt
+from slcli.migration import orchestration
+from slcli.migration.files.models import FileDiscovery
+from slcli.migration.flows.migrate import join
+from slcli.migration.state import MigrationDiscovery, MigrationPlan, create_migration_run
+from slcli.migration.testmonitor.models import TestMonitorDiscovery
+from slcli.migration.trust import ServerEvidence
+from slcli.migration.workspaces import DiscoveredWorkspaces
 
 
-def _handler() -> Callable[[int, Any], None]:
-    handler = signal.getsignal(signal.SIGINT)
-    assert callable(handler)
-    return handler
+def test_worker_thread_rejects_migration_before_starting_work(tmp_path: Path) -> None:
+    """A background caller cannot silently bypass Ctrl+C handling."""
+    work = MagicMock()
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        result = executor.submit(
+            interrupt.run_interruptible_worker_thread,
+            work,
+            "run-id",
+            "run",
+            None,
+            tmp_path / "migration.log",
+        )
+        with pytest.raises(click.ClickException, match="main thread.*Ctrl\\+C"):
+            result.result()
+
+    work.assert_not_called()
 
 
-@pytest.mark.parametrize("command", ["run", "plan"])
-def test_first_interrupt_stops_and_second_exits_immediately(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    command: Literal["run", "plan"],
+def test_interrupt_as_work_finishes_is_not_reported_as_success(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    exits: List[int] = []
-    monkeypatch.setattr(interrupt.os, "_exit", exits.append)
+    """An acknowledged interrupt cannot return a success result."""
+    handler = None
 
-    with stop_on_interrupt("run-id", command):
-        with pytest.raises(KeyboardInterrupt):
-            _handler()(signal.SIGINT, None)
-        assert not exits
-        _handler()(signal.SIGINT, None)
+    def install(signum: int, callback: Any) -> Any:
+        nonlocal handler
+        if handler is None:
+            handler = callback
+        return interrupt.signal.SIG_DFL
 
-    assert exits == [130]
-    assert f"slcli migrate {command} --migration-id run-id" in capsys.readouterr().err
+    def work() -> str:
+        assert handler is not None
+        handler(interrupt.signal.SIGINT, None)
+        return "completed"
+
+    monkeypatch.setattr(interrupt.signal, "signal", install)
+    with pytest.raises(interrupt.MigrationInterruptedError):
+        interrupt.run_interruptible_worker_thread(
+            work, "run-id", "run", None, tmp_path / "migration.log"
+        )
 
 
-def test_previous_handler_is_restored() -> None:
-    previous = signal.getsignal(signal.SIGINT)
+def test_two_interrupts_request_cancellation_then_hard_stop(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Two interrupts observed together still print the resume hint before hard stop."""
+    installed = MagicMock(return_value=interrupt.signal.SIG_DFL)
+    monkeypatch.setattr(interrupt.signal, "signal", installed)
+    server = MagicMock()
 
-    with stop_on_interrupt("run-id", "run"):
-        assert signal.getsignal(signal.SIGINT) is not previous
+    def hard_stop(managed_server: Any, migration_id: str) -> None:
+        assert managed_server is server
+        assert migration_id == "run-id"
+        raise SystemExit(130)
 
-    assert signal.getsignal(signal.SIGINT) is previous
+    def work() -> None:
+        interrupt_handler = installed.call_args.args[1]
+        interrupt_handler(interrupt.signal.SIGINT, None)
+        interrupt_handler(interrupt.signal.SIGINT, None)
+
+    monkeypatch.setattr(interrupt, "_hard_stop", hard_stop)
+    with pytest.raises(SystemExit) as exc:
+        interrupt.run_interruptible_worker_thread(
+            work, "run-id", "run", server, tmp_path / "migration.log"
+        )
+
+    assert exc.value.code == 130
+    assert "slcli migrate run --migration-id run-id" in capsys.readouterr().err
+    installed.assert_called_with(interrupt.signal.SIGINT, interrupt.signal.SIG_DFL)
+
+
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_worker_failure_is_preserved_and_signal_handler_restored(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, interrupted: bool
+) -> None:
+    """Cancellation does not disguise a real work failure or leave its handler installed."""
+    installed = MagicMock(return_value=interrupt.signal.SIG_DFL)
+    monkeypatch.setattr(interrupt.signal, "signal", installed)
+    error = ValueError("destination unavailable")
+
+    def work() -> None:
+        if interrupted:
+            installed.call_args.args[1](interrupt.signal.SIGINT, None)
+        raise error
+
+    with pytest.raises(ValueError) as exc:
+        interrupt.run_interruptible_worker_thread(
+            work, "run-id", "run", None, tmp_path / "migration.log"
+        )
+
+    assert exc.value is error
+    installed.assert_called_with(interrupt.signal.SIGINT, interrupt.signal.SIG_DFL)
+
+
+def test_join_observes_cancellation_without_reading_task_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A wait returns control to the cancellation boundary, not a success-shaped value."""
+    future = MagicMock()
+    future.state.is_final.return_value = False
+    checkpoint = MagicMock(side_effect=[None, interrupt.MigrationInterruptedError()])
+    monkeypatch.setattr("slcli.migration.flows.migrate.raise_if_interrupted", checkpoint)
+
+    with pytest.raises(interrupt.MigrationInterruptedError):
+        join("Test Monitor", future)
+
+    future.wait.assert_called_once_with(timeout=0.1)
+    future.result.assert_not_called()
+
+
+def test_join_preserves_task_failure() -> None:
+    """Task errors reach the caller unchanged when no cancellation was requested."""
+    future = MagicMock()
+    error = ValueError("batch failed")
+    future.result.side_effect = error
+
+    with pytest.raises(ValueError) as exc:
+        join("Test Monitor", future)
+
+    assert exc.value is error
+
+
+@pytest.mark.parametrize("stage", ["plan", "apply"])
+def test_cancelled_orchestration_does_not_save_or_apply(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stage: str
+) -> None:
+    """Cancellation at orchestration boundaries cannot save a plan or start apply."""
+    run = create_migration_run(
+        "source",
+        "destination",
+        None,
+        tmp_path,
+        source_server=ServerEvidence(url="https://source"),
+        destination_server=ServerEvidence(url="https://destination"),
+    )
+    discovery = MigrationDiscovery(
+        workspaces=DiscoveredWorkspaces(),
+        files=FileDiscovery(),
+        test_monitor=TestMonitorDiscovery(),
+    )
+    monkeypatch.setattr(interrupt, "cancel_requested", lambda: True)
+    monkeypatch.setattr(orchestration, "run_discovery", lambda *args: discovery)
+    flow = MagicMock()
+    monkeypatch.setattr(orchestration, "migrate_flow", flow)
+    if stage == "apply":
+        run.write_plan(MigrationPlan(migration_id=run.migration_id, discovery=discovery))
+
+    with pytest.raises(interrupt.MigrationInterruptedError):
+        if stage == "plan":
+            orchestration.run_plan(run, "http://unused/api")
+        else:
+            orchestration.apply_saved_plan(run, "http://unused/api")
+
+    assert run.plan_path.exists() == (stage == "apply")
+    flow.assert_not_called()
+
+
+def test_cancel_checkpoint_raises_only_when_interrupted() -> None:
+    """A checkpoint continues normally until cancellation is requested."""
+    event = threading.Event()
+    token = interrupt._cancellation_event_context.set(event)
+    try:
+        interrupt.raise_if_interrupted()
+        event.set()
+        with pytest.raises(interrupt.MigrationInterruptedError):
+            interrupt.raise_if_interrupted()
+    finally:
+        interrupt._cancellation_event_context.reset(token)
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_hard_stop_exits_even_when_server_kill_fails(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], fails: bool
+) -> None:
+    """Emergency exit terminates the owned server or reports a cleanup failure."""
+    server = MagicMock()
+    if fails:
+        server.kill.side_effect = OSError("kill failed")
+
+    def exit_process(code: int) -> None:
+        raise SystemExit(code)
+
+    monkeypatch.setattr(interrupt.os, "_exit", exit_process)
+
+    with pytest.raises(SystemExit) as exc:
+        interrupt._hard_stop(server, "run-id")
+
+    assert exc.value.code == 130
+    server.kill.assert_called_once()
+    if fails:
+        assert "kill failed" in capsys.readouterr().err

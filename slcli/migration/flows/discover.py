@@ -5,6 +5,7 @@ from typing import List, Optional
 from prefect import flow
 
 from slcli.migration.files.discovery_task import discover_files_task
+from slcli.migration.interrupt import raise_if_interrupted
 from slcli.migration.state import MigrationDiscovery
 from slcli.migration.testmonitor.discovery_task import discover_test_monitor_task
 from slcli.migration.workspace_task import discover_workspaces_task
@@ -33,11 +34,17 @@ def discover_flow(
     Raises:
         WorkspaceMappingError: If a requested workspace does not exist on the source.
     """
+    raise_if_interrupted()
     workspaces = discover_workspaces_task(
         migration_id, source_profile, explicit_workspace_selection
     )
+    raise_if_interrupted()
+    files = discover_files_task(migration_id, source_profile, destination_profile, workspaces)
+    raise_if_interrupted()
+    test_monitor = discover_test_monitor_task(migration_id, source_profile, workspaces)
+    raise_if_interrupted()
     return MigrationDiscovery(
         workspaces=workspaces,
-        files=discover_files_task(migration_id, source_profile, destination_profile, workspaces),
-        test_monitor=discover_test_monitor_task(migration_id, source_profile, workspaces),
+        files=files,
+        test_monitor=test_monitor,
     )
