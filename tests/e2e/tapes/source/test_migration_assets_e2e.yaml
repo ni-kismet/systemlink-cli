@@ -15,20 +15,12 @@ exchanges:
     status: 200
     contentType: application/json; charset=utf-8
     body:
-      totalCount: 0
-      workspaces: []
-- request: POST /niuser/v1/workspaces
-  body:
-    name: e2e-slcli-migration-files-source
-    enabled: true
-  response:
-    status: 200
-    contentType: application/json; charset=utf-8
-    body:
-      default: false
-      enabled: true
-      id: 7a0e9462-858c-43bb-9ede-28df4778ecac
-      name: e2e-slcli-migration-files-source
+      totalCount: 1
+      workspaces:
+      - default: false
+        enabled: true
+        id: 7a0e9462-858c-43bb-9ede-28df4778ecac
+        name: e2e-slcli-migration-files-source
 - request: POST /niapm/v1/query-assets
   body:
     skip: 0
@@ -93,7 +85,7 @@ exchanges:
     status: 201
     contentType: application/json
     body:
-      uri: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a47149
+      uri: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714c
 - request: POST /nifile/v1/service-groups/Default/upload-files?workspace=7a0e9462-858c-43bb-9ede-28df4778ecac
   body:
     multipart:
@@ -109,7 +101,7 @@ exchanges:
     status: 201
     contentType: application/json
     body:
-      uri: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a4714a
+      uri: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714d
 - request: POST /nifile/v1/service-groups/Default/upload-files?workspace=7a0e9462-858c-43bb-9ede-28df4778ecac
   body:
     multipart:
@@ -125,8 +117,8 @@ exchanges:
     status: 201
     contentType: application/json
     body:
-      uri: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a4714b
-- request: DELETE /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a4714b
+      uri: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714e
+- request: DELETE /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714e
   response:
     status: 204
 - request: POST /niapm/v1/assets
@@ -141,9 +133,9 @@ exchanges:
         state:
           assetPresence: UNKNOWN
       fileIds:
-      - 6b133d90d90f4ea594a47149
-      - 6b133d90d90f4ea594a4714a
-      - 6b133d90d90f4ea594a4714b
+      - 6b1341c4d90f4ea594a4714c
+      - 6b1341c4d90f4ea594a4714d
+      - 6b1341c4d90f4ea594a4714e
       properties:
         slcli.e2e.owner: migration-assets
     - modelName: slcli-e2e-asset-system
@@ -177,11 +169,11 @@ exchanges:
         supportsSelfCalibration: false
         supportsExternalCalibration: false
         isNIAsset: false
-        id: ead8413f-ff51-46ca-a687-4dc0fa868a9f
+        id: ab6d9d20-690c-40e5-8836-54f71f7e653c
         location:
           minionId: ''
           parent: ''
-          resourceUri: ead8413f-ff51-46ca-a687-4dc0fa868a9f
+          resourceUri: ab6d9d20-690c-40e5-8836-54f71f7e653c
           slotNumber: -1
           systemName: ''
           state:
@@ -193,11 +185,11 @@ exchanges:
         properties:
           slcli.e2e.owner: migration-assets
         keywords: []
-        lastUpdatedTimestamp: '2026-12-04T22:24:16.474Z'
+        lastUpdatedTimestamp: '2026-12-04T22:42:12.854Z'
         fileIds:
-        - 6b133d90d90f4ea594a47149
-        - 6b133d90d90f4ea594a4714a
-        - 6b133d90d90f4ea594a4714b
+        - 6b1341c4d90f4ea594a4714c
+        - 6b1341c4d90f4ea594a4714d
+        - 6b1341c4d90f4ea594a4714e
         supportsSelfTest: false
         supportsReset: false
       - modelName: slcli-e2e-asset-system
@@ -215,11 +207,11 @@ exchanges:
         supportsSelfCalibration: false
         supportsExternalCalibration: false
         isNIAsset: false
-        id: eb04b60d-bd0a-4fdf-9945-cd61d734200d
+        id: aa562160-c855-4c77-804f-faacbbd2fc5b
         location:
           minionId: slcli-e2e-missing-minion
           parent: ''
-          resourceUri: eb04b60d-bd0a-4fdf-9945-cd61d734200d
+          resourceUri: aa562160-c855-4c77-804f-faacbbd2fc5b
           slotNumber: 2
           systemName: slcli-e2e-missing-minion
           state:
@@ -231,7 +223,7 @@ exchanges:
         properties:
           slcli.e2e.owner: migration-assets
         keywords: []
-        lastUpdatedTimestamp: '2026-12-04T22:24:16.479Z'
+        lastUpdatedTimestamp: '2026-12-04T22:42:12.858Z'
         fileIds: []
         supportsSelfTest: false
         supportsReset: false
@@ -283,16 +275,16 @@ exchanges:
       availableFiles:
       - _links:
           self:
-            href: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a47149
+            href: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714c
           data:
-            href: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a47149/data
+            href: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714c/data
           updateMetadata:
-            href: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a47149/update-metadata
+            href: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714c/update-metadata
           delete:
-            href: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a47149
-        created: '2026-12-04T22:24:16.231Z'
-        id: 6b133d90d90f4ea594a47149
-        path: C:\ProgramData\National Instruments\Skyline\Data\FileIngestion\6b1\33d\90d\90f\4ea\594\a47\6b133d90d90f4ea594a47149.txt
+            href: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714c
+        created: '2026-12-04T22:42:12.757Z'
+        id: 6b1341c4d90f4ea594a4714c
+        path: C:\ProgramData\National Instruments\Skyline\Data\FileIngestion\6b1\341\c4d\90f\4ea\594\a47\6b1341c4d90f4ea594a4714c.txt
         properties:
           Name: slcli-e2e-asset-selected.txt
           slcli.e2e.owner: migration-assets
@@ -301,7 +293,7 @@ exchanges:
         size: 28
         size64: 28
         workspace: 57e87532-146d-4e70-b309-2bcd43f43a8e
-        lastUpdatedTimestamp: '2026-12-04T22:24:16.231Z'
+        lastUpdatedTimestamp: '2026-12-04T22:42:12.757Z'
       totalCount: 1
 - request: POST /nitestmonitor/v2/query-results
   body:
@@ -598,6 +590,79 @@ exchanges:
         fileIds: []
         supportsSelfTest: false
         supportsReset: false
+      - modelName: slcli-e2e-asset-system
+        modelNumber: 0
+        serialNumber: slcli-e2e-missing-minion
+        vendorName: slcli e2e
+        vendorNumber: 0
+        busType: BUILT_IN_SYSTEM
+        assetType: GENERIC
+        discoveryType: MANUAL
+        firmwareVersion: ''
+        hardwareVersion: ''
+        visaResourceName: ''
+        temperatureSensors: []
+        supportsSelfCalibration: false
+        supportsExternalCalibration: false
+        isNIAsset: false
+        id: aa562160-c855-4c77-804f-faacbbd2fc5b
+        location:
+          minionId: slcli-e2e-missing-minion
+          parent: ''
+          resourceUri: aa562160-c855-4c77-804f-faacbbd2fc5b
+          slotNumber: 2
+          systemName: slcli-e2e-missing-minion
+          state:
+            assetPresence: PRESENT
+            systemConnection: DISCONNECTED
+        calibrationStatus: OK
+        isSystemController: false
+        workspace: 57e87532-146d-4e70-b309-2bcd43f43a8e
+        properties:
+          slcli.e2e.owner: migration-assets
+        keywords: []
+        lastUpdatedTimestamp: '2026-12-04T22:42:12.858Z'
+        fileIds: []
+        supportsSelfTest: false
+        supportsReset: false
+      - modelName: slcli-e2e-asset-file-links
+        modelNumber: 0
+        serialNumber: slcli-e2e-asset-file-links
+        vendorName: slcli e2e
+        vendorNumber: 0
+        busType: BUILT_IN_SYSTEM
+        assetType: GENERIC
+        discoveryType: MANUAL
+        firmwareVersion: ''
+        hardwareVersion: ''
+        visaResourceName: ''
+        temperatureSensors: []
+        supportsSelfCalibration: false
+        supportsExternalCalibration: false
+        isNIAsset: false
+        id: ab6d9d20-690c-40e5-8836-54f71f7e653c
+        location:
+          minionId: ''
+          parent: ''
+          resourceUri: ab6d9d20-690c-40e5-8836-54f71f7e653c
+          slotNumber: -1
+          systemName: ''
+          state:
+            assetPresence: UNKNOWN
+            systemConnection: DISCONNECTED
+        calibrationStatus: OK
+        isSystemController: false
+        workspace: 57e87532-146d-4e70-b309-2bcd43f43a8e
+        properties:
+          slcli.e2e.owner: migration-assets
+        keywords: []
+        lastUpdatedTimestamp: '2026-12-04T22:42:12.854Z'
+        fileIds:
+        - 6b1341c4d90f4ea594a4714c
+        - 6b1341c4d90f4ea594a4714d
+        - 6b1341c4d90f4ea594a4714e
+        supportsSelfTest: false
+        supportsReset: false
       - modelName: Model ABC
         modelNumber: 0
         serialNumber: BAT-SN-A01-20250915
@@ -709,87 +774,14 @@ exchanges:
         fileIds: []
         supportsSelfTest: false
         supportsReset: false
-      - modelName: slcli-e2e-asset-file-links
-        modelNumber: 0
-        serialNumber: slcli-e2e-asset-file-links
-        vendorName: slcli e2e
-        vendorNumber: 0
-        busType: BUILT_IN_SYSTEM
-        assetType: GENERIC
-        discoveryType: MANUAL
-        firmwareVersion: ''
-        hardwareVersion: ''
-        visaResourceName: ''
-        temperatureSensors: []
-        supportsSelfCalibration: false
-        supportsExternalCalibration: false
-        isNIAsset: false
-        id: ead8413f-ff51-46ca-a687-4dc0fa868a9f
-        location:
-          minionId: ''
-          parent: ''
-          resourceUri: ead8413f-ff51-46ca-a687-4dc0fa868a9f
-          slotNumber: -1
-          systemName: ''
-          state:
-            assetPresence: UNKNOWN
-            systemConnection: DISCONNECTED
-        calibrationStatus: OK
-        isSystemController: false
-        workspace: 57e87532-146d-4e70-b309-2bcd43f43a8e
-        properties:
-          slcli.e2e.owner: migration-assets
-        keywords: []
-        lastUpdatedTimestamp: '2026-12-04T22:24:16.474Z'
-        fileIds:
-        - 6b133d90d90f4ea594a47149
-        - 6b133d90d90f4ea594a4714a
-        - 6b133d90d90f4ea594a4714b
-        supportsSelfTest: false
-        supportsReset: false
-      - modelName: slcli-e2e-asset-system
-        modelNumber: 0
-        serialNumber: slcli-e2e-missing-minion
-        vendorName: slcli e2e
-        vendorNumber: 0
-        busType: BUILT_IN_SYSTEM
-        assetType: GENERIC
-        discoveryType: MANUAL
-        firmwareVersion: ''
-        hardwareVersion: ''
-        visaResourceName: ''
-        temperatureSensors: []
-        supportsSelfCalibration: false
-        supportsExternalCalibration: false
-        isNIAsset: false
-        id: eb04b60d-bd0a-4fdf-9945-cd61d734200d
-        location:
-          minionId: slcli-e2e-missing-minion
-          parent: ''
-          resourceUri: eb04b60d-bd0a-4fdf-9945-cd61d734200d
-          slotNumber: 2
-          systemName: slcli-e2e-missing-minion
-          state:
-            assetPresence: PRESENT
-            systemConnection: DISCONNECTED
-        calibrationStatus: OK
-        isSystemController: false
-        workspace: 57e87532-146d-4e70-b309-2bcd43f43a8e
-        properties:
-          slcli.e2e.owner: migration-assets
-        keywords: []
-        lastUpdatedTimestamp: '2026-12-04T22:24:16.479Z'
-        fileIds: []
-        supportsSelfTest: false
-        supportsReset: false
       totalCount: 11
 - request: POST /nifile/v1/service-groups/Default/query-files?take=2
   body:
     idsQuery:
       operation: EQUAL
       ids:
-      - 6b133d90d90f4ea594a4714a
-      - 6b133d90d90f4ea594a4714b
+      - 6b1341c4d90f4ea594a4714d
+      - 6b1341c4d90f4ea594a4714e
   response:
     status: 200
     contentType: application/json
@@ -808,16 +800,16 @@ exchanges:
       availableFiles:
       - _links:
           self:
-            href: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a4714a
+            href: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714d
           data:
-            href: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a4714a/data
+            href: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714d/data
           updateMetadata:
-            href: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a4714a/update-metadata
+            href: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714d/update-metadata
           delete:
-            href: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a4714a
-        created: '2026-12-04T22:24:16.36Z'
-        id: 6b133d90d90f4ea594a4714a
-        path: C:\ProgramData\National Instruments\Skyline\Data\FileIngestion\6b1\33d\90d\90f\4ea\594\a47\6b133d90d90f4ea594a4714a.txt
+            href: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714d
+        created: '2026-12-04T22:42:12.773Z'
+        id: 6b1341c4d90f4ea594a4714d
+        path: C:\ProgramData\National Instruments\Skyline\Data\FileIngestion\6b1\341\c4d\90f\4ea\594\a47\6b1341c4d90f4ea594a4714d.txt
         properties:
           Name: slcli-e2e-asset-unselected.txt
           slcli.e2e.owner: migration-assets
@@ -826,7 +818,7 @@ exchanges:
         size: 30
         size64: 30
         workspace: 7a0e9462-858c-43bb-9ede-28df4778ecac
-        lastUpdatedTimestamp: '2026-12-04T22:24:16.36Z'
+        lastUpdatedTimestamp: '2026-12-04T22:42:12.773Z'
       totalCount: 1
 - request: POST /niapm/v1/query-assets
   body:
@@ -838,44 +830,6 @@ exchanges:
     contentType: application/json; charset=utf-8
     body:
       assets:
-      - modelName: slcli-e2e-asset-file-links
-        modelNumber: 0
-        serialNumber: slcli-e2e-asset-file-links
-        vendorName: slcli e2e
-        vendorNumber: 0
-        busType: BUILT_IN_SYSTEM
-        assetType: GENERIC
-        discoveryType: MANUAL
-        firmwareVersion: ''
-        hardwareVersion: ''
-        visaResourceName: ''
-        temperatureSensors: []
-        supportsSelfCalibration: false
-        supportsExternalCalibration: false
-        isNIAsset: false
-        id: ead8413f-ff51-46ca-a687-4dc0fa868a9f
-        location:
-          minionId: ''
-          parent: ''
-          resourceUri: ead8413f-ff51-46ca-a687-4dc0fa868a9f
-          slotNumber: -1
-          systemName: ''
-          state:
-            assetPresence: UNKNOWN
-            systemConnection: DISCONNECTED
-        calibrationStatus: OK
-        isSystemController: false
-        workspace: 57e87532-146d-4e70-b309-2bcd43f43a8e
-        properties:
-          slcli.e2e.owner: migration-assets
-        keywords: []
-        lastUpdatedTimestamp: '2026-12-04T22:24:16.474Z'
-        fileIds:
-        - 6b133d90d90f4ea594a47149
-        - 6b133d90d90f4ea594a4714a
-        - 6b133d90d90f4ea594a4714b
-        supportsSelfTest: false
-        supportsReset: false
       - modelName: slcli-e2e-asset-system
         modelNumber: 0
         serialNumber: slcli-e2e-missing-minion
@@ -891,11 +845,11 @@ exchanges:
         supportsSelfCalibration: false
         supportsExternalCalibration: false
         isNIAsset: false
-        id: eb04b60d-bd0a-4fdf-9945-cd61d734200d
+        id: aa562160-c855-4c77-804f-faacbbd2fc5b
         location:
           minionId: slcli-e2e-missing-minion
           parent: ''
-          resourceUri: eb04b60d-bd0a-4fdf-9945-cd61d734200d
+          resourceUri: aa562160-c855-4c77-804f-faacbbd2fc5b
           slotNumber: 2
           systemName: slcli-e2e-missing-minion
           state:
@@ -907,23 +861,61 @@ exchanges:
         properties:
           slcli.e2e.owner: migration-assets
         keywords: []
-        lastUpdatedTimestamp: '2026-12-04T22:24:16.479Z'
+        lastUpdatedTimestamp: '2026-12-04T22:42:12.858Z'
         fileIds: []
+        supportsSelfTest: false
+        supportsReset: false
+      - modelName: slcli-e2e-asset-file-links
+        modelNumber: 0
+        serialNumber: slcli-e2e-asset-file-links
+        vendorName: slcli e2e
+        vendorNumber: 0
+        busType: BUILT_IN_SYSTEM
+        assetType: GENERIC
+        discoveryType: MANUAL
+        firmwareVersion: ''
+        hardwareVersion: ''
+        visaResourceName: ''
+        temperatureSensors: []
+        supportsSelfCalibration: false
+        supportsExternalCalibration: false
+        isNIAsset: false
+        id: ab6d9d20-690c-40e5-8836-54f71f7e653c
+        location:
+          minionId: ''
+          parent: ''
+          resourceUri: ab6d9d20-690c-40e5-8836-54f71f7e653c
+          slotNumber: -1
+          systemName: ''
+          state:
+            assetPresence: UNKNOWN
+            systemConnection: DISCONNECTED
+        calibrationStatus: OK
+        isSystemController: false
+        workspace: 57e87532-146d-4e70-b309-2bcd43f43a8e
+        properties:
+          slcli.e2e.owner: migration-assets
+        keywords: []
+        lastUpdatedTimestamp: '2026-12-04T22:42:12.854Z'
+        fileIds:
+        - 6b1341c4d90f4ea594a4714c
+        - 6b1341c4d90f4ea594a4714d
+        - 6b1341c4d90f4ea594a4714e
         supportsSelfTest: false
         supportsReset: false
       totalCount: 2
 - request: POST /niapm/v1/delete-assets
   body:
     ids:
-    - ead8413f-ff51-46ca-a687-4dc0fa868a9f
-    - eb04b60d-bd0a-4fdf-9945-cd61d734200d
+    - aa562160-c855-4c77-804f-faacbbd2fc5b
+    - ab6d9d20-690c-40e5-8836-54f71f7e653c
   response:
     status: 200
     contentType: application/json; charset=utf-8
     body:
       ids:
-      - ead8413f-ff51-46ca-a687-4dc0fa868a9f
-      - eb04b60d-bd0a-4fdf-9945-cd61d734200d
+      - aa562160-c855-4c77-804f-faacbbd2fc5b
+      - ab6d9d20-690c-40e5-8836-54f71f7e653c
       failed: []
 - request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=57e87532-146d-4e70-b309-2bcd43f43a8e
   body: {}
@@ -945,16 +937,16 @@ exchanges:
       availableFiles:
       - _links:
           self:
-            href: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a47149
+            href: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714c
           data:
-            href: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a47149/data
+            href: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714c/data
           updateMetadata:
-            href: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a47149/update-metadata
+            href: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714c/update-metadata
           delete:
-            href: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a47149
-        created: '2026-12-04T22:24:16.231Z'
-        id: 6b133d90d90f4ea594a47149
-        path: C:\ProgramData\National Instruments\Skyline\Data\FileIngestion\6b1\33d\90d\90f\4ea\594\a47\6b133d90d90f4ea594a47149.txt
+            href: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714c
+        created: '2026-12-04T22:42:12.757Z'
+        id: 6b1341c4d90f4ea594a4714c
+        path: C:\ProgramData\National Instruments\Skyline\Data\FileIngestion\6b1\341\c4d\90f\4ea\594\a47\6b1341c4d90f4ea594a4714c.txt
         properties:
           Name: slcli-e2e-asset-selected.txt
           slcli.e2e.owner: migration-assets
@@ -963,7 +955,7 @@ exchanges:
         size: 28
         size64: 28
         workspace: 57e87532-146d-4e70-b309-2bcd43f43a8e
-        lastUpdatedTimestamp: '2026-12-04T22:24:16.231Z'
+        lastUpdatedTimestamp: '2026-12-04T22:42:12.757Z'
       totalCount: 1
 - request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=7a0e9462-858c-43bb-9ede-28df4778ecac
   body: {}
@@ -985,16 +977,16 @@ exchanges:
       availableFiles:
       - _links:
           self:
-            href: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a4714a
+            href: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714d
           data:
-            href: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a4714a/data
+            href: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714d/data
           updateMetadata:
-            href: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a4714a/update-metadata
+            href: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714d/update-metadata
           delete:
-            href: /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a4714a
-        created: '2026-12-04T22:24:16.36Z'
-        id: 6b133d90d90f4ea594a4714a
-        path: C:\ProgramData\National Instruments\Skyline\Data\FileIngestion\6b1\33d\90d\90f\4ea\594\a47\6b133d90d90f4ea594a4714a.txt
+            href: /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714d
+        created: '2026-12-04T22:42:12.773Z'
+        id: 6b1341c4d90f4ea594a4714d
+        path: C:\ProgramData\National Instruments\Skyline\Data\FileIngestion\6b1\341\c4d\90f\4ea\594\a47\6b1341c4d90f4ea594a4714d.txt
         properties:
           Name: slcli-e2e-asset-unselected.txt
           slcli.e2e.owner: migration-assets
@@ -1003,11 +995,11 @@ exchanges:
         size: 30
         size64: 30
         workspace: 7a0e9462-858c-43bb-9ede-28df4778ecac
-        lastUpdatedTimestamp: '2026-12-04T22:24:16.36Z'
+        lastUpdatedTimestamp: '2026-12-04T22:42:12.773Z'
       totalCount: 1
-- request: DELETE /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a47149
+- request: DELETE /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714c
   response:
     status: 204
-- request: DELETE /nifile/v1/service-groups/Default/files/6b133d90d90f4ea594a4714a
+- request: DELETE /nifile/v1/service-groups/Default/files/6b1341c4d90f4ea594a4714d
   response:
     status: 204
