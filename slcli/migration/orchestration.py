@@ -2,7 +2,7 @@
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 import click
 from prefect.events.worker import EventsWorker
@@ -89,14 +89,10 @@ def run_migration(
         run: Migration run that provides the client home and result storage.
         api_url: Prefect API URL from :func:`prefect_server`.
     """
-    plan = finish_plan(run, api_url)
-    return _execute_plan(run, api_url, plan)
+    return _execute_plan(run, api_url, finish_plan(run, api_url))
 
 
-def apply_saved_plan(
-    run: MigrationRun,
-    api_url: str,
-) -> MigrationOutcome:
+def apply_saved_plan(run: MigrationRun, api_url: str) -> MigrationOutcome:
     """Apply a completed plan from disk, never running discovery."""
     try:
         plan = _read_plan(run)
@@ -109,17 +105,9 @@ def apply_saved_plan(
 
 def _execute_plan(run: MigrationRun, api_url: str, plan: MigrationPlan) -> MigrationOutcome:
     inputs = run.inputs
-    source = resolve_migration_connection(inputs.source_profile)
-    destination = resolve_migration_connection(inputs.destination_profile)
-    report = check_migration_permissions(
-        source, destination, plan.discovery, inputs.workspace_mappings
+    _verify_migration_permissions(
+        inputs.source_profile, inputs.destination_profile, plan.discovery, inputs.workspace_mappings
     )
-    workspace_count = len(plan.discovery.workspaces.selected)
-    click.echo(
-        f"Plan authorization check covered {workspace_count} source and "
-        f"{workspace_count} destination workspace(s)."
-    )
-    report_permission_findings(report, "plan")
     with _run_settings(run, api_url):
         try:
             return migrate_flow(
@@ -183,3 +171,15 @@ def _verify_source_permissions(profile: str, mappings: dict[str, str] | None) ->
     source = resolve_migration_connection(profile)
     report = check_discovery_permissions(source, mappings)
     report_permission_findings(report, "discovery")
+
+
+def _verify_migration_permissions(
+    source_profile: str,
+    destination_profile: str,
+    discovery: MigrationDiscovery,
+    workspace_mappings: Optional[Dict[str, str]],
+) -> None:
+    source = resolve_migration_connection(source_profile)
+    destination = resolve_migration_connection(destination_profile)
+    report = check_migration_permissions(source, destination, discovery, workspace_mappings)
+    report_permission_findings(report, "plan")

@@ -65,6 +65,9 @@ def migrate_flow(
 ) -> MigrationOutcome:
     """Apply previously discovered resources to the destination.
 
+    Interactive user review/selection follows workspace synchronization, then all other migrations
+    run in parallel.
+
     Args:
         migration_id: Migration that scopes task cache keys.
         source_profile: Name of the source profile.
