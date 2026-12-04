@@ -2,6 +2,17 @@
 
 <!-- towncrier release notes start -->
 
+## v3.10.0 (2026-12-04)
+
+### Features
+
+- Discover source assets during migration discovery and plan them against destination workspaces, systems, and files during migration. (asset-migration-flow)
+
+### Other Changes
+
+- Restrict GitHub Actions workflow token permissions to least privilege. (least-privilege-workflow-permissions)
+
+
 ## v3.9.4 (2026-12-04)
 
 ### Other Changes
