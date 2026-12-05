@@ -1,6 +1,6 @@
 """Pure Asset Service discovery and planning policy."""
 
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Set
 from typing import Dict, Optional, Tuple
 
 from slcli.migration.assets.client import SourceAsset, SourceAssetLocation
@@ -38,9 +38,17 @@ def _properties(properties: Optional[Mapping[str, str]]) -> Dict[str, str]:
 def _unmapped_file_links(
     file_ids: Collection[str],
     destination_file_ids_by_source_id: Mapping[str, str],
+    existing_source_file_ids: Set[str],
 ) -> Tuple[UnmappedFileLink, ...]:
     return tuple(
-        UnmappedFileLink(file_id=file_id)
+        UnmappedFileLink(
+            file_id=file_id,
+            cause=(
+                "workspace-not-selected"
+                if file_id in existing_source_file_ids
+                else "source-file-missing"
+            ),
+        )
         for file_id in sorted(set(file_ids).difference(destination_file_ids_by_source_id))
     )
 
@@ -64,32 +72,46 @@ def map_systems_to_workspaces(
     }
 
 
+def _workspace(
+    record: SourceAsset,
+    location: AssetLocation,
+    workspace_names_by_id: Mapping[str, str],
+    system_workspaces: Mapping[str, str],
+) -> Optional[str]:
+    if record.workspace:
+        return workspace_names_by_id.get(record.workspace)
+    return system_workspaces.get(location.minion_id or "", DEFAULT_WORKSPACE)
+
+
 def discover_assets(
     records: Iterable[SourceAsset],
-    source_system_workspaces: Mapping[str, str],
+    workspace_names_by_id: Mapping[str, str],
+    system_workspaces: Mapping[str, str],
     selected_workspaces: Optional[Collection[str]] = None,
 ) -> AssetDiscovery:
     """Create compact asset discovery results from source Asset Service records.
 
-    The source workspace is determined from the owning system's minion ID. Assets
-    whose system is unknown fall back to Default. Assets outside the selected
-    source workspaces are counted but not retained. Assets are ordered newest-first
-    by update time, then by ID; assets without an update time are last.
-
-    Discovery uses only source state. Destination mapping and warnings are added
-    by :func:`plan_assets`.
+    An asset's source workspace is its own workspace. An asset without one is in its
+    owning system's workspace, or Default when the system is unknown. Assets outside
+    the selected source workspaces, including assets in workspaces missing from
+    ``workspace_names_by_id``, are counted but not retained. Assets are ordered
+    newest-first by update time, then by ID; assets without an update time are last.
 
     Args:
         records: Source Asset Service assets.
-        source_system_workspaces: Source workspace name by owning system minion ID.
+        workspace_names_by_id: Enabled source workspace names by ID.
+        system_workspaces: Workspace name by system minion ID, used for assets without
+            a workspace.
         selected_workspaces: Source workspace names to discover; all when None.
     """
     assets = []
     out_of_scope_count = 0
     for record in records:
         location = _location(record.location)
-        workspace = source_system_workspaces.get(location.minion_id or "", DEFAULT_WORKSPACE)
-        if selected_workspaces is not None and workspace not in selected_workspaces:
+        workspace = _workspace(record, location, workspace_names_by_id, system_workspaces)
+        if workspace is None or (
+            selected_workspaces is not None and workspace not in selected_workspaces
+        ):
             out_of_scope_count += 1
             continue
 
@@ -127,11 +149,25 @@ def discover_assets(
     )
 
 
+def unmapped_file_ids(
+    discovery: AssetDiscovery, destination_file_ids_by_source_id: Mapping[str, str]
+) -> Tuple[str, ...]:
+    """Return the sorted source file IDs linked by discovered assets but absent from the map."""
+    return tuple(
+        sorted(
+            {file_id for asset in discovery.assets for file_id in asset.file_ids}.difference(
+                destination_file_ids_by_source_id
+            )
+        )
+    )
+
+
 def _plan_asset(
     asset: DiscoveredAsset,
     workspace_mappings: Mapping[str, str],
     destination_minion_ids: Collection[str],
     destination_file_ids_by_source_id: Mapping[str, str],
+    existing_source_file_ids: Set[str],
 ) -> DiscoveredAsset:
     destination_workspace = workspace_mappings.get(asset.workspace)
     if destination_workspace is None:
@@ -150,7 +186,7 @@ def _plan_asset(
                 minion_id and minion_id not in destination_minion_ids
             ),
             "unmapped_file_links": _unmapped_file_links(
-                asset.file_ids, destination_file_ids_by_source_id
+                asset.file_ids, destination_file_ids_by_source_id, existing_source_file_ids
             ),
         }
     )
@@ -161,6 +197,7 @@ def plan_assets(
     workspace_mappings: Mapping[str, str],
     destination_minion_ids: Collection[str],
     destination_file_ids_by_source_id: Mapping[str, str],
+    existing_source_file_ids: Set[str],
 ) -> AssetDiscovery:
     """Record a planning decision for each discovered asset.
 
@@ -174,6 +211,8 @@ def plan_assets(
         workspace_mappings: Destination workspace name by source workspace name.
         destination_minion_ids: Minion IDs of systems on the destination.
         destination_file_ids_by_source_id: Destination file ID by source file ID.
+        existing_source_file_ids: Unmapped file IDs that still exist on the source, so
+            their workspace is not selected; other unmapped files are missing.
     """
     return discovery.model_copy(
         update={
@@ -183,6 +222,7 @@ def plan_assets(
                     workspace_mappings,
                     destination_minion_ids,
                     destination_file_ids_by_source_id,
+                    existing_source_file_ids,
                 )
                 for asset in discovery.assets
             )
