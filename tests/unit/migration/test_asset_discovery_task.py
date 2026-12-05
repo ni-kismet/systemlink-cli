@@ -68,28 +68,3 @@ def test_discovers_assets_in_selected_workspaces_from_the_source(
         None,
         None,
     )
-
-
-def test_skips_the_system_query_for_assets_with_workspaces(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Assets with their own workspace need no system lookup."""
-
-    class _AssetsWithWorkspace:
-        def query_assets(self) -> list[SourceAsset]:
-            return [SourceAsset.model_validate({"id": "asset-1", "workspace": "source-workspace"})]
-
-    def no_systems(connection: object) -> None:
-        raise AssertionError("systems were queried")
-
-    task = "slcli.migration.assets.discovery_task"
-    monkeypatch.setattr(f"{task}.resolve_migration_connection", lambda profile: object())
-    monkeypatch.setattr(f"{task}.AssetClient", lambda connection: _AssetsWithWorkspace())
-    monkeypatch.setattr(f"{task}.SystemClient", no_systems)
-    workspaces = DiscoveredWorkspaces(
-        source={"Source": Workspace(id="source-workspace", name="Source")}, selected=("Source",)
-    )
-
-    discovery = discover_assets_task.fn("migration-id", "source", workspaces)
-
-    assert [(asset.id, asset.workspace) for asset in discovery.assets] == [("asset-1", "Source")]

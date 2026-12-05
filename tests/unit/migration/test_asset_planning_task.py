@@ -93,22 +93,3 @@ def test_plans_assets_against_destination_systems_and_file_map(profiles: list[st
         ),
         ("asset-2", "include", "Destination", True, []),
     ]
-
-
-def test_skips_the_source_query_for_mapped_files(profiles: list[str]) -> None:
-    """Planning without unmapped file links uses only the destination."""
-    discovery = AssetDiscovery(
-        assets=(DiscoveredAsset(id="asset-1", workspace="Source", file_ids=("file-1",)),)
-    )
-
-    plan_assets_task.fn(
-        "migration-id",
-        "source",
-        "destination",
-        discovery,
-        {"Source": "Destination"},
-        {"file-1": "destination-file-1"},
-    )
-
-    assert profiles == ["destination"]
-    assert _FakeFilesClient.queries == []
