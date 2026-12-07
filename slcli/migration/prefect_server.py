@@ -224,10 +224,12 @@ class ManagedPrefectServer:
         """Immediately terminate the owned server and any known descendants."""
         with self._start_lock:
             self._interrupted = True
-        processes = list(self._descendants)
         child = self._process
+        processes: List[psutil.Process] = []
         if child is not None and child.poll() is None:
-            processes += _process_tree(child.pid)
+            processes = _process_tree(child.pid)
+        # Read after the poll so descendants recorded by a concurrent stop() are included.
+        processes += self._descendants
         for process in processes:
             try:
                 process.kill()
