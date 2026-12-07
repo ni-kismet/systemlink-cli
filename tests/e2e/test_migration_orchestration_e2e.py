@@ -365,9 +365,7 @@ def test_file_transfer_resume_reuses_partial_outcomes(
             """Store the metadata under the requested ID, as the server does for new IDs."""
             assert b"".join(content.chunks) == properties[MIGRATED_SOURCE_ID].encode()
             uploads.append(file_id)
-            stored[file_id] = SourceFile(
-                id=file_id, workspace=workspace_id, properties=dict(properties)
-            )
+            stored[file_id] = SourceFile(id=file_id, properties=dict(properties))
             return file_id
 
     monkeypatch.setattr(discover_files_task, "fn", lambda *args: discovery)

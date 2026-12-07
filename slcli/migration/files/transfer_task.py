@@ -15,7 +15,7 @@ from slcli.migration.files.models import (
     FileFailure,
     FileTransfer,
 )
-from slcli.migration.files.reconciliation import reconcile_files
+from slcli.migration.files.reconciliation import merge_reconciliation, reconcile_files
 from slcli.migration.files.transfer import split_into_batches, transfer_batch
 from slcli.migration.flows.batching import shared_task_args
 from slcli.migration.flows.service import service_task
@@ -45,7 +45,7 @@ def transfer_file_batch_task(
     files: List[DiscoveredFile],
     source_to_destination_id_map: Dict[str, str],
 ) -> FileTransfer:
-    """Reconcile a batch, then transfer its pending files across mapped workspaces.
+    """Reconcile a batch, then transfer the files left to migrate across mapped workspaces.
 
     Inputs are references, never credentials. ``migration_id`` scopes the cache key
     to one migration.
@@ -58,27 +58,18 @@ def transfer_file_batch_task(
     destination = FilesClient(resolve_migration_connection(destination_profile))
     source_hostname = urlparse(source_connection.base_url).hostname or source_connection.base_url
     reconciliation = reconcile_files(
-        destination,
-        files,
-        source_to_destination_id_map,
-        mapping,
-        migration_id,
-        source_hostname,
+        destination, files, source_to_destination_id_map, migration_id, source_hostname
     )
     transfer = transfer_batch(
         source,
         destination,
-        reconciliation.pending,
+        reconciliation.to_migrate,
         source_to_destination_id_map,
         mapping,
         migration_id,
         source_hostname,
     )
-    return FileTransfer(
-        transferred=transfer.transferred,
-        already_present=reconciliation.accepted + transfer.already_present,
-        failures=reconciliation.failures + transfer.failures,
-    )
+    return merge_reconciliation(transfer, reconciliation)
 
 
 @service_task("transfer-files")

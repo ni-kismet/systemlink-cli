@@ -7,16 +7,13 @@ from typing import Iterable, List, Optional, Sequence
 import click
 import pytest
 
-from slcli.migration.annotations import (
-    COMPLETE,
-    INCOMPLETE,
-    MIGRATION_ID,
-    SOURCE_HOSTNAME,
-    SOURCE_ID,
-    STATUS,
+from slcli.migration.annotations import COMPLETE, INCOMPLETE, SOURCE_ID, STATUS
+from slcli.migration.testmonitor.client import (
+    MigratedResultQuery,
+    Product,
+    Result,
+    ResultStatus,
 )
-from slcli.migration.flows.batching import merge_reconciliation
-from slcli.migration.testmonitor.client import Product, Result, ResultStatus
 from slcli.migration.testmonitor.migration import MigrationContext
 from slcli.migration.testmonitor.models import (
     BatchResult,
@@ -27,8 +24,8 @@ from slcli.migration.testmonitor.models import (
     ProductConflict,
 )
 from slcli.migration.testmonitor.reconciliation import (
-    ProductReconciliation,
-    ResultReconciliation,
+    Reconciliation,
+    merge_reconciliation,
     reconcile_products,
     reconcile_results,
     split_result_batches,
@@ -37,7 +34,8 @@ from slcli.migration.workspaces import MappedWorkspace, WorkspaceMapping
 
 MIGRATION = "00000000-0000-4000-8000-000000000001"
 SOURCE = "source.example"
-STARTED_AT = datetime(2026, 1, 1, tzinfo=timezone.utc)
+EARLIER = datetime(2025, 1, 1, tzinfo=timezone.utc)
+LATER = datetime(2026, 1, 1, tzinfo=timezone.utc)
 CONTEXT = MigrationContext(
     migration_id=MIGRATION,
     source_hostname=SOURCE,
@@ -54,211 +52,187 @@ CONTEXT = MigrationContext(
 )
 
 
-def test_merge_reconciliation_preserves_all_batch_outcomes() -> None:
-    """Merge recovered writes without losing new successes, errors, or conflicts."""
-    migrated = MigratedItem(source_id="new", destination_id="dest-new")
-    accepted = MigratedItem(source_id="accepted", destination_id="dest-accepted")
-    deleted = MigratedItem(source_id="deleted", destination_id="dest-deleted")
-    result = BatchResult(
-        resource="results",
-        batch=3,
-        migrated=(migrated,),
-        failed=(FailedItem(source_id="failed", stage="steps", error_type="HTTPError"),),
-        conflicts=(
-            ProductConflict(source_id="conflict", part_number="PN", expected_workspace="Lab"),
-        ),
-    )
-
-    merged = merge_reconciliation(result, (accepted,), (deleted,))
-
-    assert merged == BatchResult(
-        resource="results",
-        batch=3,
-        migrated=(migrated,),
-        accepted=(accepted,),
-        deleted=(deleted,),
-        failed=result.failed,
-        conflicts=result.conflicts,
-    )
+def _product(source_id: str, destination_id: str) -> Product:
+    return Product(id=destination_id, part_number="PN", properties={SOURCE_ID: source_id})
 
 
-def _properties(source_id: str, *, migration_id: str = MIGRATION) -> dict[str, Optional[str]]:
-    return {
-        SOURCE_ID: source_id,
-        SOURCE_HOSTNAME: SOURCE,
-        MIGRATION_ID: migration_id,
-    }
-
-
-def _result(
-    source_id: str,
-    status: str,
-    destination_id: str,
-    *,
-    migration_id: str = MIGRATION,
-    source_hostname: str = SOURCE,
-) -> Result:
+def _result(source_id: str, destination_id: str, status: str = COMPLETE) -> Result:
     return Result(
         id=destination_id,
         status=ResultStatus(status_type="PASSED"),
-        updated_at=STARTED_AT,
-        properties={
-            **_properties(source_id, migration_id=migration_id),
-            SOURCE_HOSTNAME: source_hostname,
-            STATUS: status,
-        },
+        updated_at=LATER,
+        properties={SOURCE_ID: source_id, STATUS: status},
     )
 
 
-def _discovered_result(
-    source_id: str, started_at: Optional[datetime] = STARTED_AT, workspace: str = "Lab"
+def _discovered(
+    source_id: str, started_at: Optional[datetime] = LATER, workspace: str = "Lab"
 ) -> DiscoveredResult:
     return DiscoveredResult(
         id=source_id,
         product_id=None,
         workspace=workspace,
         status="PASSED",
-        updated_at=STARTED_AT,
+        updated_at=LATER,
         started_at=started_at,
     )
 
 
 @dataclass
 class FakeDestination:
-    """Destination state and write operations for reconciliation tests."""
+    """Records written by this migration; the server filters by ownership."""
 
     products: List[Product] = field(default_factory=list)
     results: List[Result] = field(default_factory=list)
+    result_queries: List[MigratedResultQuery] = field(default_factory=list)
     deleted_ids: List[str] = field(default_factory=list)
 
-    def query_products(self) -> Iterable[Product]:
-        return self.products
+    def query_migrated_products(
+        self, migration_id: str, source_hostname: str, source_ids: Sequence[str]
+    ) -> Iterable[Product]:
+        return [p for p in self.products if p.properties[SOURCE_ID] in source_ids]
 
-    def query_reconciliation_results(
-        self,
-        workspace_id: str,
-        source_ids: Sequence[str],
-        migration_id: str,
-        source_hostname: str,
-        started_at: Sequence[datetime],
-    ) -> Iterable[Result]:
-        return [result for result in self.results if result.properties.get(SOURCE_ID) in source_ids]
+    def query_migrated_results(self, query: MigratedResultQuery) -> Iterable[Result]:
+        self.result_queries.append(query)
+        return [r for r in self.results if r.properties[SOURCE_ID] in query.source_ids]
 
     def delete_results(self, ids: Sequence[str]) -> None:
         self.deleted_ids.extend(ids)
 
 
-def test_reconcile_products_accepts_only_existing_product_from_this_migration() -> None:
-    destination = FakeDestination(
-        products=[
-            Product(id="dest-p1", part_number="PN-1", properties=_properties("p1")),
-        ]
+def test_reconcile_products_skips_products_already_migrated() -> None:
+    destination = FakeDestination(products=[_product("p1", "dest-p1")])
+    p1, p2 = DiscoveredProduct(id="p1", workspace="Lab"), DiscoveredProduct(
+        id="p2", workspace="Lab"
     )
 
-    outcome = reconcile_products(
-        destination,
-        CONTEXT,
-        [DiscoveredProduct(id="p1", workspace="Lab"), DiscoveredProduct(id="p2", workspace="Lab")],
-    )
+    outcome = reconcile_products(destination, CONTEXT, [p1, p2])
 
-    assert outcome == ProductReconciliation(
-        pending=(DiscoveredProduct(id="p2", workspace="Lab"),),
-        accepted=(MigratedItem(source_id="p1", destination_id="dest-p1"),),
+    assert outcome == Reconciliation(
+        to_migrate=(p2,),
+        already_migrated=(MigratedItem(source_id="p1", destination_id="dest-p1"),),
     )
 
 
-def test_reconcile_products_ignores_foreign_matches() -> None:
-    foreign = Product(
-        id="dest-p1",
-        part_number="PN-1",
-        properties=_properties("p1", migration_id="another-migration"),
-    )
-    owned = Product(id="owned-p1", part_number="PN-1", properties=_properties("p1"))
-    destination = FakeDestination(products=[foreign, owned])
-    requested = [DiscoveredProduct(id="p1", workspace="Lab")]
-
-    assert reconcile_products(destination, CONTEXT, requested) == ProductReconciliation(
-        pending=(), accepted=(MigratedItem(source_id="p1", destination_id="owned-p1"),)
-    )
-    assert reconcile_products(
-        FakeDestination(products=[foreign]), CONTEXT, requested
-    ) == ProductReconciliation(pending=tuple(requested), accepted=())
-
-
-def test_reconcile_results_accepts_complete_and_deletes_incomplete() -> None:
+def test_reconcile_results_skips_complete_and_deletes_incomplete() -> None:
     destination = FakeDestination(
         results=[
-            _result("complete", COMPLETE, "dest-complete"),
-            _result("incomplete", INCOMPLETE, "dest-incomplete"),
+            _result("complete", "dest-complete"),
+            _result("partial", "dest-partial", INCOMPLETE),
         ]
     )
-    requested = [
-        _discovered_result(source_id) for source_id in ("complete", "incomplete", "missing")
+    complete, partial, missing = (
+        _discovered("complete"),
+        _discovered("partial"),
+        _discovered("missing"),
+    )
+
+    outcome = reconcile_results(destination, destination, CONTEXT, [complete, partial, missing])
+
+    assert (outcome, destination.deleted_ids) == (
+        Reconciliation(
+            to_migrate=(partial, missing),
+            already_migrated=(MigratedItem(source_id="complete", destination_id="dest-complete"),),
+            deleted=(MigratedItem(source_id="partial", destination_id="dest-partial"),),
+        ),
+        ["dest-partial"],
+    )
+
+
+@pytest.mark.parametrize(
+    "batch, started_at",
+    [
+        ([_discovered("a", LATER), _discovered("b", EARLIER)], (EARLIER, LATER)),
+        ([_discovered("a", None), _discovered("b", None)], None),
+    ],
+)
+def test_reconcile_results_queries_the_batch_workspace_and_execution_window(
+    batch: List[DiscoveredResult], started_at: Optional[tuple[datetime, datetime]]
+) -> None:
+    destination = FakeDestination()
+
+    reconcile_results(destination, destination, CONTEXT, batch)
+
+    assert destination.result_queries == [
+        MigratedResultQuery(
+            migration_id=MIGRATION,
+            source_hostname=SOURCE,
+            workspace_id="destination-ws",
+            source_ids=("a", "b"),
+            started_at=started_at,
+        )
     ]
 
-    outcome = reconcile_results(destination, destination, CONTEXT, requested)
 
-    assert outcome == ResultReconciliation(
-        pending=(_discovered_result("incomplete"), _discovered_result("missing")),
-        accepted=(MigratedItem(source_id="complete", destination_id="dest-complete"),),
-        deleted=(MigratedItem(source_id="incomplete", destination_id="dest-incomplete"),),
-    )
-    assert destination.deleted_ids == ["dest-incomplete"]
-
-
-def test_reconcile_results_ignores_other_migrations_and_hosts() -> None:
-    destination = FakeDestination(
-        results=[
-            _result("r1", INCOMPLETE, "foreign-r1", migration_id="other"),
-            _result("r1", COMPLETE, "owned-r1"),
-            _result("r2", INCOMPLETE, "foreign-r2", source_hostname="other.example"),
-        ]
-    )
-
-    outcome = reconcile_results(
-        destination, destination, CONTEXT, [_discovered_result("r1"), _discovered_result("r2")]
-    )
-
-    assert outcome == ResultReconciliation(
-        pending=(_discovered_result("r2"),),
-        accepted=(MigratedItem(source_id="r1", destination_id="owned-r1"),),
-        deleted=(),
-    )
-    assert destination.deleted_ids == []
+@pytest.mark.parametrize(
+    "batch",
+    [
+        [_discovered("a"), _discovered("b", workspace="Other")],
+        [_discovered("a"), _discovered("b", None)],
+    ],
+    ids=["mixed-workspaces", "mixed-dates"],
+)
+def test_reconcile_results_rejects_batches_it_cannot_bound(batch: List[DiscoveredResult]) -> None:
+    with pytest.raises(ValueError, match="one workspace, either all dated or all undated"):
+        reconcile_results(FakeDestination(), FakeDestination(), CONTEXT, batch)
 
 
-@pytest.mark.parametrize("duplicate", [False, True])
-def test_reconcile_results_validates_entire_batch_before_deleting(duplicate: bool) -> None:
-    """Even an owned incomplete result stays untouched when another match conflicts."""
-    destination = FakeDestination(
-        results=[
-            _result("owned", INCOMPLETE, "dest-owned"),
-            _result("conflict", COMPLETE if duplicate else "PENDING", "dest-conflict"),
-        ]
-    )
-    if duplicate:
-        destination.results.append(_result("conflict", COMPLETE, "duplicate"))
-    requested = [_discovered_result("owned"), _discovered_result("conflict")]
+@pytest.mark.parametrize(
+    "conflicting, reason",
+    [
+        ([_result("b", "dest-b"), _result("b", "dest-b2")], "multiple destination matches"),
+        ([_result("b", "dest-b", "PENDING")], "status 'PENDING'"),
+    ],
+    ids=["duplicate", "unknown-status"],
+)
+def test_reconcile_results_deletes_nothing_when_a_batch_conflicts(
+    conflicting: List[Result], reason: str
+) -> None:
+    destination = FakeDestination(results=[_result("a", "dest-a", INCOMPLETE), *conflicting])
 
-    with pytest.raises(
-        click.ClickException,
-        match="multiple destination matches" if duplicate else "unexpected status",
-    ):
-        reconcile_results(destination, destination, CONTEXT, requested)
+    with pytest.raises(click.ClickException, match=reason):
+        reconcile_results(destination, destination, CONTEXT, [_discovered("a"), _discovered("b")])
 
     assert destination.deleted_ids == []
 
 
-def test_result_batches_keep_execution_windows_and_null_dates_separate() -> None:
-    """Dates, workspace boundaries, and missing dates define stable small query ranges."""
-    earlier = datetime(2025, 1, 1, tzinfo=timezone.utc)
+def test_merge_reconciliation_keeps_every_batch_outcome() -> None:
+    migrated = MigratedItem(source_id="new", destination_id="dest-new")
+    already_migrated = MigratedItem(source_id="old", destination_id="dest-old")
+    deleted = MigratedItem(source_id="partial", destination_id="dest-partial")
+    failed = FailedItem(source_id="failed", stage="steps", error_type="HTTPError")
+    conflict = ProductConflict(source_id="conflict", part_number="PN", expected_workspace="Lab")
+
+    merged = merge_reconciliation(
+        BatchResult(
+            resource="results",
+            batch=3,
+            migrated=(migrated,),
+            failed=(failed,),
+            conflicts=(conflict,),
+        ),
+        Reconciliation(to_migrate=(), already_migrated=(already_migrated,), deleted=(deleted,)),
+    )
+
+    assert merged == BatchResult(
+        resource="results",
+        batch=3,
+        migrated=(migrated,),
+        already_migrated=(already_migrated,),
+        deleted=(deleted,),
+        failed=(failed,),
+        conflicts=(conflict,),
+    )
+
+
+def test_result_batches_split_by_workspace_and_dated_or_undated_in_date_order() -> None:
     results = [
-        _discovered_result("null-b", None),
-        _discovered_result("later"),
-        _discovered_result("other", earlier, "Other"),
-        _discovered_result("early-b", earlier),
-        _discovered_result("null-a", None),
-        _discovered_result("early-a", earlier),
+        _discovered("undated-b", None),
+        _discovered("later"),
+        _discovered("other", EARLIER, "Other"),
+        _discovered("early-b", EARLIER),
+        _discovered("undated-a", None),
+        _discovered("early-a", EARLIER),
     ]
 
     batches = split_result_batches(results, 2)
@@ -266,6 +240,6 @@ def test_result_batches_keep_execution_windows_and_null_dates_separate() -> None
     assert [[result.id for result in batch] for batch in batches] == [
         ["early-a", "early-b"],
         ["later"],
-        ["null-a", "null-b"],
+        ["undated-a", "undated-b"],
         ["other"],
     ]

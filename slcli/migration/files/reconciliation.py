@@ -1,4 +1,9 @@
-"""Batch-scoped destination reconciliation for file migration."""
+"""Batch-scoped destination reconciliation for file migration.
+
+Files are uploaded under pre-allocated destination IDs, so reconciliation looks
+up a batch's IDs to find what this migration already uploaded, for example
+before a cancel or crash.
+"""
 
 import logging
 from dataclasses import dataclass
@@ -6,10 +11,10 @@ from typing import Iterable, Mapping, Protocol, Sequence, Tuple
 
 from slcli.migration.annotations import MIGRATION_ID, SOURCE_HOSTNAME, SOURCE_ID
 from slcli.migration.files.client import SourceFile
-from slcli.migration.files.models import DiscoveredFile, FileFailure
-from slcli.migration.workspaces import WorkspaceMapping
+from slcli.migration.files.models import DiscoveredFile, FileFailure, FileTransfer
 
 _logger = logging.getLogger(__name__)
+DESTINATION_ID_CONFLICT = "DestinationIdConflict"
 
 
 class FileQueries(Protocol):
@@ -22,64 +27,72 @@ class FileQueries(Protocol):
 
 @dataclass(frozen=True)
 class FileReconciliation:
-    """Files still to transfer, accepted files, and destination ID conflicts."""
+    """A batch split by what is already at its destination IDs.
 
-    pending: Tuple[DiscoveredFile, ...]
-    accepted: int
-    failures: Tuple[FileFailure, ...]
+    Attributes:
+        to_migrate: Files whose destination ID is free.
+        already_migrated: Files this migration uploaded earlier.
+        failures: Files whose destination ID is taken by another resource.
+    """
+
+    to_migrate: Tuple[DiscoveredFile, ...]
+    already_migrated: Tuple[DiscoveredFile, ...] = ()
+    failures: Tuple[FileFailure, ...] = ()
 
 
 def reconcile_files(
     destination: FileQueries,
     files: Sequence[DiscoveredFile],
     source_to_destination_id_map: Mapping[str, str],
-    mapping: WorkspaceMapping,
     migration_id: str,
     source_hostname: str,
 ) -> FileReconciliation:
-    """Accept owned destination IDs and exclude conflicting IDs from transfer."""
-    expected_ids = [source_to_destination_id_map[file.id] for file in files]
-    existing_by_id = {file.id: file for file in destination.query_files_by_ids(expected_ids)}
-    pending = []
-    accepted = 0
+    """Skip files this migration already uploaded and fail files whose ID is taken."""
+    existing = {
+        file.id: file
+        for file in destination.query_files_by_ids(
+            [source_to_destination_id_map[file.id] for file in files]
+        )
+    }
+    to_migrate = []
+    already_migrated = []
     failures = []
     for file in files:
-        destination_id = source_to_destination_id_map[file.id]
-        existing = existing_by_id.get(destination_id)
-        if existing is None:
-            pending.append(file)
-        elif matches_migration_file(
-            existing,
-            file,
-            destination_id,
-            mapping.workspace(file.workspace).destination_id,
-            migration_id,
-            source_hostname,
-        ):
-            accepted += 1
+        found = existing.get(source_to_destination_id_map[file.id])
+        if found is None:
+            to_migrate.append(file)
+        elif _uploaded_by(found, file, migration_id, source_hostname):
+            already_migrated.append(file)
         else:
             _logger.warning("Cannot reconcile file %s: destination ID conflict", file.id)
             failures.append(
                 FileFailure(
-                    id=file.id, workspace=file.workspace, error_type="DestinationIdConflict"
+                    id=file.id, workspace=file.workspace, error_type=DESTINATION_ID_CONFLICT
                 )
             )
-    return FileReconciliation(pending=tuple(pending), accepted=accepted, failures=tuple(failures))
+    return FileReconciliation(
+        to_migrate=tuple(to_migrate),
+        already_migrated=tuple(already_migrated),
+        failures=tuple(failures),
+    )
 
 
-def matches_migration_file(
-    existing: SourceFile,
-    source_file: DiscoveredFile,
-    destination_id: str,
-    workspace_id: str,
-    migration_id: str,
-    source_hostname: str,
+def merge_reconciliation(
+    transfer: FileTransfer, reconciliation: FileReconciliation
+) -> FileTransfer:
+    """Add a batch's reconciled files to the outcome of transferring the rest of it."""
+    return FileTransfer(
+        transferred=transfer.transferred,
+        already_present=len(reconciliation.already_migrated),
+        failures=reconciliation.failures + transfer.failures,
+    )
+
+
+def _uploaded_by(
+    existing: SourceFile, file: DiscoveredFile, migration_id: str, source_hostname: str
 ) -> bool:
-    """Return whether a destination file is the exact file owned by this migration."""
     return (
-        existing.id == destination_id
-        and existing.workspace == workspace_id
-        and existing.properties.get(SOURCE_ID) == source_file.id
+        existing.properties.get(SOURCE_ID) == file.id
         and existing.properties.get(SOURCE_HOSTNAME) == source_hostname
         and existing.properties.get(MIGRATION_ID) == migration_id
     )

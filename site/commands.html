@@ -63,7 +63,6 @@
         <a href="#routine" class="sidebar-link">routine</a>
         <a href="#feed" class="sidebar-link">feed</a>
         <a href="#file" class="sidebar-link">file</a>
-        <a href="#migrate" class="sidebar-link">migrate (experimental)</a>
         <a href="#tag" class="sidebar-link">tag</a>
         <a href="#user" class="sidebar-link">user</a>
         <a href="#config" class="sidebar-link">config</a>
@@ -721,30 +720,6 @@ slcli feed package upload --feed-id &lt;feed-id&gt; --file mypkg.nipkg --wait
 
 # Delete a feed
 slcli feed delete --id &lt;feed-id&gt; --yes</code></pre>
-
-      <h2 id="migrate">migrate (experimental)</h2>
-      <p>Migrate between named source and destination profiles. Resume an interrupted
-        migration with its existing ID:</p>
-      <pre><code>slcli migrate run --source-profile source --destination-profile destination
-slcli migrate run --migration-id &lt;migration-id&gt;</code></pre>
-      <p>Completed batches are cached. After a cancellation or crash, uncached
-        Test Monitor batches reconcile only resources belonging to the same migration
-        and source server. Complete results are reused; incomplete results are deleted
-        and recreated with their steps. Resources from other migrations are ignored,
-        so repeated migrations can create duplicates or report product part-number
-        conflicts.</p>
-      <p>Result batches are ordered by workspace and execution date. Destination
-        queries use the planned and copied <code>startedAt</code> range, widened to whole seconds
-        to tolerate timestamp precision differences, plus migration and source IDs.
-        No client-clock cutoff is used. Missing execution dates have separate batches
-        and an explicit null-date filter. Equal or missing dates can make queries
-        less selective.</p>
-      <p>Files reconcile preallocated destination IDs and verify ownership before
-        reusing an upload. Individual file failures do not stop other transfers.
-        Partial file and Test Monitor outcomes are cached and reported; item failures
-        cause a nonzero command exit. Ordinary resume does not retry these recorded
-        errors. Older saved migration plans must be recreated because discovery now
-        persists execution dates.</p>
 
       <!-- ─── FILE ─── -->
       <h2 id="file">file</h2>
