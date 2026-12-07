@@ -89,6 +89,10 @@ class _TlsContextAdapter(HTTPAdapter):
         kwargs["ssl_context"] = self._context
         super().init_poolmanager(*args, **kwargs)
 
+    def proxy_manager_for(self, proxy: str, **proxy_kwargs: Any) -> Any:
+        proxy_kwargs["ssl_context"] = self._context
+        return super().proxy_manager_for(proxy, **proxy_kwargs)
+
 
 def _upstream(side: Side) -> Upstream:
     """Resolve the real server to record from, before profiles are redirected.
