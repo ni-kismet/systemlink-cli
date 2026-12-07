@@ -159,7 +159,9 @@ def test_feed_summary_lists_plan_counts_exclusions_and_renames() -> None:
         FeedDiscovery(
             feeds=(
                 _feed("1", ".NET packages", shared).model_copy(update={"ready": False}),
-                _feed("2", "Drivers", shared, DiscoveredPackage(id="u", file_name="u.nipkg")),
+                _feed(
+                    "2", "Drivers", shared, DiscoveredPackage(id="u", file_name="u.nipkg")
+                ).model_copy(update={"description": "d" * 501}),
                 _feed("3", "Bad", DiscoveredPackage(id="b", file_name="b.deb", md5="bb")),
                 _feed("4", "Linux", platform="vxworks").model_copy(
                     update={"package_sources": ("http://example",)}
@@ -196,6 +198,7 @@ def test_feed_summary_lists_plan_counts_exclusions_and_renames() -> None:
         "  Feeds sharing packages: 2 (each feed gets its own copy; the total size counts "
         "every copy)\n"
         "  Feeds not ready on the source: 1\n"
+        "  Feeds with descriptions truncated to 500 characters: 1\n"
         "  Feeds outside the selected workspaces: 4"
     )
 

@@ -4,6 +4,7 @@ from collections import Counter
 from typing import List, Sequence
 
 from slcli.migration.feeds.models import FeedDiscovery, FeedWarning
+from slcli.migration.feeds.validation import MAX_DESCRIPTION_UTF16_UNITS
 from slcli.migration.files.models import FileDiscovery
 from slcli.migration.testmonitor.models import BatchResult, FailedItem, TestMonitorDiscovery
 from slcli.migration.testmonitor.models import TestMonitorMigration
@@ -81,6 +82,12 @@ def format_feed_summary(feeds: FeedDiscovery) -> str:
     not_ready = sum(1 for feed in included if FeedWarning.FEED_NOT_READY in feed.warnings)
     if not_ready:
         lines.append(f"  Feeds not ready on the source: {not_ready}")
+    truncated = sum(1 for feed in included if FeedWarning.DESCRIPTION_TRUNCATED in feed.warnings)
+    if truncated:
+        lines.append(
+            f"  Feeds with descriptions truncated to {MAX_DESCRIPTION_UTF16_UNITS} characters: "
+            f"{truncated}"
+        )
     lines.append(f"  Feeds outside the selected workspaces: {feeds.out_of_scope_count}")
     return "\n".join(lines)
 
