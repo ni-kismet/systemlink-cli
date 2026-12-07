@@ -2,3 +2,5 @@ node_modules/
 dist/
 sbom.cdx.json
 *.local
+test-results/
+playwright-report/

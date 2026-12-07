@@ -384,7 +384,7 @@ def test_webapp_new_creates_host_ready_workspace(tmp_path: Path, monkeypatch: Mo
     assert '<nimble-theme-provider [theme]="themeSync.theme">' in app_root_template
     assert "private readonly autoSync = true;" in theme_sync_service
     assert "MutationObserver" in theme_sync_service
-    assert "--app-background: var(--ni-nimble-application-background-color);" in theme_styles
+    assert "--app-background: #{$ni-nimble-application-background-color};" in theme_styles
     assert "i18n" in master_detail_template
     assert "device.lastSeen | date:'medium'" in master_detail_template
     assert "device.calibrationDue | date:'mediumDate':'UTC'" in master_detail_template
@@ -741,13 +741,10 @@ def test_webapp_new_react_generates_hosted_starter(
     assert f"observeTheme(setTheme, {str(theme_sync == 'auto').lower()})" in app
     for name in ("top-level-table-page.tsx", "detail-page.tsx", "master-detail-page.tsx"):
         assert (target / "src/app" / name).is_file()
-    for name in (
-        "check-top-level-table.js",
-        "check-detail-page.js",
-        "check-bulk-edit-toolbar.js",
-        "check-master-detail.js",
-    ):
-        assert (target / "scripts" / name).is_file()
+    for name in ("top-level-table", "detail-page", "bulk-edit", "master-detail"):
+        assert (target / "e2e" / f"{name}.e2e.js").is_file()
+    assert package["scripts"]["test:e2e"] == "playwright test"
+    assert "@playwright/test" in package["devDependencies"]
     assert "@ni/systemlink-clients-ts" in package["dependencies"]
     assert not any(name.startswith("@angular/") for name in package["dependencies"])
     assert package["allowScripts"] == {"@parcel/watcher": False, "fsevents": False}
@@ -956,8 +953,8 @@ def test_webapp_new_angular_includes_all_example_routes(
         "src/app/features/top-level-table/top-level-table-page.component.ts",
         "src/app/features/bulk-edit/bulk-edit-page.component.ts",
         "src/app/bulk-edit/mount.ts",
-        "scripts/check-master-detail.js",
-        "scripts/check-detail-page.js",
+        "e2e/master-detail.e2e.js",
+        "e2e/detail-page.e2e.js",
     ):
         assert (target / file).is_file()
     assert not (target / "src/app/features/assets/assets-page.component.ts").exists()

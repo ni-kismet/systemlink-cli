@@ -1,3 +1,4 @@
+@use '@ni/nimble-angular/styles/tokens' as *;
 @use './examples';
 @use '@ni/nimble-angular/styles/fonts' as *;
 
@@ -8,10 +9,10 @@ body {
 }
 
 body {
-  font: var(--ni-nimble-body-font);
-  background: var(--ni-nimble-application-background-color);
-  color: var(--ni-nimble-body-font-color);
-  font: var(--ni-nimble-body-font);
+  font: $ni-nimble-body-font;
+  background: $ni-nimble-application-background-color;
+  color: $ni-nimble-body-font-color;
+  font: $ni-nimble-body-font;
 }
 
 * {
@@ -21,17 +22,16 @@ body {
 nimble-theme-provider {
   display: block;
   min-height: 100vh;
-  background: var(--ni-nimble-application-background-color);
-  color: var(--ni-nimble-body-font-color);
-  --app-background: var(--ni-nimble-application-background-color);
-  --app-surface: var(--ni-nimble-section-background-color);
-  --app-surface-raised: var(--ni-nimble-card-background-color);
-  --app-surface-subtle: var(--ni-nimble-container-background-color);
-  --app-border: var(--ni-nimble-card-border-color);
-  --app-divider: var(--ni-nimble-divider-background-color);
-  --app-highlight-soft: var(--ni-nimble-fill-hover-color);
-  --app-muted: var(--ni-nimble-secondary-text-color);
-  --app-strong: var(--ni-nimble-body-font-color);
+  background: $ni-nimble-application-background-color;
+  color: $ni-nimble-body-font-color;
+  --app-background: #{$ni-nimble-application-background-color};
+  --app-surface: #{$ni-nimble-section-background-color};
+  --app-surface-subtle: #{$ni-nimble-container-background-color};
+  --app-border: #{$ni-nimble-card-border-color};
+  --app-divider: #{$ni-nimble-divider-background-color};
+  --app-highlight-soft: #{$ni-nimble-fill-hover-color};
+  --app-muted: #{$ni-nimble-placeholder-font-color};
+  --app-strong: #{$ni-nimble-body-font-color};
   --app-group-label-to-control-label-spacing: 8px;
   --app-control-to-group-label-spacing: 32px;
   --app-control-to-control-label-spacing: 16px;
@@ -41,10 +41,10 @@ nimble-theme-provider {
 .sl-page {
   display: flex;
   flex-direction: column;
-  gap: var(--ni-nimble-large-padding);
+  gap: $ni-nimble-large-padding;
   height: 100%;
   min-height: 0;
-  padding: var(--ni-nimble-large-padding);
+  padding: $ni-nimble-large-padding;
 }
 
 .sl-page__intro {
@@ -56,7 +56,7 @@ nimble-theme-provider {
 
 .sl-page__eyebrow {
   margin: 0;
-  font: var(--ni-nimble-subtitle-font);
+  font: $ni-nimble-subtitle-font;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--app-muted);
@@ -70,7 +70,7 @@ nimble-theme-provider {
 
 .sl-page__intro h2,
 .sl-page__intro h3 {
-  font: var(--ni-nimble-title-plus-2-font);
+  font: $ni-nimble-title-plus-2-font;
 }
 
 .sl-page__intro p {
@@ -82,10 +82,10 @@ nimble-theme-provider {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--ni-nimble-medium-padding);
+  gap: $ni-nimble-medium-padding;
   min-height: 40px;
   height: 40px;
-  border-bottom: 1px solid var(--ni-nimble-divider-background-color);
+  border-bottom: 1px solid $ni-nimble-divider-background-color;
 }
 
 .sl-toolbar__primary,
@@ -94,7 +94,7 @@ nimble-theme-provider {
 .sl-toolbar__actions {
   display: flex;
   align-items: center;
-  gap: var(--ni-nimble-medium-padding);
+  gap: $ni-nimble-medium-padding;
 }
 
 .sl-toolbar__end {
@@ -106,19 +106,19 @@ nimble-theme-provider {
 .sl-chip-row {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--ni-nimble-small-padding);
+  gap: $ni-nimble-small-padding;
 }
 
 @media (max-width: 900px) {
   .sl-page {
-    padding: var(--ni-nimble-medium-padding);
+    padding: $ni-nimble-medium-padding;
   }
 
   .sl-toolbar {
     flex-wrap: wrap;
     height: auto;
     min-height: 40px;
-    padding-bottom: var(--ni-nimble-small-padding);
+    padding-bottom: $ni-nimble-small-padding;
     align-items: flex-start;
   }
 

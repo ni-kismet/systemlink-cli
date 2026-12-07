@@ -1,13 +1,13 @@
-export default async function (page) {
-  const assert = (condition, message) => {
-    if (!condition) throw new Error(message);
-  };
+import { expect, test } from "@playwright/test";
+
+test("top-level table", async ({ page }) => {
+  const assert = (condition, message) => expect(condition, message).toBeTruthy();
   const issues = [];
   page.on("pageerror", (error) => issues.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error") issues.push(message.text());
   });
-  await page.reload();
+  await page.goto("/#/top-level-table");
   const table = page.getByRole("treegrid", { name: "Demo records" });
   const sticky = page.locator("ok-fv-sticky-header");
   const stickyShown = () =>
@@ -174,5 +174,4 @@ export default async function (page) {
   await page.getByRole("link", { name: "Top-level Table", exact: true }).click();
   await table.getByRole("cell", { name: "Asset inventory", exact: true }).waitFor();
   assert(issues.length === 0, `Browser errors: ${issues.join("; ")}`);
-  return "Passed: 48 rows, four workspace tiles with filtering, gray header and compact sticky summary, unstuck toolbar, four columns, toolbar placement, icon-only refresh, search, empty state, add, refresh, narrow layout, route remount, and console.";
-}
+});

@@ -120,20 +120,15 @@ Open **Master Detail** (`#/master-detail`) to filter and select demo devices,
 then edit their location, ID, notes, and monitor setting. The OK list provides
 one built-in search. Changes are in memory and reset on reload.
 
-## Browser checks
+## Browser tests
 
-Serve the production output under a sub-path, open the matching route in a
-named Playwright CLI session, and run the relevant check:
+Playwright tests in `e2e/` start the dev server and exercise each example page
+with demo data only. Install the browser once, then run them:
 
 ```bash
-playwright-cli -s=review run-code "$(sed 's/^export default //' scripts/check-top-level-table.js)"
-playwright-cli -s=review run-code "$(sed 's/^export default //' scripts/check-detail-page.js)"
-playwright-cli -s=review run-code "$(sed 's/^export default //' scripts/check-bulk-edit-toolbar.js)"
-playwright-cli -s=review run-code "$(sed 's/^export default //' scripts/check-master-detail.js)"
+npx playwright install chromium
+npm run test:e2e
 ```
-
-Use a 1280x800 viewport initially. Checks exercise narrow layouts, theme
-switching, filtering, editing, and comments without calling live APIs.
 
 ## Publish
 

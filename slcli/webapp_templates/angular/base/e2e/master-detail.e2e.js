@@ -1,10 +1,12 @@
-export default async function (page) {
+import { expect, test } from '@playwright/test';
+
+test('master detail', async ({ page }) => {
   const errors = [];
   const onError = error => errors.push(error.message);
   page.on('pageerror', onError);
-  const assert = (condition, message) => { if (!condition) throw new Error(message); };
+  const assert = (condition, message) => expect(condition, message).toBeTruthy();
   try {
-    await page.goto(page.url().split(/[?#]/)[0] + '#/master-detail');
+    await page.goto('/#/master-detail');
     const filter = page.getByRole('combobox', { name: 'Filter devices...' });
     await filter.waitFor();
     assert(await page.locator('.master-detail__master input').count() === 1,
@@ -28,8 +30,7 @@ export default async function (page) {
     await filter.press('ArrowDown');
     await page.getByRole('heading', { name: 'NI-DMM-004' }).waitFor();
     assert(errors.length === 0, errors.join('\n'));
-    return 'Passed: one search field, no Assets link, selection, editing, search, empty state, and keyboard navigation.';
   } finally {
     page.off('pageerror', onError);
   }
-}
+});

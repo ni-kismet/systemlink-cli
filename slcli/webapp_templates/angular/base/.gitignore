@@ -2,3 +2,5 @@
 /dist
 /coverage
 /.angular
+test-results/
+playwright-report/

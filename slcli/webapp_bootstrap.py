@@ -58,6 +58,7 @@ _WEBAPP_VERSION_MANIFEST: Dict[str, Dict[str, str]] = {
         "systemlinkClients": "3.0.2",
         "sprightAngular": "9.5.9",
         "nodeEngine": ">=24",
+        "playwright": "~1.65.2",
     }
 }
 
@@ -382,6 +383,7 @@ def _base_angular_dev_dependencies(angular_major: str) -> Dict[str, str]:
         "ajv-formats": manifest["ajvFormats"],
         "ajv-formats-draft2019": manifest["ajvFormatsDraft2019"],
         "typescript": manifest["typescript"],
+        "@playwright/test": manifest["playwright"],
     }
 
 
@@ -433,6 +435,7 @@ def _customize_generated_package_json(
         "start": "ng serve --host 0.0.0.0",
         "build": "ng build",
         "i18n:extract": "ng extract-i18n",
+        "test:e2e": "playwright test",
         "sbom": (
             "cyclonedx-npm --omit dev --output-format JSON "
             "--output-file sbom.cdx.json --validate --output-reproducible "
@@ -625,6 +628,7 @@ def _react_package_json(
             "build": "tsc --noEmit && vite build",
             "check": "tsc --noEmit",
             "test": "vitest run",
+            "test:e2e": "playwright test",
             "sbom": (
                 "cyclonedx-npm --omit dev --output-format JSON "
                 "--output-file sbom.cdx.json --validate --output-reproducible "
@@ -646,6 +650,7 @@ def _react_package_json(
             "@ni/systemlink-clients-ts": angular_versions["systemlinkClients"],
         },
         "devDependencies": {
+            "@playwright/test": angular_versions["playwright"],
             "@types/react": "^19.3.0",
             "@types/react-dom": "^19.3.0",
             "@vitejs/plugin-react": "~5.2.0",

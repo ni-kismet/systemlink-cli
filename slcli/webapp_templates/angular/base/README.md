@@ -122,22 +122,18 @@ Angular 20-compatible OK package does not wrap the toolbar, sticky header, or
 dashboard card. Other controls use Angular wrapper modules. Bulk Edit keeps its
 shared DOM mount.
 
-## Browser Checks
+## Browser Tests
 
-Build the app with hash routing and serve its browser output over HTTP. With a named Playwright CLI
-session open on the app, run the scripts below using the same session:
+Playwright tests in `e2e/` start `ng serve` and exercise each example page with
+demo data only. Install the browser once, then run them:
 
 ```bash
-playwright-cli -s=review goto 'http://localhost:4200/#/top-level-table'
-playwright-cli -s=review run-code "$(sed 's/^export default //' scripts/check-top-level-table.js)"
-playwright-cli -s=review goto 'http://localhost:4200/#/detail'
-playwright-cli -s=review run-code "$(sed 's/^export default //' scripts/check-detail-page.js)"
-playwright-cli -s=review run-code "$(sed 's/^export default //' scripts/check-bulk-edit-toolbar.js)"
-playwright-cli -s=review run-code "$(sed 's/^export default //' scripts/check-master-detail.js)"
+npx playwright install chromium
+npm run test:e2e
 ```
 
-The Master Detail check covers the OK list's single filter, selection, editing,
-and empty state. All browser checks require the `ok` feature pack.
+The Top-level Table, Detail, and Bulk Edit tests are generated only with the
+`ok` feature pack.
 
 ## Pattern Guardrails
 

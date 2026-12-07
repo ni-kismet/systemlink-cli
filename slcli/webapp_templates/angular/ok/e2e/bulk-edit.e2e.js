@@ -1,14 +1,14 @@
-export default async function (page) {
-  const assert = (condition, message) => {
-    if (!condition) throw new Error(message);
-  };
+import { expect, test } from "@playwright/test";
+
+test("bulk edit", async ({ page }) => {
+  const assert = (condition, message) => expect(condition, message).toBeTruthy();
   const issues = [];
   page.on("pageerror", (error) => issues.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error") issues.push(message.text());
   });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(page.url().split(/[?#]/)[0] + "?check=" + Date.now() + "#/bulk-edit");
+  await page.goto("/#/bulk-edit");
   const table = page.getByRole("treegrid", { name: "Demo records", exact: true });
   const row = (name) => table.getByRole("row").filter({ hasText: name });
   const actions = page.getByRole("toolbar", { name: "Bulk edit actions" });
@@ -170,5 +170,4 @@ export default async function (page) {
     "Editor too narrow",
   );
   assert(issues.length === 0, `Browser errors: ${issues.join("; ")}`);
-  return "Passed toolbar layout, icons, hidden selection, discard, view, collapse, revert, save, and responsive editor.";
-}
+});

@@ -1,13 +1,13 @@
-export default async function (page) {
-  const assert = (condition, message) => {
-    if (!condition) throw new Error(message);
-  };
+import { expect, test } from "@playwright/test";
+
+test("detail page", async ({ page }) => {
+  const assert = (condition, message) => expect(condition, message).toBeTruthy();
   const issues = [];
   page.on("pageerror", (error) => issues.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error") issues.push(message.text());
   });
-  await page.reload();
+  await page.goto("/#/detail");
   await page.getByRole("heading", { name: "Calibration overview", level: 1 }).waitFor();
   await page.getByRole("region", { name: "Calibration overview" }).waitFor();
   await page.locator(".detail__hero dl").getByText("Alex Morgan").waitFor();
@@ -128,5 +128,4 @@ export default async function (page) {
     "Comment thread needs 16px inline padding",
   );
   assert(issues.length === 0, `Browser errors: ${issues.join("; ")}`);
-  return "Passed: gray square hero dashboard card, dashboard-card metrics, TanStack charts with Nimble graph tokens, tabs, overview cards and charts, resources table, comment thread, rich-text post/clear, narrow layout, and console.";
-}
+});

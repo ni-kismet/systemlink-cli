@@ -1,8 +1,10 @@
+@use '@ni/nimble-angular/styles/tokens' as *;
+
 .example-page {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--ni-nimble-medium-padding);
+  gap: $ni-nimble-medium-padding;
 }
 
 .example-page nimble-table {
@@ -26,15 +28,15 @@
   &__header {
     display: flex;
     flex-direction: column;
-    gap: var(--ni-nimble-medium-padding);
-    padding: var(--ni-nimble-large-padding);
-    background: var(--ni-nimble-header-background-color);
-    border-bottom: 1px solid var(--ni-nimble-divider-background-color);
+    gap: $ni-nimble-medium-padding;
+    padding: $ni-nimble-large-padding;
+    background: $ni-nimble-header-background-color;
+    border-bottom: 1px solid $ni-nimble-divider-background-color;
   }
 
   &__sticky {
-    padding: var(--ni-nimble-small-padding) var(--ni-nimble-large-padding);
-    background: var(--ni-nimble-header-background-color);
+    padding: $ni-nimble-small-padding $ni-nimble-large-padding;
+    background: $ni-nimble-header-background-color;
   }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -44,12 +46,12 @@
   }
 
   > nimble-table {
-    height: var(--ni-nimble-table-fit-rows-height);
+    height: $ni-nimble-table-fit-rows-height;
     max-height: none;
   }
 
   ok-fv-toolbar {
-    border-bottom: 1px solid var(--ni-nimble-divider-background-color);
+    border-bottom: 1px solid $ni-nimble-divider-background-color;
   }
 
   ok-fv-search-input {
@@ -75,12 +77,12 @@
     dl {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--ni-nimble-standard-padding) calc(3 * var(--ni-nimble-standard-padding));
+      gap: $ni-nimble-standard-padding calc(3 * $ni-nimble-standard-padding);
       margin: 0;
     }
 
     dt {
-      color: var(--ni-nimble-placeholder-font-color);
+      color: $ni-nimble-placeholder-font-color;
     }
 
     dd {
@@ -92,37 +94,37 @@
   nimble-tab-panel:not([hidden]) {
     display: flex;
     flex-direction: column;
-    gap: var(--ni-nimble-medium-padding);
-    padding-top: var(--ni-nimble-medium-padding);
+    gap: $ni-nimble-medium-padding;
+    padding-top: $ni-nimble-medium-padding;
   }
 
   &__metrics {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-    gap: var(--ni-nimble-medium-padding);
+    gap: $ni-nimble-medium-padding;
   }
 
   &__metric {
-    font: var(--ni-nimble-title-plus-2-font);
+    font: $ni-nimble-title-plus-2-font;
   }
 
   &__caption,
   &__comments time {
-    color: var(--ni-nimble-placeholder-font-color);
+    color: $ni-nimble-placeholder-font-color;
   }
 
   // Charts sit on the dashboard card's section background.
   .nimble-tanstack-chart {
-    margin-top: var(--ni-nimble-small-padding);
+    margin-top: $ni-nimble-small-padding;
     background: transparent;
   }
 
   nimble-tab-panel > nimble-table {
-    height: var(--ni-nimble-table-fit-rows-height);
+    height: $ni-nimble-table-fit-rows-height;
   }
 
   ok-fv-toolbar {
-    border-bottom: 1px solid var(--ni-nimble-divider-background-color);
+    border-bottom: 1px solid $ni-nimble-divider-background-color;
   }
 
   ok-fv-search-input {
@@ -137,13 +139,13 @@
     list-style: none;
 
     li {
-      padding: var(--ni-nimble-medium-padding) 0;
-      border-bottom: 1px solid var(--ni-nimble-divider-background-color);
+      padding: $ni-nimble-medium-padding 0;
+      border-bottom: 1px solid $ni-nimble-divider-background-color;
     }
 
     header {
       display: flex;
-      gap: var(--ni-nimble-medium-padding);
+      gap: $ni-nimble-medium-padding;
       align-items: baseline;
     }
   }
@@ -151,20 +153,20 @@
 
 // Copied from the OK "Graph theming" Storybook pattern (tanstack-graph.css); OK does not ship it yet.
 .nimble-tanstack-chart {
-  color: var(--ni-nimble-body-font-color);
-  background: var(--ni-nimble-application-background-color);
-  font: var(--ni-nimble-body-font);
+  color: $ni-nimble-body-font-color;
+  background: $ni-nimble-application-background-color;
+  font: $ni-nimble-body-font;
 
-  --ts-chart-1: var(--ni-nimble-graph-trace-1-color);
-  --ts-chart-2: var(--ni-nimble-graph-trace-2-color);
-  --ts-chart-3: var(--ni-nimble-graph-trace-3-color);
-  --ts-chart-4: var(--ni-nimble-graph-trace-4-color);
-  --ts-chart-5: var(--ni-nimble-graph-trace-5-color);
-  --ts-chart-6: var(--ni-nimble-graph-trace-6-color);
+  --ts-chart-1: #{$ni-nimble-graph-trace-1-color};
+  --ts-chart-2: #{$ni-nimble-graph-trace-2-color};
+  --ts-chart-3: #{$ni-nimble-graph-trace-3-color};
+  --ts-chart-4: #{$ni-nimble-graph-trace-4-color};
+  --ts-chart-5: #{$ni-nimble-graph-trace-5-color};
+  --ts-chart-6: #{$ni-nimble-graph-trace-6-color};
 
-  --ts-chart-tooltip-background: var(--ni-nimble-tooltip-background-color);
-  --ts-chart-tooltip-color: var(--ni-nimble-tooltip-caption-font-color);
-  --ts-chart-tooltip-font: var(--ni-nimble-tooltip-caption-font);
+  --ts-chart-tooltip-background: #{$ni-nimble-tooltip-background-color};
+  --ts-chart-tooltip-color: #{$ni-nimble-tooltip-caption-font-color};
+  --ts-chart-tooltip-font: #{$ni-nimble-tooltip-caption-font};
 }
 
 @keyframes top-level-table-compact {

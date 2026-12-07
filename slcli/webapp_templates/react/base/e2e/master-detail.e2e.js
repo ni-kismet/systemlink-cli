@@ -1,13 +1,13 @@
-export default async function (page) {
+import { expect, test } from "@playwright/test";
+
+test("master detail", async ({ page }) => {
   const errors = [];
   const onError = (error) => errors.push(error.message);
   page.on("pageerror", onError);
-  const assert = (condition, message) => {
-    if (!condition) throw new Error(message);
-  };
+  const assert = (condition, message) => expect(condition, message).toBeTruthy();
   try {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(page.url().split(/[?#]/)[0] + "#/");
+    await page.goto("/#/");
     await page.getByRole("link", { name: "Master Detail", exact: true }).click();
     const filter = page.getByRole("combobox", { name: "Filter devices..." });
     await filter.waitFor();
@@ -116,8 +116,7 @@ export default async function (page) {
     );
     assert((await location.inputValue()) === "Lab B", "Reload must reset demo edits");
     assert(errors.length === 0, errors.join("\n"));
-    return "Passed Master Detail navigation, selection, editing, search, empty state, keyboard, themes, mobile layout, and reset.";
   } finally {
     page.off("pageerror", onError);
   }
-}
+});
