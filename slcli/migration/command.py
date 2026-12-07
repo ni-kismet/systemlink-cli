@@ -331,7 +331,6 @@ def _apply(
         )
     click.echo(format_workspace_mapping(outcome.mapping))
     click.echo(format_summary(test_monitor, files))
-    click.echo(format_asset_plan(outcome.discovery.assets))
     click.echo(format_migration_summary(migration))
     click.echo(f"Log: {log_path}")
     if _all_workspaces_failed(test_monitor, files):

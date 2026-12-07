@@ -153,20 +153,20 @@ def test_asset_plan_lists_exclusions_and_warnings_with_guidance() -> None:
 
     assert format_asset_plan(plan) == (
         "Asset plan:\n"
+        "  Assets are not migrated yet; this shows how they will be migrated.\n"
         "  Included: 1\n"
         "  Excluded: 1\n"
         "    a2: no destination workspace mapping\n"
         "  Outside selected workspaces: 3\n"
         "  Assets without a destination system: 1\n"
         "    DAQ (a1): minion minion-1\n"
-        "  These assets are still migrated and connect when their system moves to the "
+        "  These assets will still be migrated and connect when their system moves to the "
         "destination.\n"
         "  Unmapped file links: 2\n"
         "    DAQ (a1): file f1 (workspace not selected)\n"
         "    DAQ (a1): file f2 (missing or inaccessible on the source)\n"
-        "  Applying this plan migrates these assets without their unmapped file links. To "
-        "keep a link, select its file's workspace or fix the link on the source, then create "
-        "a new plan."
+        "  These assets will be migrated without their unmapped file links. To keep a link, "
+        "select its file's workspace or fix the link on the source, then create a new plan."
     )
 
 
@@ -178,6 +178,7 @@ def test_asset_plan_lists_only_counts_for_clean_assets() -> None:
 
     assert format_asset_plan(plan) == (
         "Asset plan:\n"
+        "  Assets are not migrated yet; this shows how they will be migrated.\n"
         "  Included: 1\n"
         "  Excluded: 0\n"
         "  Outside selected workspaces: 0\n"

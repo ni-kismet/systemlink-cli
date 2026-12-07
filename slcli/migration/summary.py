@@ -85,6 +85,7 @@ def format_asset_plan(plan: AssetDiscovery) -> str:
     ]
     lines = [
         "Asset plan:",
+        "  Assets are not migrated yet; this shows how they will be migrated.",
         f"  Included: {len(included)}",
         f"  Excluded: {len(excluded)}",
         *_limited(excluded),
@@ -94,15 +95,14 @@ def format_asset_plan(plan: AssetDiscovery) -> str:
     ]
     if missing_systems:
         lines.append(
-            "  These assets are still migrated and connect when their system moves to the "
+            "  These assets will still be migrated and connect when their system moves to the "
             "destination."
         )
     lines.extend([f"  Unmapped file links: {len(unmapped_links)}", *_limited(unmapped_links)])
     if unmapped_links:
         lines.append(
-            "  Applying this plan migrates these assets without their unmapped file links. To "
-            "keep a link, select its file's workspace or fix the link on the source, then create "
-            "a new plan."
+            "  These assets will be migrated without their unmapped file links. To keep a link, "
+            "select its file's workspace or fix the link on the source, then create a new plan."
         )
     return "\n".join(lines)
 
