@@ -126,6 +126,22 @@ def test_verify_react_build_checks_asset_references(tmp_path: Path, asset_path: 
             smoke_test_webapp._verify_react_build(tmp_path)
 
 
+def test_verify_react_build_rejects_inline_scripts_in_any_case(tmp_path: Path) -> None:
+    (tmp_path / "package.json").write_text('{"name":"react-app"}', encoding="utf-8")
+    output_dir = tmp_path / "dist/react-app"
+    assets = output_dir / "assets"
+    assets.mkdir(parents=True)
+    (assets / "main.js").write_text("import('./lazy.js')", encoding="utf-8")
+    (assets / "lazy.js").write_text("export default 1", encoding="utf-8")
+    (output_dir / "index.html").write_text(
+        '<html><script type="module" src="./assets/main.js"></script>'
+        "<SCRIPT>window.injected = true</SCRIPT></html>",
+        encoding="utf-8",
+    )
+    with pytest.raises(RuntimeError, match="inline scripts"):
+        smoke_test_webapp._verify_react_build(tmp_path)
+
+
 def test_verify_runtime_localized_build_fails_when_catalog_string_is_missing(
     tmp_path: Path,
 ) -> None:

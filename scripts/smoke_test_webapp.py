@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Sequence
 
@@ -78,6 +79,24 @@ def _verify_runtime_localized_build(workspace_dir: Path, app_name: str) -> None:
         )
 
 
+class _InlineScriptFinder(HTMLParser):
+    """Detect script elements that contain inline code."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._in_script = False
+        self.found = False
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._in_script = tag == "script"
+
+    def handle_endtag(self, tag: str) -> None:
+        self._in_script = False
+
+    def handle_data(self, data: str) -> None:
+        self.found = self.found or (self._in_script and bool(data.strip()))
+
+
 def _verify_react_build(workspace_dir: Path) -> None:
     """Verify the React build emits a sub-path-safe static app with split JavaScript."""
     package_json = json.loads((workspace_dir / "package.json").read_text(encoding="utf-8"))
@@ -91,7 +110,9 @@ def _verify_react_build(workspace_dir: Path) -> None:
             raise RuntimeError(f"React build has an invalid asset reference: {reference}")
     if len(list(output_dir.rglob("*.js"))) < 2:
         raise RuntimeError("React build must include lazy-loaded example routes")
-    if re.search(r"<script\b[^>]*>\s*[^<\s]", html):
+    inline_scripts = _InlineScriptFinder()
+    inline_scripts.feed(html)
+    if inline_scripts.found:
         raise RuntimeError("React build must not emit inline scripts")
 
 
