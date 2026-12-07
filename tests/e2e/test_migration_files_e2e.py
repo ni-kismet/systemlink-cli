@@ -6,19 +6,26 @@ import uuid
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Dict, NamedTuple, Sequence
-from urllib.parse import quote
+from typing import Dict, NamedTuple, Optional, Sequence
+from urllib.parse import quote, urlparse
 
 import pytest
 from click.testing import CliRunner
 
 from slcli.main import cli
-from slcli.migration.annotations import COMPLETE, SOURCE_ID, STATUS
+from slcli.migration.annotations import (
+    COMPLETE,
+    MIGRATION_ID,
+    SOURCE_HOSTNAME,
+    SOURCE_ID,
+    STATUS,
+)
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.files import discovery as file_discovery
 from slcli.migration.files.client import FilesClient, SourceFile
-from slcli.migration.files.models import DiscoveredFile, FileDiscovery
-from slcli.migration.files.transfer import MIGRATED_SOURCE_ID, split_into_batches, transfer_batch
+from slcli.migration.files.models import DiscoveredFile, FileTransfer
+from slcli.migration.files.reconciliation import FileReconciliation, reconcile_files
+from slcli.migration.files.transfer import MIGRATED_SOURCE_ID, transfer_batch
 from slcli.migration.state import STATE_DIR_ENV
 from slcli.migration.testmonitor.client import TestMonitorClient
 from slcli.migration.users.models import UserMigrationSelections
@@ -108,7 +115,26 @@ class TestFileMigration:
         finally:
             _cleanup_files(context.endpoints.source, context.source_workspace, context.owner)
 
-    def test_file_transfer(self, file_context: TestContext, destination_file_id: str) -> None:
+    @pytest.fixture
+    def file_mapping(self, file_context: TestContext) -> WorkspaceMapping:
+        """Map the fixture's source workspace to the test-owned destination."""
+        return WorkspaceMapping(
+            workspaces=(
+                MappedWorkspace(
+                    source_name=SOURCE_WORKSPACE,
+                    source_id=file_context.source_workspace,
+                    destination_name=DESTINATION_WORKSPACE,
+                    destination_id=file_context.endpoints.destination_workspace_id,
+                ),
+            )
+        )
+
+    def test_file_transfer(
+        self,
+        file_context: TestContext,
+        destination_file_id: str,
+        file_mapping: WorkspaceMapping,
+    ) -> None:
         """Verify upload and resume avoid re-uploading a file."""
         (
             endpoints,
@@ -120,42 +146,39 @@ class TestFileMigration:
             file,
             file_data,
         ) = file_context
+        migration_id = str(uuid.uuid4())
+        source_hostname = urlparse(endpoints.source.base_url).hostname or endpoints.source.base_url
         with _owned_destination_files(file_context):
-            discovery = FileDiscovery(
-                workspaces=(SOURCE_WORKSPACE,),
-                files=(
-                    DiscoveredFile(
-                        id=file.id,
-                        workspace=SOURCE_WORKSPACE,
-                        name=file.name,
-                        size_bytes=file.size_bytes,
-                        properties=file.properties,
-                    ),
+            batch = (
+                DiscoveredFile(
+                    id=file.id,
+                    workspace=SOURCE_WORKSPACE,
+                    name=file.name,
+                    size_bytes=file.size_bytes,
+                    properties=file.properties,
                 ),
-                source_to_destination_id_map={file.id: destination_file_id},
             )
-            (batch,) = split_into_batches(discovery)
+            id_map = {file.id: destination_file_id}
             destination_workspace = endpoints.destination_workspace_id
-            mapping = WorkspaceMapping(
-                workspaces=(
-                    MappedWorkspace(
-                        source_name=SOURCE_WORKSPACE,
-                        source_id=source_workspace,
-                        destination_name=DESTINATION_WORKSPACE,
-                        destination_id=destination_workspace,
-                    ),
-                )
+            reconciliation = reconcile_files(
+                destination,
+                batch,
+                id_map,
+                file_mapping,
+                migration_id,
+                source_hostname,
             )
-
+            assert reconciliation == FileReconciliation(pending=batch, accepted=0, failures=())
             result = transfer_batch(
                 source,
                 destination,
-                batch,
-                discovery.source_to_destination_id_map,
-                mapping,
+                reconciliation.pending,
+                id_map,
+                file_mapping,
+                migration_id,
+                source_hostname,
             )
-            assert result.failures == ()
-            assert result.transferred == 1
+            assert result == FileTransfer(transferred=1)
             _validate_upload(
                 destination,
                 destination_workspace,
@@ -164,18 +187,29 @@ class TestFileMigration:
                 file.id,
                 file_data,
                 properties,
+                source_hostname,
+                migration_id,
             )
 
+            reconciliation = reconcile_files(
+                destination,
+                batch,
+                id_map,
+                file_mapping,
+                migration_id,
+                source_hostname,
+            )
+            assert reconciliation == FileReconciliation(pending=(), accepted=1, failures=())
             resumed = transfer_batch(
                 source,
                 destination,
-                batch,
-                discovery.source_to_destination_id_map,
-                mapping,
+                reconciliation.pending,
+                id_map,
+                file_mapping,
+                migration_id,
+                source_hostname,
             )
-            assert resumed.failures == ()
-            assert resumed.transferred == 0
-            assert resumed.already_present == 1
+            assert resumed == FileTransfer()
             assert [
                 item.id for item in _query_owned_files(destination, destination_workspace, owner)
             ] == [destination_file_id]
@@ -249,17 +283,19 @@ class TestFileMigration:
                     env={STATE_DIR_ENV: str(tmp_path)},
                 )
             assert result.exit_code == 0, result.output
-            uploaded = _query_owned_files(destination, endpoints.destination_workspace_id, owner)
-            assert len(uploaded) == 1
-            assert uploaded[0].id != file.id
+            [uploaded] = _query_owned_files(destination, endpoints.destination_workspace_id, owner)
+            assert uploaded.id != file.id
             _validate_upload(
                 destination,
                 endpoints.destination_workspace_id,
                 owner,
-                uploaded[0].id,
+                uploaded.id,
                 file.id,
                 file_data,
                 properties,
+                source_hostname=(
+                    urlparse(endpoints.source.base_url).hostname or endpoints.source.base_url
+                ),
             )
             results = list(
                 TestMonitorClient(endpoints.destination).query_records(
@@ -270,7 +306,7 @@ class TestFileMigration:
                 item for item in results if item["properties"].get(SOURCE_ID) == source_result_id
             ]
             assert [(item["properties"][STATUS], item.get("fileIds")) for item in matching] == [
-                (COMPLETE, [uploaded[0].id])
+                (COMPLETE, [uploaded.id])
             ]
 
 
@@ -321,8 +357,8 @@ def _seed_source_with_one_file(
         for file in FilesClient(source).query_files(source_workspace)
         if file.properties.get(OWNER_PROPERTY) == owner and file.name == filename
     ]
-    assert len(seeded) == 1
-    return seeded[0]
+    [file] = seeded
+    return file
 
 
 def _validate_upload(
@@ -333,13 +369,22 @@ def _validate_upload(
     source_file_id: str,
     expected_content: bytes,
     properties: dict[str, str],
+    source_hostname: str,
+    migration_id: Optional[str] = None,
 ) -> None:
+    expected_properties = {
+        **properties,
+        MIGRATED_SOURCE_ID: source_file_id,
+        SOURCE_ID: source_file_id,
+        SOURCE_HOSTNAME: source_hostname,
+    }
+    if migration_id is not None:
+        expected_properties[MIGRATION_ID] = migration_id
     uploaded = _query_owned_files(destination, workspace, owner)
-    assert [item.id for item in uploaded] == [file_id]
-    assert uploaded[0].name == properties["Name"]
-    assert uploaded[0].properties[MIGRATED_SOURCE_ID] == source_file_id
-    for key, value in properties.items():
-        assert uploaded[0].properties[key] == value
+    assert [
+        (item.id, {key: item.properties.get(key) for key in expected_properties})
+        for item in uploaded
+    ] == [(file_id, expected_properties)]
     with destination.download_file(file_id) as file_content:
         assert b"".join(file_content.chunks) == expected_content
 

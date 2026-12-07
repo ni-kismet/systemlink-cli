@@ -1,6 +1,7 @@
 """Profile-bound Test Monitor queries for migration discovery."""
 
 from collections.abc import Iterator
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Optional, Protocol, Sequence, Type, TypeVar
 
 import requests
@@ -38,6 +39,7 @@ class Result(ApiModel):
     workspace: Optional[str] = None
     status: ResultStatus
     updated_at: AwareDatetime
+    started_at: Optional[AwareDatetime] = None
     properties: Dict[str, Optional[str]] = {}
 
 
@@ -141,6 +143,42 @@ class TestMonitorClient:
             query["substitutions"] = list(substitutions or [])
         for page in self._query_pages("results", _ResultPage, query):
             yield from page.results
+
+    def query_reconciliation_results(
+        self,
+        workspace_id: str,
+        source_ids: Sequence[str],
+        migration_id: str,
+        source_hostname: str,
+        started_at: Sequence[datetime],
+    ) -> Iterator[Result]:
+        """Yield owned batch results in a copied execution-time range, or with no date."""
+        if not source_ids:
+            return
+        filters = [
+            "workspace == @0",
+            'properties["Migration.Id"] == @1',
+            'properties["Migration.SourceHostname"] == @2',
+        ]
+        substitutions = [workspace_id, migration_id, source_hostname]
+        if started_at:
+            # Widen to seconds to tolerate fractional precision differences between servers.
+            lower = min(started_at).astimezone(timezone.utc).replace(microsecond=0)
+            upper = max(started_at).astimezone(timezone.utc).replace(microsecond=0) + timedelta(
+                seconds=1
+            )
+            filters.append("startedAt >= @3 && startedAt <= @4")
+            substitutions.extend([lower.isoformat(), upper.isoformat()])
+        else:
+            filters.append("startedAt == null")
+        offset = len(substitutions)
+        source_id_filter = " || ".join(
+            f'properties["Migration.SourceId"] == @{index + offset}'
+            for index in range(len(source_ids))
+        )
+        filters.append(f"({source_id_filter})")
+        substitutions.extend(source_ids)
+        yield from self.query_results(" && ".join(filters), substitutions)
 
     def query_records(
         self,

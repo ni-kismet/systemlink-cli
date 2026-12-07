@@ -7,9 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from threading import Barrier, Event
 from time import sleep
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
-import click
 import pytest
 
 from slcli.migration.assets.discovery_task import discover_assets_task
@@ -20,7 +19,7 @@ from slcli.migration.feeds.discovery_task import discover_feeds_task
 from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.client import FileContent, SourceFile
 from slcli.migration.files.discovery_task import discover_files_task
-from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileTransfer
+from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
 from slcli.migration.files.transfer import MIGRATED_SOURCE_ID
 from slcli.migration.files.transfer_task import transfer_files_task
 from slcli.migration.orchestration import (
@@ -309,13 +308,13 @@ def test_saved_plan_reviews_and_migrates_users_on_apply(
     assert events == ["review", "users"]
 
 
-def test_file_transfer_resume_skips_files_already_on_destination(
+def test_file_transfer_resume_reuses_partial_outcomes(
     fake_source: FakeSource,
     test_prefect_server: str,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Persist the file map before uploading and skip uploads that survived a failed batch."""
+    """Persist the file map and partial outcome; resume does not retry recorded errors."""
     intended_good, intended_bad = ("ab" * 12, "cd" * 12)
     discovery = FileDiscovery(
         files=(
@@ -351,9 +350,9 @@ def test_file_transfer_resume_skips_files_already_on_destination(
                 raise RuntimeError("source temporarily unavailable")
             yield FileContent([file_id.encode()], len(file_id))
 
-        def query_existing_ids(self, ids: Sequence[str]) -> Set[str]:
-            """Report uploads from prior attempts that already use the planned IDs."""
-            return set(ids) & set(stored)
+        def query_files_by_ids(self, ids: Sequence[str]) -> List[SourceFile]:
+            """Return destination metadata for the exact planned IDs."""
+            return [stored[file_id] for file_id in ids if file_id in stored]
 
         def upload_file(
             self,
@@ -366,7 +365,9 @@ def test_file_transfer_resume_skips_files_already_on_destination(
             """Store the metadata under the requested ID, as the server does for new IDs."""
             assert b"".join(content.chunks) == properties[MIGRATED_SOURCE_ID].encode()
             uploads.append(file_id)
-            stored[file_id] = SourceFile(id=file_id, properties=dict(properties))
+            stored[file_id] = SourceFile(
+                id=file_id, workspace=workspace_id, properties=dict(properties)
+            )
             return file_id
 
     monkeypatch.setattr(discover_files_task, "fn", lambda *args: discovery)
@@ -381,8 +382,11 @@ def test_file_transfer_resume_skips_files_already_on_destination(
     )
     run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path, **SERVERS)
 
-    with pytest.raises(click.ClickException, match="1 of 2 files failed"):
-        run_migration(run, test_prefect_server)
+    first = run_migration(run, test_prefect_server)
+    assert first.files == FileTransfer(
+        transferred=1,
+        failures=(FileFailure(id="bad", workspace="Lab", error_type="RuntimeError"),),
+    )
     assert run.read_plan().discovery.files == discovery
     assert uploads == [intended_good]
     assert downloads == ["good", "bad", "bad"]
@@ -393,13 +397,9 @@ def test_file_transfer_resume_skips_files_already_on_destination(
     monkeypatch.setattr("slcli.migration.orchestration.run_discovery", unexpected_discovery)
     fail = False
     resumed = run_migration(run, test_prefect_server)
-    assert resumed.discovery.files == discovery
-    assert resumed.mapping == mapping
-    assert resumed.files.transferred == 1
-    assert resumed.files.already_present == 1
-    assert uploads == [intended_good, intended_bad]
-    assert downloads == ["good", "bad", "bad", "bad"]
-    assert len(fake_source.calls) == 1
+    assert resumed == first
+    assert uploads == [intended_good]
+    assert downloads == ["good", "bad", "bad"]
 
     def unexpected_client(connection: MigrationConnection) -> None:
         pytest.fail("A completed transfer must load its persisted result")
@@ -478,6 +478,7 @@ def test_result_completion_follows_test_monitor_migration(
                     workspace="Lab",
                     status="PASSED",
                     updated_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                    started_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
                 ),
                 DiscoveredResult(
                     id="second-source",
@@ -485,6 +486,7 @@ def test_result_completion_follows_test_monitor_migration(
                     workspace="Lab",
                     status="PASSED",
                     updated_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                    started_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
                 ),
             )
         ),
@@ -511,7 +513,7 @@ def test_result_completion_follows_test_monitor_migration(
         file_id_map_digest: str,
     ) -> BatchResult:
         assert file_id_map == {"source-file": intended, "second-file": second}
-        assert [result.id for result in results] == ["source-result", "second-source"]
+        assert {result.id for result in results} == {"source-result", "second-source"}
         batch_calls.append(batch)
         return migration.results[0]
 

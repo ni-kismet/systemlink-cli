@@ -342,7 +342,11 @@ def _apply(
         files = outcome.discovery.files
         feeds = outcome.discovery.feeds
         migration = outcome.test_monitor
-        failed = len(failed_items(migration.products)) + len(failed_items(migration.results))
+        failed = (
+            len(failed_items(migration.products))
+            + len(failed_items(migration.results))
+            + len(outcome.files.failures)
+        )
         _logger.info(
             "Migration completed: products=%d results=%d files=%d feeds_included=%d "
             "feeds_excluded=%d failed_workspaces=%s failed_file_workspaces=%s failed_items=%d",

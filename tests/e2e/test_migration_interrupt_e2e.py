@@ -1,5 +1,6 @@
 """Real console interrupts with real Prefect and fake SystemLink writes."""
 
+import json
 import os
 import signal
 import subprocess
@@ -305,6 +306,27 @@ def test_interrupt_cancels_queued_batches_and_reuses_completed(
     assert (tmp_path / "batch-0-count").read_text("utf-8") == "1"
     assert any(count > 1 for count in counts) == hard_stop
     assert "Cache reused: task=products-0" in run_log.read_text("utf-8")
+
+
+def test_hard_stop_after_destination_write_reconciles_on_resume(tmp_path: Path) -> None:
+    """A write persisted before a killed task is accepted, not duplicated, on resume."""
+    (tmp_path / "partial-write-test").touch()
+    with _migration_process(tmp_path) as child:
+        child.wait_for("destination-write")
+        child.interrupt()
+        child.hard_stop()
+        child.assert_server_stopped()
+
+    destination_state = tmp_path / "destination-products.json"
+    written = json.loads(destination_state.read_text("utf-8"))
+    assert [product["id"] for product in written] == ["destination-product-0"]
+
+    (tmp_path / "resume-reconciliation").touch()
+    with _migration_process(tmp_path, log_name="resume.log") as resumed:
+        resumed.wait_for("server-pid")
+        assert resumed.process.wait(timeout=120) == 0, resumed.output.read_text("utf-8")
+
+    assert json.loads(destination_state.read_text("utf-8")) == written
 
 
 def test_interrupted_plan_does_not_save_partial_discovery(tmp_path: Path) -> None:

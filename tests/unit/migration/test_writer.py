@@ -122,6 +122,28 @@ def test_writer_can_replace_only_supplied_result_fields() -> None:
     }
 
 
+def test_writer_deletes_results_with_their_steps() -> None:
+    session = _FakeSession({})
+    writer = TestMonitorWriter(CONNECTION, session=session)
+
+    writer.delete_results(["r1"])
+
+    assert session.posts == [
+        {
+            "url": "https://dest/nitestmonitor/v2/delete-results",
+            "json": {"ids": ["r1"], "deleteSteps": True},
+        }
+    ]
+
+
+def test_writer_rejects_partial_result_deletion() -> None:
+    session = _FakeSession({"failed": [{"id": "r1"}]})
+    writer = TestMonitorWriter(CONNECTION, session=session)
+
+    with pytest.raises(ValueError, match="Failed to delete incomplete results"):
+        writer.delete_results(["r1"])
+
+
 def test_partition_keeps_order() -> None:
     """Batches are stable and bounded."""
     assert partition([1, 2, 3, 4, 5], 2) == [[1, 2], [3, 4], [5]]

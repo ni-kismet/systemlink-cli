@@ -2,10 +2,12 @@
 
 import logging
 from contextlib import AbstractContextManager
-from typing import Any, List, Mapping, Protocol, Sequence, Set
+from typing import Any, List, Mapping, Protocol, Sequence
 
+from slcli.migration.annotations import MIGRATION_ID, SOURCE_HOSTNAME, SOURCE_ID
 from slcli.migration.files.client import FileContent
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
+from slcli.migration.files.reconciliation import FileQueries, matches_migration_file
 from slcli.migration.flows.batching import partition_by_weight
 from slcli.migration.workspaces import WorkspaceMapping
 
@@ -23,12 +25,8 @@ class FileSource(Protocol):
         ...
 
 
-class FileDestination(Protocol):
+class FileDestination(FileQueries, Protocol):
     """ID lookups and uploads required by file transfer."""
-
-    def query_existing_ids(self, ids: Sequence[str]) -> Set[str]:
-        """Return which of the given file IDs exist on the server."""
-        ...
 
     def upload_file(
         self,
@@ -63,11 +61,12 @@ def transfer_batch(
     batch: Sequence[DiscoveredFile],
     source_to_destination_id_map: Mapping[str, str],
     workspace_mapping: WorkspaceMapping,
+    migration_id: str,
+    source_hostname: str,
 ) -> FileTransfer:
     """Upload one batch of files, each to the workspace mapped from its source workspace.
 
-    All target IDs are looked up in one batched query. Files whose ID exists are skipped.
-    The rest are uploaded under their allocated IDs.
+    The batch contains only files left pending by reconciliation.
     A failed upload is retried once. A file that still fails is recorded without
     stopping the others.
 
@@ -77,22 +76,31 @@ def transfer_batch(
         batch: Files to transfer.
         source_to_destination_id_map: Pre-allocated destination IDs keyed by source file ID.
         workspace_mapping: Maps each file's source workspace to its destination workspace.
+        migration_id: Logical identity of this migration.
+        source_hostname: Hostname used to annotate the migrated file.
     """
-    existing = destination.query_existing_ids(
-        [source_to_destination_id_map[file.id] for file in batch]
-    )
-    transferred = 0
-    already_present = 0
     failures: List[FileFailure] = []
+    transferred = 0
     for file in batch:
         file_id = source_to_destination_id_map[file.id]
-        if file_id in existing:
-            already_present += 1
-            continue
+        destination_workspace_id = workspace_mapping.workspace(file.workspace).destination_id
+        properties = {
+            **file.properties,
+            MIGRATED_SOURCE_ID: file.id,
+            SOURCE_ID: file.id,
+            SOURCE_HOSTNAME: source_hostname,
+            MIGRATION_ID: migration_id,
+        }
         try:
-            destination_workspace_id = workspace_mapping.workspace(file.workspace).destination_id
             actual_id = _upload_with_retry(
-                source, destination, file, file_id, destination_workspace_id
+                source,
+                destination,
+                file,
+                file_id,
+                destination_workspace_id,
+                properties,
+                migration_id,
+                source_hostname,
             )
             if actual_id != file_id:
                 raise ValueError(f"Server assigned {actual_id} instead of {file_id}")
@@ -111,7 +119,6 @@ def transfer_batch(
             )
     return FileTransfer(
         transferred=transferred,
-        already_present=already_present,
         failures=tuple(failures),
     )
 
@@ -122,16 +129,27 @@ def _upload_with_retry(
     file: DiscoveredFile,
     requested_id: str,
     workspace_id: str,
+    properties: Mapping[str, Any],
+    migration_id: str,
+    source_hostname: str,
 ) -> str:
     """Retry once with a fresh download, reconciling a potentially lost response first."""
     upload_attempted = False
     for attempt in range(1, UPLOAD_ATTEMPTS + 1):
-        if (
-            attempt > 1
-            and upload_attempted
-            and requested_id in destination.query_existing_ids([requested_id])
-        ):
-            return requested_id
+        if attempt > 1 and upload_attempted:
+            existing_files = list(destination.query_files_by_ids([requested_id]))
+            if existing_files:
+                [existing] = existing_files
+                if matches_migration_file(
+                    existing,
+                    file,
+                    requested_id,
+                    workspace_id,
+                    migration_id,
+                    source_hostname,
+                ):
+                    return requested_id
+                raise ValueError(f"Destination file ID {requested_id} is owned by another resource")
         try:
             with source.download_file(file.id) as content:
                 upload_attempted = True
@@ -139,7 +157,7 @@ def _upload_with_retry(
                     requested_id,
                     workspace_id,
                     file.name or file.id,
-                    {**file.properties, MIGRATED_SOURCE_ID: file.id},
+                    properties,
                     content,
                 )
         except Exception as exc:
