@@ -1,6 +1,7 @@
 """Tests for the E2E record/replay fake."""
 
 import json
+import re
 import socket
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -51,7 +52,8 @@ class _Upstream:
                 # Are we sending a binary package
                 if self.path.startswith("/files/"):
                     content_type = "application/octet-stream"
-                    disposition = f'attachment; filename="{self.path.rsplit("/", 1)[-1]}"'
+                    filename = re.sub(r"[\r\n]", "", self.path.rsplit("/", 1)[-1])
+                    disposition = f'attachment; filename="{filename}"'
                     body = PACKAGE
                 # Otherwise we just have JSON
                 else:
