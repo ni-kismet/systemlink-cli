@@ -1,8 +1,6 @@
 """Compose a migration run for the ``migrate`` command."""
 
 import logging
-from collections.abc import Generator
-from contextlib import contextmanager
 from pathlib import Path
 from typing import Callable, Dict, Optional, Tuple, TypeVar
 from urllib.parse import urlparse
@@ -25,6 +23,7 @@ from slcli.migration.orchestration import (
     prefect_server,
     run_migration,
 )
+from slcli.migration.run_log import run_log
 from slcli.migration.state import (
     DEFAULT_PRODUCT_BATCH_SIZE,
     DEFAULT_RESULT_BATCH_SIZE,
@@ -129,7 +128,7 @@ def _plan(
 ) -> None:
     log_path = run.directory / MIGRATION_LOG
     reused = run.plan_path.is_file()
-    with _run_log(log_path):
+    with run_log(log_path):
         plan = _execute(run, source, destination, prefect_api_url, finish_plan)
         discovery = plan.discovery
         status = "Plan reused" if reused else "Plan saved"
@@ -180,7 +179,7 @@ def _verify_servers(run: MigrationRun) -> None:
     Verify that the current profiles point to the same server.
     """
     inputs = run.inputs
-    with _run_log(run.directory / MIGRATION_LOG):
+    with run_log(run.directory / MIGRATION_LOG):
         for role, saved, profile in (
             ("source", inputs.source_server, inputs.source_profile),
             ("destination", inputs.destination_server, inputs.destination_profile),
@@ -222,7 +221,10 @@ def _echo_connections(source: MigrationConnection, destination: MigrationConnect
             click.echo(f"Warning: {role.lower()} connection does not use HTTPS.", err=True)
         if connection.ssl_verify is False:
             click.echo(
-                f"Warning: {role.lower()} TLS certificate verification is disabled.", err=True
+                f"Warning: {role.lower()} TLS certificate verification is disabled for "
+                f"{connection.base_url}; the connection is vulnerable to impersonation. "
+                "Prefer 'slcli config trust' after independently verifying the certificate.",
+                err=True,
             )
 
 
@@ -233,22 +235,6 @@ def _mapping_error(exc: WorkspaceMappingError) -> click.ClickException:
         else "Check destination workspace access and retry."
     )
     return click.ClickException(f"{exc}. {hint}")
-
-
-@contextmanager
-def _run_log(log_path: Path) -> Generator[None, None, None]:
-    """Write migration logs to the run directory for the duration of the run."""
-    handler = logging.FileHandler(log_path, encoding="utf-8")
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
-    previous_level = _logger.level
-    _logger.addHandler(handler)
-    _logger.setLevel(logging.INFO)
-    try:
-        yield
-    finally:
-        _logger.removeHandler(handler)
-        _logger.setLevel(previous_level)
-        handler.close()
 
 
 def _execute(
@@ -303,7 +289,7 @@ def _apply(
     work: Callable[[MigrationRun, str], MigrationOutcome],
 ) -> None:
     log_path = run.directory / MIGRATION_LOG
-    with _run_log(log_path):
+    with run_log(log_path):
         outcome = _execute(run, source, destination, prefect_api_url, work)
         _logger.info(
             "Workspace mapping: %s",
