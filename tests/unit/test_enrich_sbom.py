@@ -146,6 +146,7 @@ def test_get_package_metadata_accepts_windows_style_record_paths(
         ("https://github.com/example/demo-package", "https://github.com/example/demo-package"),
         ("https://evil.example/github.com/example/demo-package", None),
         ("https://github.com.evil.example/demo-package", None),
+        ("https://[broken.example/project", None),
     ],
 )
 def test_get_package_metadata_uses_home_page_only_when_hosted_on_github(

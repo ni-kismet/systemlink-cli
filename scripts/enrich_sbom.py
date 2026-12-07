@@ -102,6 +102,14 @@ def decode_record_sha256(encoded_hash: str) -> Optional[str]:
     return decoded_hash
 
 
+def is_github_url(url: str) -> bool:
+    """Return whether a URL's host is github.com, treating malformed URLs as non-GitHub."""
+    try:
+        return urlparse(url).hostname == "github.com"
+    except ValueError:
+        return False
+
+
 def get_package_metadata() -> Dict[str, Dict[str, Any]]:
     """Collect metadata for all installed Python packages."""
     packages: Dict[str, Dict[str, Any]] = {}
@@ -129,7 +137,7 @@ def get_package_metadata() -> Dict[str, Dict[str, Any]]:
                 if label in ("source", "source code", "repository", "vcs", "code"):
                     vcs_url = url
                     break
-        if not vcs_url and home_page and urlparse(home_page).hostname == "github.com":
+        if not vcs_url and home_page and is_github_url(home_page):
             vcs_url = home_page
 
         # Get hash from dist files (RECORD uses base64url, CycloneDX needs hex)
