@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.10.1 (2026-12-07)
+
+### Other Changes
+
+- Add CodeQL static analysis for Python, JavaScript, and GitHub Actions workflows. (add-codeql)
+
+
 ## v3.10.0 (2026-12-04)
 
 ### Features
