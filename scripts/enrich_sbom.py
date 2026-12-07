@@ -20,6 +20,7 @@ import re
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlparse
 
 # --- Configuration ---
 
@@ -128,7 +129,7 @@ def get_package_metadata() -> Dict[str, Dict[str, Any]]:
                 if label in ("source", "source code", "repository", "vcs", "code"):
                     vcs_url = url
                     break
-        if not vcs_url and home_page and "github.com" in home_page:
+        if not vcs_url and home_page and urlparse(home_page).hostname == "github.com":
             vcs_url = home_page
 
         # Get hash from dist files (RECORD uses base64url, CycloneDX needs hex)

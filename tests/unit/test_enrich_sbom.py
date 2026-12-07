@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 from pathlib import Path, PurePath, PureWindowsPath
+from types import SimpleNamespace
 from typing import Any, Dict, List, Optional
 
 import pytest
@@ -137,3 +138,25 @@ def test_get_package_metadata_accepts_windows_style_record_paths(
     metadata = get_package_metadata()
 
     assert metadata["demo-package"]["hashes"] == [{"alg": "SHA-256", "content": digest_hex}]
+
+
+@pytest.mark.parametrize(
+    ("home_page", "expected_vcs_url"),
+    [
+        ("https://github.com/example/demo-package", "https://github.com/example/demo-package"),
+        ("https://evil.example/github.com/example/demo-package", None),
+        ("https://github.com.evil.example/demo-package", None),
+    ],
+)
+def test_get_package_metadata_uses_home_page_only_when_hosted_on_github(
+    monkeypatch: pytest.MonkeyPatch, home_page: str, expected_vcs_url: Optional[str]
+) -> None:
+    """The Home-page fallback should only be used when its host is github.com."""
+    fake_dist = SimpleNamespace(
+        metadata=FakeMetadata({"Name": "demo-package", "Home-page": home_page}), files=[]
+    )
+    monkeypatch.setattr("importlib.metadata.distributions", lambda: [fake_dist])
+
+    metadata = get_package_metadata()
+
+    assert metadata["demo-package"]["vcs_url"] == expected_vcs_url
