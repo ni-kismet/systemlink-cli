@@ -223,7 +223,11 @@ def _echo_connections(source: MigrationConnection, destination: MigrationConnect
             click.echo(
                 f"Warning: {role.lower()} TLS certificate verification is disabled for "
                 f"{connection.base_url}; the connection is vulnerable to impersonation. "
-                "Prefer 'slcli config trust' after independently verifying the certificate.",
+                "To enable verification, inspect the certificate with "
+                f"'slcli config trust show --url {connection.base_url}', independently verify "
+                "its fingerprint, and add it with 'slcli config trust add'. Reconfigure "
+                f"profile '{connection.profile_name}' with --ssl-verify and remove any "
+                "SLCLI_SSL_VERIFY=false override.",
                 err=True,
             )
 

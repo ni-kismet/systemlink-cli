@@ -71,7 +71,7 @@ def test_summary_is_deterministic() -> None:
     assert format_summary(DISCOVERY, FILES) == (
         "Test Monitor discovery:\n"
         "  Products: 1\n"
-        "  Terminal results: 1\n"
+        "  Results: 1\n"
         "  Failed workspaces: 1\n"
         "    Broken: HTTPError\n"
         "  Product workspaces were inferred without the failed workspaces.\n"
@@ -83,10 +83,23 @@ def test_summary_is_deterministic() -> None:
 
 
 def test_summary_omits_failure_note_without_failures() -> None:
-    """The inference caveat appears only when a workspace failed."""
+    """Only failing resource types show workspace errors or the inference caveat."""
+    summary = format_summary(
+        DISCOVERY.model_copy(update={"failures": ()}), FILES.model_copy(update={"failures": ()})
+    )
+    assert summary == (
+        "Test Monitor discovery:\n"
+        "  Products: 1\n"
+        "  Results: 1\n"
+        "File discovery:\n"
+        "  Files: 1"
+    )
     summary = format_summary(DISCOVERY.model_copy(update={"failures": ()}), FILES)
-
-    assert "  Failed workspaces: 0\nFile discovery:" in summary
+    assert summary.count("Failed workspaces:") == 1
+    assert "Product workspaces were inferred" not in summary
+    summary = format_summary(DISCOVERY, FILES.model_copy(update={"failures": ()}))
+    assert summary.count("Failed workspaces:") == 1
+    assert "Product workspaces were inferred" in summary
 
 
 def test_migration_summary_lists_conflicts_and_failures() -> None:
