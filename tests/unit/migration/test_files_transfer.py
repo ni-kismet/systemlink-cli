@@ -4,10 +4,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
 
-import click
 import pytest
-from prefect import flow
-from prefect.testing.utilities import prefect_test_harness
 
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.files.client import FileContent
@@ -18,7 +15,6 @@ from slcli.migration.files.transfer import (
     transfer_batch,
 )
 from slcli.migration.files.transfer_task import transfer_files_task
-from slcli.migration.flows.service import migration_task_runner
 from slcli.migration.workspaces import MappedWorkspace, WorkspaceMapping
 
 MAPPING = WorkspaceMapping(
@@ -288,45 +284,6 @@ def task_files(monkeypatch: pytest.MonkeyPatch) -> FakeFiles:
         "slcli.migration.files.transfer_task.FilesClient", lambda _connection: files
     )
     return files
-
-
-@pytest.fixture(scope="module", autouse=True)
-def isolated_prefect() -> Iterator[None]:
-    """Keep task results in a temporary Prefect store so cached batches never leak between runs."""
-    with prefect_test_harness():
-        yield
-
-
-def _run_transfer(*args: Any) -> FileTransfer:
-    """Run the transfer task in a flow so its batches can be mapped."""
-
-    @flow(task_runner=migration_task_runner())
-    def transfer_flow() -> FileTransfer:
-        return transfer_files_task.fn(*args)
-
-    return transfer_flow()
-
-
-def test_task_raises_when_any_file_fails_so_resume_retries(task_files: FakeFiles) -> None:
-    """Failed files fail the task, which leaves its batch uncached for a resumed run."""
-    discovery = _discovery(
-        DiscoveredFile(id="bad", workspace="Lab"),
-        DiscoveredFile(id="good", workspace="Lab"),
-    )
-
-    with pytest.raises(click.ClickException, match="1 of 2 files failed") as raised:
-        _run_transfer("run-id", "source", "destination", discovery, MAPPING)
-
-    assert "--migration-id run-id" in raised.value.message
-    assert [upload["id"] for upload in task_files.uploads] == ["new-good"]
-
-
-def test_task_returns_transfer_when_every_file_succeeds(task_files: FakeFiles) -> None:
-    discovery = _discovery(DiscoveredFile(id="good", workspace="Lab"))
-
-    transfer = _run_transfer("run-id", "source", "destination", discovery, MAPPING)
-
-    assert transfer == FileTransfer(transferred=1)
 
 
 def test_task_rejects_readonly_destination_before_transferring(task_files: FakeFiles) -> None:

@@ -2,6 +2,169 @@
 
 <!-- towncrier release notes start -->
 
+## v3.10.1 (2026-12-07)
+
+### Other Changes
+
+- Add CodeQL static analysis for Python, JavaScript, and GitHub Actions workflows. (add-codeql)
+
+
+## v3.10.0 (2026-12-04)
+
+### Features
+
+- Discover source assets during migration discovery and plan them against destination workspaces, systems, and files during migration. (asset-migration-flow)
+
+### Other Changes
+
+- Restrict GitHub Actions workflow token permissions to least privilege. (least-privilege-workflow-permissions)
+
+
+## v3.9.4 (2026-12-04)
+
+### Other Changes
+
+- Exercise file migration and result file references with a replayed SLS source.
+  Run Prefect-backed file transfer task tests with migration E2E tests. (file-migration-replay)
+
+
+## v3.9.3 (2026-12-03)
+
+### Other Changes
+
+- Document explicit reasons for remaining SLS E2E skips. (sls-explicit-skips)
+
+
+## v3.9.2 (2026-12-03)
+
+### Documentation
+
+- Add a SECURITY.md describing how to privately report security vulnerabilities. (add-security-policy)
+
+
+## v3.9.1 (2026-12-03)
+
+### Other Changes
+
+- Replay SLS inventory, error handling, and resource lifecycle E2E tests offline. (sls-inventory-replay)
+
+
+## v3.9.0 (2026-12-03)
+
+### Features
+
+- Add interactive migration of active users and their workspace access to `slcli migrate`. User records without an account type are treated as users, special users with a `-` email are excluded, and users matching multiple destination accounts are skipped with a warning. Duplicate selected source emails fail the review before it is cached so the selection can be corrected on resume; destination service accounts and users without usable emails are ignored for matching. Existing policy-derived destination workspace access is preserved. (valinor-user-migration)
+
+### Other Changes
+
+- Migration E2E fixtures leave already-disabled workspaces untouched, so tests no longer need permission to disable them. (e2e-conditional-disable-workspace)
+
+
+## v3.8.1 (2026-12-03)
+
+### Bug Fixes
+
+- Hide the development-only `--prefect-api-url` option of the `slcli migrate` subcommands. By default, migration trusts only a Prefect server that it started and whose listening port belongs to that process; the hidden development option bypasses this check. (migration-prefect-server-trust)
+
+
+## v3.8.0 (2026-12-03)
+
+### Features
+
+- Migration runs record each server's normalized URL and TLS certificate fingerprint. Continuing or applying a saved migration refuses a run whose profiles now point to a different URL before resolving any credentials. Certificate changes are recorded in the run log. (migration-trust-evidence)
+
+
+## v3.7.0 (2026-12-03)
+
+### Features
+
+- Split `slcli migrate` into `run`, `plan`, and `apply` subcommands. `plan` saves discovery without changing the destination, and `apply --migration-id` applies a completed plan without rediscovering the source. Continue interrupted work with `run --migration-id` to finish planning and applying, or `plan --migration-id` to finish planning only. Existing migrations reuse their saved inputs and reject input overrides. A run saved by an incompatible slcli version fails with recovery guidance. (migration-plan-apply)
+
+
+## v3.6.6 (2026-12-03)
+
+### Bug Fixes
+
+- Fix Intel macOS release builds restoring an incompatible Apple Silicon Poetry cache. (macos-intel-poetry-cache)
+
+
+## v3.6.5 (2026-12-03)
+
+### Bug Fixes
+
+- Report inaccessible credential-store reads, verify credentials before removing plaintext, and retain failed credential deletions for retry. (inaccessible-credential-cleanup)
+- Clean up partially written OS credentials when securing profiles fails. (secure-partial-write-cleanup)
+- Fix Windows standalone and Scoop executable startup failures by bundling Python 3.15's stable ABI compatibility DLL. Validate packaged startup before publishing releases. (windows-python-abi-dll)
+
+
+## v3.6.4 (2026-12-01)
+
+### Other Changes
+
+- Run server-independent and recorded SLS E2E tests without the decommissioned server. (sls-local-e2e)
+
+
+## v3.6.3 (2026-12-01)
+
+### Bug Fixes
+
+- Update Python packages. (deps-renovate-python)
+- Increase the local Prefect server startup timeout for `slcli migrate` from 30 to 120 seconds to avoid spurious startup failures on slow machines. (increase-startup-timeout-seconds)
+
+
+## v3.6.2 (2026-12-01)
+
+### Other Changes
+
+- Build and release with NI's default Python version from `ni/python-actions/setup-python` instead of the newest Python, and run unit tests across every supported Python version. (use-ni-setup-python)
+
+
+## v3.6.1 (2026-12-01)
+
+### Bug Fixes
+
+- Update dependency cyclonedx-bom to v8. (deps-renovate-major-python)
+
+
+## v3.6.0 (2026-12-01)
+
+### Features
+
+- Add workspace resolution and destination system dependency discovery for migration assets. (asset-migration-workspace-resolution)
+
+
+## v3.5.1 (2026-12-01)
+
+### Bug Fixes
+
+- Update Python runtime dependencies. (deps-renovate-python-runtime-dependencies)
+
+### Other Changes
+
+- Fix Renovate `gitIgnoredAuthors` so Renovate keeps rebasing dependency PRs after the fragment bot commits, and remove the unused fallback fragment step and its helper script. (renovate-towncrier-bot)
+
+
+## v3.5.0 (2026-12-01)
+
+### Features
+
+- Add foundational Asset Service discovery support for migrations. (asset-migration-discovery)
+
+
+## v3.4.3 (2026-11-30)
+
+### Bug Fixes
+
+- Update softprops/action-gh-release action to v3.0.4. (deps-renovate-github-actions)
+
+
+## v3.4.2 (2026-11-30)
+
+### Other Changes
+
+- Migration E2E tapes can record and replay binary downloads and multipart uploads, such as feed packages, storing the bytes in files beside the tape. (e2e-replay-files)
+
+
 ## v3.4.1 (2026-11-24)
 
 ### Other Changes

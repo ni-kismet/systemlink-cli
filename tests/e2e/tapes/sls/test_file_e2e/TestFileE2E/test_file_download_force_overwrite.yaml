@@ -1,0 +1,167 @@
+generated:
+  uniqueId:
+  - f4803f26
+exchanges:
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: POST /nifile/v1/service-groups/Default/upload-files?workspace=b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+  body:
+    multipart:
+    - name: metadata
+      body:
+        Name: e2e-overwrite-f4803f26.txt
+    - name: file
+      filename: e2e-overwrite-f4803f26.txt
+      contentType: application/octet-stream
+      body: !file 'test_file_download_force_overwrite/c628e4ace8a8-e2e-overwrite-f4803f26.txt'
+  response:
+    status: 201
+    contentType: application/json
+    body:
+      uri: /nifile/v1/service-groups/Default/files/6b0f23192c6c3a6c4a5ad5b2
+- request: POST /nifile/v1/service-groups/Default/query-files?take=1
+  body:
+    idQuery:
+      operation: EQUAL
+      value: 6b0f23192c6c3a6c4a5ad5b2
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      _links:
+        self:
+          href: /nifile/v1/service-groups/Default/query-files
+        search:
+          href: /nifile/v1/service-groups/Default/files
+        query:
+          href: /nifile/v1/service-groups/Default/query-files
+        upload:
+          href: /nifile/v1/service-groups/Default/upload-files
+        deleteFiles:
+          href: /nifile/v1/service-groups/Default/delete-files
+      availableFiles:
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6b0f23192c6c3a6c4a5ad5b2
+          data:
+            href: /nifile/v1/service-groups/Default/files/6b0f23192c6c3a6c4a5ad5b2/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6b0f23192c6c3a6c4a5ad5b2/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6b0f23192c6c3a6c4a5ad5b2
+        created: '2026-12-01T19:42:17.517Z'
+        id: 6b0f23192c6c3a6c4a5ad5b2
+        path: C:\synthetic\FileIngestion\6b0f23192c6c3a6c4a5ad5b2.txt
+        properties:
+          Name: e2e-overwrite-f4803f26.txt
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 83
+        size64: 83
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-12-01T19:42:17.517Z'
+      totalCount: 1
+  note: File ingestion path replaced with a synthetic path.
+- request: GET /nifile/v1/service-groups/Default/files/6b0f23192c6c3a6c4a5ad5b2/data
+  response:
+    status: 200
+    contentType: text/plain
+    body: !file 'test_file_download_force_overwrite/c628e4ace8a8-e2e-overwrite-f4803f26.txt'
+- request: POST /nifile/v1/service-groups/Default/query-files?take=1
+  body:
+    idQuery:
+      operation: EQUAL
+      value: 6b0f23192c6c3a6c4a5ad5b2
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      _links:
+        self:
+          href: /nifile/v1/service-groups/Default/query-files
+        search:
+          href: /nifile/v1/service-groups/Default/files
+        query:
+          href: /nifile/v1/service-groups/Default/query-files
+        upload:
+          href: /nifile/v1/service-groups/Default/upload-files
+        deleteFiles:
+          href: /nifile/v1/service-groups/Default/delete-files
+      availableFiles:
+      - _links:
+          self:
+            href: /nifile/v1/service-groups/Default/files/6b0f23192c6c3a6c4a5ad5b2
+          data:
+            href: /nifile/v1/service-groups/Default/files/6b0f23192c6c3a6c4a5ad5b2/data
+          updateMetadata:
+            href: /nifile/v1/service-groups/Default/files/6b0f23192c6c3a6c4a5ad5b2/update-metadata
+          delete:
+            href: /nifile/v1/service-groups/Default/files/6b0f23192c6c3a6c4a5ad5b2
+        created: '2026-12-01T19:42:17.517Z'
+        id: 6b0f23192c6c3a6c4a5ad5b2
+        path: C:\synthetic\FileIngestion\6b0f23192c6c3a6c4a5ad5b2.txt
+        properties:
+          Name: e2e-overwrite-f4803f26.txt
+        metaDataRevision: 1
+        serviceGroup: Default
+        size: 83
+        size64: 83
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        lastUpdatedTimestamp: '2026-12-01T19:42:17.517Z'
+      totalCount: 1
+  note: File ingestion path replaced with a synthetic path.
+- request: DELETE /nifile/v1/service-groups/Default/files/6b0f23192c6c3a6c4a5ad5b2
+  response:
+    status: 204

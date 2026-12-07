@@ -12,6 +12,9 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
 import click
 import pytest
 
+from slcli.migration.assets.discovery_task import discover_assets_task
+from slcli.migration.assets.models import AssetDiscovery
+from slcli.migration.assets.planning_task import plan_assets_task
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.files.client import FileContent, SourceFile
 from slcli.migration.files.discovery_task import discover_files_task
@@ -20,6 +23,7 @@ from slcli.migration.files.transfer import MIGRATED_SOURCE_ID
 from slcli.migration.files.transfer_task import transfer_files_task
 from slcli.migration.orchestration import (
     apply_saved_plan,
+    finish_plan,
     prefect_server,
     run_discovery,
     run_migration,
@@ -39,6 +43,8 @@ from slcli.migration.testmonitor.models import (
     TestMonitorMigration,
 )
 from slcli.migration.testmonitor.writer import Record, WriteResponse
+from slcli.migration.users.migration_task import migrate_users_task
+from slcli.migration.users.models import UserMigrationSelections
 from slcli.migration.workspace_client import Workspace
 from slcli.migration.workspace_task import discover_workspaces_task, synchronize_workspaces_task
 from slcli.migration.workspaces import (
@@ -47,6 +53,7 @@ from slcli.migration.workspaces import (
     WorkspaceMapping,
     discover_workspaces,
 )
+from tests.migration_servers import SERVERS
 
 # Uses a real Prefect server, so too slow for unit tests.
 pytestmark = pytest.mark.e2e_migration
@@ -67,6 +74,8 @@ class FakeSource:
 def fake_source(monkeypatch: pytest.MonkeyPatch) -> FakeSource:
     """Replace the discovery task bodies; Prefect still persists and caches them."""
     fake = FakeSource()
+    monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", lambda *_args: None)
+    monkeypatch.setattr(migrate_users_task, "fn", lambda *_args: 0)
 
     def workspaces_discovery(
         migration_id: str, source_profile: str, names: Optional[List[str]]
@@ -101,6 +110,8 @@ def fake_source(monkeypatch: pytest.MonkeyPatch) -> FakeSource:
         return FILES_DISCOVERY
 
     monkeypatch.setattr(discover_files_task, "fn", files_discovery)
+    monkeypatch.setattr(discover_assets_task, "fn", lambda *args: AssetDiscovery())
+    monkeypatch.setattr(plan_assets_task, "fn", lambda *args: AssetDiscovery())
 
     return fake
 
@@ -109,16 +120,17 @@ def test_discovery_persists_typed_task_result(
     fake_source: FakeSource, test_prefect_server: str, tmp_path: Path
 ) -> None:
     """The flow returns typed results and persists them in the run's storage."""
-    run = create_migration_run("source", "destination", {"Lab": "Lab"}, tmp_path)
+    run = create_migration_run("source", "destination", {"Lab": "Lab"}, tmp_path, **SERVERS)
 
     discovery = run_discovery(run, "source", "destination", ["Lab"], test_prefect_server)
 
     assert discovery.test_monitor == DISCOVERY
     assert discovery.files == FILES_DISCOVERY
+    assert discovery.assets == AssetDiscovery()
     assert fake_source.calls == [
         {"migration_id": run.migration_id, "profile": "source", "workspaces": ["Lab"]}
     ]
-    assert len(list(run.results_path.iterdir())) == 4
+    assert len(list(run.results_path.iterdir())) == 5
     assert not run.server_home.exists()
 
 
@@ -126,7 +138,7 @@ def test_discovery_is_cached_per_input(
     fake_source: FakeSource, test_prefect_server: str, tmp_path: Path
 ) -> None:
     """Repeating the same inputs reuses the persisted task; new inputs recompute."""
-    run = create_migration_run("source", "destination", None, tmp_path)
+    run = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
 
     first = run_discovery(run, "source", "destination", ["Lab"], test_prefect_server)
     second = run_discovery(run, "source", "destination", ["Lab"], test_prefect_server)
@@ -143,7 +155,7 @@ def test_failed_run_does_not_affect_later_runs(
     fake_source.fail = True
     with pytest.raises(RuntimeError, match="source unavailable"):
         run_discovery(
-            create_migration_run("source", "destination", None, tmp_path),
+            create_migration_run("source", "destination", None, tmp_path, **SERVERS),
             "source",
             "destination",
             None,
@@ -151,7 +163,7 @@ def test_failed_run_does_not_affect_later_runs(
         )
 
     fake_source.fail = False
-    run = create_migration_run("source", "destination", None, tmp_path)
+    run = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
 
     assert (
         run_discovery(run, "source", "destination", None, test_prefect_server).test_monitor
@@ -165,7 +177,7 @@ def test_managed_server_restart_reuses_persisted_discovery(
     fake_source: FakeSource, tmp_path: Path
 ) -> None:
     """A new managed server over the same run restores discovery without recomputing."""
-    run = create_migration_run("source", "destination", None, tmp_path)
+    run = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
 
     with prefect_server(run) as api_url:
         first = run_discovery(run, "source", "destination", None, api_url)
@@ -181,7 +193,7 @@ def test_cached_discovery_does_not_depend_on_server_history(
     fake_source: FakeSource, test_prefect_server: str, tmp_path: Path
 ) -> None:
     """Result storage alone restores a run; any server can serve the next flow."""
-    run = create_migration_run("source", "destination", None, tmp_path)
+    run = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
     first = run_discovery(run, "source", "destination", None, test_prefect_server)
 
     with prefect_server(run) as fresh_server_url:
@@ -191,17 +203,17 @@ def test_cached_discovery_does_not_depend_on_server_history(
     assert len(fake_source.calls) == 1
 
 
-@pytest.mark.parametrize("failing_task", [None, "files", "test-monitor"])
-def test_file_and_test_monitor_migrations_run_concurrently(
+@pytest.mark.parametrize("failing_task", [None, "users", "files", "test-monitor"])
+def test_migrations_run_concurrently(
     fake_source: FakeSource,
     test_prefect_server: str,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     failing_task: Optional[str],
 ) -> None:
-    """Both tasks overlap, and either failure waits for the other task to finish."""
-    barrier = Barrier(2, timeout=30)
-    completed = Event()
+    """All tasks overlap, and failures are propagated."""
+    barrier = Barrier(3, timeout=30)
+    completed = {name: Event() for name in ("users", "files", "test-monitor")}
     mapping = WorkspaceMapping(
         workspaces=(
             MappedWorkspace(
@@ -214,38 +226,74 @@ def test_file_and_test_monitor_migrations_run_concurrently(
     )
     monkeypatch.setattr(synchronize_workspaces_task, "fn", lambda *args: mapping)
 
-    def transfer(*args: Any) -> FileTransfer:
+    def finish(name: str) -> None:
         barrier.wait()
-        if failing_task == "files":
-            raise RuntimeError("files failed")
-        if failing_task == "test-monitor":
+        if failing_task == name:
+            raise RuntimeError(f"{name} failed")
+        if failing_task is not None:
             sleep(0.5)
-        completed.set()
+        completed[name].set()
+
+    def migrate_users(*args: Any) -> int:
+        finish("users")
+        return 0
+
+    def transfer(*args: Any) -> FileTransfer:
+        finish("files")
         return FileTransfer(transferred=1)
 
     def migrate_monitor(*args: Any) -> TestMonitorMigration:
-        barrier.wait()
-        if failing_task == "test-monitor":
-            raise RuntimeError("test-monitor failed")
-        if failing_task == "files":
-            sleep(0.5)
-        completed.set()
+        finish("test-monitor")
         return TestMonitorMigration()
 
+    monkeypatch.setattr(migrate_users_task, "fn", migrate_users)
     monkeypatch.setattr(transfer_files_task, "fn", transfer)
     monkeypatch.setattr(migrate_test_monitor_task, "fn", migrate_monitor)
 
-    run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path)
-    metadata = run.read_metadata()
+    run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path, **SERVERS)
 
     if failing_task is None:
-        outcome = run_migration(run, metadata, test_prefect_server)
+        outcome = run_migration(run, test_prefect_server)
         assert outcome.files == FileTransfer(transferred=1)
         assert outcome.test_monitor == TestMonitorMigration()
+        assert all(event.is_set() for event in completed.values())
     else:
         with pytest.raises(RuntimeError, match=f"{failing_task} failed"):
-            run_migration(run, metadata, test_prefect_server)
-    assert completed.is_set()
+            run_migration(run, test_prefect_server)
+
+
+def test_saved_plan_reviews_and_migrates_users_on_apply(
+    fake_source: FakeSource,
+    test_prefect_server: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Planning does not review users; applying the saved plan migrates the selection."""
+    events: List[str] = []
+    selected = UserMigrationSelections(users=[])
+
+    def review(*args: Any) -> UserMigrationSelections:
+        events.append("review")
+        return selected
+
+    def migrate_users(destination: str, users: UserMigrationSelections) -> int:
+        assert destination == "destination"
+        assert users == selected
+        events.append("users")
+        return 0
+
+    monkeypatch.setattr(synchronize_workspaces_task, "fn", lambda *args: WorkspaceMapping())
+    monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", review)
+    monkeypatch.setattr(migrate_users_task, "fn", migrate_users)
+    monkeypatch.setattr(transfer_files_task, "fn", lambda *args: FileTransfer())
+    monkeypatch.setattr(migrate_test_monitor_task, "fn", lambda *args: TestMonitorMigration())
+    run = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
+
+    finish_plan(run, test_prefect_server)
+    assert events == []
+
+    apply_saved_plan(run, test_prefect_server)
+    assert events == ["review", "users"]
 
 
 def test_file_transfer_resume_skips_files_already_on_destination(
@@ -318,11 +366,10 @@ def test_file_transfer_resume_skips_files_already_on_destination(
     monkeypatch.setattr(
         "slcli.migration.files.transfer_task.FilesClient", lambda connection: Endpoint()
     )
-    run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path)
-    metadata = run.read_metadata()
+    run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path, **SERVERS)
 
     with pytest.raises(click.ClickException, match="1 of 2 files failed"):
-        run_migration(run, metadata, test_prefect_server)
+        run_migration(run, test_prefect_server)
     assert run.read_plan().discovery.files == discovery
     assert uploads == [intended_good]
     assert downloads == ["good", "bad", "bad"]
@@ -332,7 +379,7 @@ def test_file_transfer_resume_skips_files_already_on_destination(
 
     monkeypatch.setattr("slcli.migration.orchestration.run_discovery", unexpected_discovery)
     fail = False
-    resumed = run_migration(run, metadata, test_prefect_server)
+    resumed = run_migration(run, test_prefect_server)
     assert resumed.discovery.files == discovery
     assert resumed.mapping == mapping
     assert resumed.files.transferred == 1
@@ -345,7 +392,7 @@ def test_file_transfer_resume_skips_files_already_on_destination(
         pytest.fail("A completed transfer must load its persisted result")
 
     monkeypatch.setattr("slcli.migration.files.transfer_task.FilesClient", unexpected_client)
-    cached = apply_saved_plan(run, metadata, test_prefect_server)
+    cached = apply_saved_plan(run, test_prefect_server)
     assert cached == resumed
 
 
@@ -461,16 +508,16 @@ def test_result_completion_follows_test_monitor_migration(
         lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
     )
     monkeypatch.setattr("slcli.migration.testmonitor.migration_task.TestMonitorWriter", Writer)
-    run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path)
+    run = create_migration_run("source", "destination", {"Lab": "Destination"}, tmp_path, **SERVERS)
 
     if interrupt_stage is not None:
         with pytest.raises(RuntimeError, match="response lost|file transfer failed"):
-            run_migration(run, run.read_metadata(), test_prefect_server)
+            run_migration(run, test_prefect_server)
         if interrupt_stage == "transfer":
             assert all(record["properties"][STATUS] == COMPLETE for record in records.values())
-    outcome = run_migration(run, run.read_metadata(), test_prefect_server)
+    outcome = run_migration(run, test_prefect_server)
 
     assert all(record["properties"][STATUS] == COMPLETE for record in records.values())
-    resumed = run_migration(run, run.read_metadata(), test_prefect_server)
+    resumed = run_migration(run, test_prefect_server)
     assert resumed == outcome
     assert batch_calls == [0]

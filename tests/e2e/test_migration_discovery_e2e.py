@@ -33,8 +33,9 @@ from slcli.migration.workspace_client import WorkspaceClient
 from slcli.migration.workspaces import discover_workspaces
 from slcli.ssl_trust import inject_os_trust
 from tests.e2e.migration_endpoints import get_or_create_disabled_workspace, get_or_create_workspace
-from tests.e2e.testmonitor_fixture import OwnedTestMonitorResources
+from tests.e2e.testmonitor_fixture import owned_source_test_monitor_resources
 from tests.e2e.workspaces import E2EWorkspace
+from tests.migration_servers import SERVERS
 
 PRIMARY = E2EWorkspace.SOURCE.value
 OTHER = E2EWorkspace.SOURCE_OTHER.value
@@ -87,9 +88,9 @@ def seeded() -> Generator[Seeded, None, None]:
     }
     # Products with no results go to Default only when no source workspace is disabled.
     get_or_create_disabled_workspace(connection, E2EWorkspace.DISABLED_SOURCE)
-    resources = OwnedTestMonitorResources(connection, workspace_ids)
-    resources.clean()
-    try:
+    with owned_source_test_monitor_resources(
+        connection, workspace_ids, owner="migration-e2e-discovery"
+    ) as resources:
         states, spanning, orphan = (f"migration-e2e-{n}" for n in ("states", "spanning", "orphan"))
         states_id, spanning_id, orphan_id = resources.create_products(
             [{"name": part, "partNumber": part} for part in (states, spanning, orphan)], PRIMARY
@@ -111,8 +112,6 @@ def seeded() -> Generator[Seeded, None, None]:
             spanning_newer_result=newer,
             orphan_product=orphan_id,
         )
-    finally:
-        resources.clean()
 
 
 def _discover(
@@ -121,7 +120,7 @@ def _discover(
     """Run the production discovery flow as ``slcli migrate`` would for a new run."""
     profile = seeded.connection.profile_name
     mappings = {name: name for name in workspaces} if workspaces is not None else None
-    run = create_migration_run(profile, profile, mappings, state_root)
+    run = create_migration_run(profile, profile, mappings, state_root, **SERVERS)
     return run_discovery(run, profile, profile, workspaces, prefect_api_url).test_monitor
 
 
@@ -196,9 +195,11 @@ class _FailingWorkspace:
         self._client = client
         self._failing_workspace_id = failing_workspace_id
 
-    def query_products(self) -> Iterable[Product]:
+    def query_products(
+        self, filter_expr: Optional[str] = None, substitutions: Optional[Sequence[str]] = None
+    ) -> Iterable[Product]:
         """Return live products."""
-        return self._client.query_products()
+        return self._client.query_products(filter_expr, substitutions)
 
     def query_results(
         self, filter_expr: Optional[str] = None, substitutions: Optional[Sequence[str]] = None
