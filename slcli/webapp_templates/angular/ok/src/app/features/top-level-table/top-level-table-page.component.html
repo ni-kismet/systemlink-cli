@@ -1,0 +1,45 @@
+<section class="example-page top-level-table" aria-labelledby="top-level-table-title">
+  <ok-fv-sticky-header>
+    <header slot="header" class="top-level-table__header">
+      <h1 id="top-level-table-title" i18n>Top-level table</h1>
+      <p i18n>Demo records only. Changes stay in this page; refresh restores the sample data.</p>
+      <ok-fv-summary-panel role="group" aria-label="Record summary" i18n-aria-label>
+        <ok-fv-summary-panel-tile *ngFor="let tile of tiles"
+          [count]="tile.count" [label]="tile.label" text-position="under"
+          [selected]="workspace === tile.value" (click)="selectWorkspace(tile.value)"
+        ></ok-fv-summary-panel-tile>
+      </ok-fv-summary-panel>
+    </header>
+    <div slot="sticky-header" class="top-level-table__sticky">
+      <ok-fv-summary-panel size="compact" role="group" aria-label="Compact record summary" i18n-aria-label>
+        <ok-fv-summary-panel-tile *ngFor="let tile of tiles"
+          [count]="tile.count" [label]="tile.label" text-position="under"
+          [selected]="workspace === tile.value" (click)="selectWorkspace(tile.value)"
+        ></ok-fv-summary-panel-tile>
+      </ok-fv-summary-panel>
+    </div>
+  </ok-fv-sticky-header>
+  <ok-fv-toolbar aria-label="Record actions" i18n-aria-label>
+    <nimble-button slot="start" appearance="outline" appearance-variant="accent" (click)="add()">
+      <nimble-icon-add slot="start"></nimble-icon-add><ng-container i18n>New record</ng-container>
+    </nimble-button>
+    <ok-fv-search-input slot="end" appearance="underline"
+      aria-label="Search records" placeholder="Search records" i18n-aria-label i18n-placeholder
+      [value]="search" (input)="filter($event)"
+    ></ok-fv-search-input>
+    <nimble-button slot="end" appearance="ghost" content-hidden
+      title="Refresh records" i18n-title (click)="refresh()">
+      <nimble-icon-arrow-rotate-right slot="start"></nimble-icon-arrow-rotate-right>
+      <ng-container i18n>Refresh records</ng-container>
+    </nimble-button>
+  </ok-fv-toolbar>
+  <nimble-banner *ngIf="error" [open]="true" severity="error" role="alert">{{ error }}</nimble-banner>
+  <p *ngIf="visible.length === 0" role="status" i18n>No records match the search.</p>
+  <span class="visually-hidden" role="status">{{ message }}</span>
+  <nimble-table id-field-name="id" aria-label="Demo records" i18n-aria-label>
+    <nimble-table-column-text field-name="name" i18n>Name</nimble-table-column-text>
+    <nimble-table-column-text field-name="createdBy" i18n>Created by</nimble-table-column-text>
+    <nimble-table-column-text field-name="workspace" i18n>Workspace</nimble-table-column-text>
+    <nimble-table-column-date-text field-name="updated" i18n>Updated</nimble-table-column-date-text>
+  </nimble-table>
+</section>

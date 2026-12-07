@@ -1,0 +1,12 @@
+.shell {
+  min-height: 100vh;
+  padding: var(--ni-nimble-large-padding);
+  background: var(--app-background);
+}
+
+nav {
+  display: flex;
+  align-items: center;
+  gap: var(--ni-nimble-large-padding);
+  flex-wrap: wrap;
+}

@@ -83,6 +83,48 @@ def test_verify_runtime_localized_build_uses_normalized_angular_output_path(
     smoke_test_webapp._verify_runtime_localized_build(tmp_path, display_name)
 
 
+@pytest.mark.parametrize("toolchain", ["vite", "vite-plus"])
+def test_smoke_test_react_runs_generated_tests_and_static_build_verification(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, toolchain: str
+) -> None:
+    commands: list[list[str]] = []
+    verified: list[Path] = []
+    monkeypatch.setattr(
+        smoke_test_webapp,
+        "_run_command",
+        lambda command, cwd=None: commands.append(list(command)),
+    )
+    monkeypatch.setattr(smoke_test_webapp, "_verify_react_build", verified.append)
+    smoke_test_webapp.smoke_test_webapp(tmp_path, "react-smoke", "react", toolchain)
+    assert commands[0][-4:] == ["--framework", "react", "--toolchain", toolchain]
+    assert commands[1:] == [
+        ["npm", "install"],
+        ["npm", "test"],
+        ["npm", "run", "sbom"],
+        ["npm", "run", "build"],
+    ]
+    assert verified == [tmp_path]
+
+
+@pytest.mark.parametrize("asset_path", ["./assets/main.js", "/assets/main.js", "./missing.js"])
+def test_verify_react_build_checks_asset_references(tmp_path: Path, asset_path: str) -> None:
+    (tmp_path / "package.json").write_text('{"name":"react-app"}', encoding="utf-8")
+    output_dir = tmp_path / "dist/react-app"
+    assets = output_dir / "assets"
+    assets.mkdir(parents=True)
+    (assets / "main.js").write_text("import('./lazy.js')", encoding="utf-8")
+    (assets / "lazy.js").write_text("export default 1", encoding="utf-8")
+    (output_dir / "index.html").write_text(
+        f'<html><script type="module" src="{asset_path}"></script></html>',
+        encoding="utf-8",
+    )
+    if asset_path == "./assets/main.js":
+        smoke_test_webapp._verify_react_build(tmp_path)
+    else:
+        with pytest.raises(RuntimeError, match="invalid asset reference"):
+            smoke_test_webapp._verify_react_build(tmp_path)
+
+
 def test_verify_runtime_localized_build_fails_when_catalog_string_is_missing(
     tmp_path: Path,
 ) -> None:

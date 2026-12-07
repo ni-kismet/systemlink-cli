@@ -1,4 +1,4 @@
-"""Hosted Angular webapp bootstrap commands and template generation helpers."""
+"""Hosted webapp bootstrap commands and template generation helpers."""
 
 import re
 import shutil
@@ -18,14 +18,26 @@ from .utils import (
     save_json_file,
 )
 
-_WEBAPP_FRAMEWORK_CHOICES = ("angular",)
-_WEBAPP_TEMPLATE_CHOICES = ("blank", "dashboard", "list-detail", "admin")
+_WEBAPP_FRAMEWORK_CHOICES = ("angular", "react")
+_WEBAPP_TOOLCHAIN_CHOICES = ("angular-cli", "vite", "vite-plus")
 _WEBAPP_FEATURE_PACK_CHOICES = ("nimble", "spright", "clients", "ok")
 _WEBAPP_ROUTING_CHOICES = ("hash", "path")
 _WEBAPP_AUTH_CHOICES = ("same-origin", "api-key")
 _WEBAPP_THEME_SYNC_CHOICES = ("auto", "off")
 _WEBAPP_DEFAULT_FEATURE_PACKS = "nimble,clients,ok"
 _WEBAPP_SUPPORTED_ANGULAR_MAJOR = "20"
+_WEBAPP_REACT_VERSIONS = {
+    "react": "^19.3.1",
+    "router": "^1.170.46",
+    "nimbleReact": "~0.18.3",
+    "nimbleComponents": "~35.17.3",
+    "litReact": "^1.0.8",
+    "okComponents": "~1.20.0",
+    "charts": "^1.5.0",
+    "vite": "~8.3.8",
+    "vitePlus": "1.6.0",
+    "vitest": "5.1.0",
+}
 _WEBAPP_VERSION_MANIFEST: Dict[str, Dict[str, str]] = {
     "20": {
         "angular": "^20.3.29",
@@ -34,9 +46,13 @@ _WEBAPP_VERSION_MANIFEST: Dict[str, Dict[str, str]] = {
         "rxjs": "~7.8.2",
         "tslib": "^2.8.1",
         "angularBuild": "^20.3.34",
-        "cyclonedxNpm": "~6.0.1",
+        "cyclonedxNpm": "~7.0.1",
+        "ajv": "^8.20.0",
+        "ajvFormats": "^3.0.1",
+        "ajvFormatsDraft2019": "^1.6.1",
         "nimbleAngular": "~33.5.0",
-        "nimbleComponents": "~35.12.7",
+        "nimbleComponents": "~35.17.3",
+        "okComponents": "~1.20.0",
         "okAngular": "2.5.4",
         "unitFormat": "^1.0.5",
         "systemlinkClients": "3.0.2",
@@ -44,102 +60,6 @@ _WEBAPP_VERSION_MANIFEST: Dict[str, Dict[str, str]] = {
         "nodeEngine": ">=24",
     }
 }
-_WEBAPP_TEMPLATE_PROFILES: Dict[str, Dict[str, Any]] = {
-    "blank": {
-        "source_template": "blank",
-        "tabs": [
-            {"id": "overview", "label": "Overview", "route": "/"},
-            {"id": "datasets", "label": "Data Table", "route": "/datasets"},
-            {"id": "assets", "label": "Drawer Detail", "route": "/assets"},
-            {"id": "master-detail", "label": "Master Detail", "route": "/master-detail"},
-            {"id": "operations", "label": "Operations", "route": "/operations"},
-            {"id": "settings", "label": "Settings", "route": "/settings"},
-        ],
-        "pattern_summary": "six Nimble-based layout patterns ready to replace with real SystemLink resource calls",
-        "patterns": [
-            "Route-level navigation with Nimble anchor tabs",
-            "Search-first Nimble table toolbar with concise Search <items> copy",
-            "Drawer-based detail inspection from a primary dataset",
-            "Master/detail split pane with read-only detail fields until edit mode",
-            "Split operations workspace with manual refresh and a confirm dialog",
-            "Grouped settings form with theme-aware sections and readonly hosted facts",
-        ],
-        "readme_patterns": [
-            "Route-level navigation with Nimble anchor tabs",
-            "Search-first Nimble table toolbar with concise Search <items> copy",
-            "Drawer-based detail inspection from a primary dataset",
-            "Master/detail split pane with read-only detail fields until edit mode",
-            "Split operations workspace with manual refresh and a confirm dialog",
-            "Grouped settings form with theme-aware sections and readonly hosted facts",
-        ],
-        "readiness_message": "This starter keeps hosted routing, Nimble tokens, and sample control text aligned to current Stratus guidance.",
-    },
-    "dashboard": {
-        "source_template": "blank",
-        "tabs": [
-            {"id": "overview", "label": "Overview", "route": "/"},
-            {"id": "datasets", "label": "Data Table", "route": "/datasets"},
-            {"id": "assets", "label": "Drawer Detail", "route": "/assets"},
-        ],
-        "pattern_summary": "three dashboard-oriented starter routes ready for metrics, tables, and record drill-down",
-        "patterns": [
-            "Route-level navigation with Nimble anchor tabs",
-            "Search-first Nimble table toolbar with concise Search <items> copy",
-            "Drawer-based detail inspection from a primary dataset",
-        ],
-        "readme_patterns": [
-            "Route-level navigation with Nimble anchor tabs",
-            "Search-first Nimble table toolbar with concise Search <items> copy",
-            "Drawer-based detail inspection from a primary dataset",
-        ],
-        "readiness_message": "This dashboard starter keeps hosted routing, Nimble tokens, and table-first control text aligned to current Stratus guidance.",
-    },
-    "list-detail": {
-        "source_template": "blank",
-        "tabs": [
-            {"id": "overview", "label": "Overview", "route": "/"},
-            {"id": "assets", "label": "Drawer Detail", "route": "/assets"},
-            {"id": "master-detail", "label": "Master Detail", "route": "/master-detail"},
-        ],
-        "pattern_summary": "three list-and-detail starter routes ready for inspection, selection, and edit workflows",
-        "patterns": [
-            "Route-level navigation with Nimble anchor tabs",
-            "Drawer-based detail inspection from a primary dataset",
-            "Master/detail split pane with read-only detail fields until edit mode",
-        ],
-        "readme_patterns": [
-            "Route-level navigation with Nimble anchor tabs",
-            "Drawer-based detail inspection from a primary dataset",
-            "Master/detail split pane with read-only detail fields until edit mode",
-        ],
-        "readiness_message": "This list-detail starter keeps hosted routing, Nimble tokens, and record-inspection flows aligned to current Stratus guidance.",
-    },
-    "admin": {
-        "source_template": "blank",
-        "tabs": [
-            {"id": "overview", "label": "Overview", "route": "/"},
-            {"id": "operations", "label": "Operations", "route": "/operations"},
-            {"id": "settings", "label": "Settings", "route": "/settings"},
-        ],
-        "pattern_summary": "three admin-focused starter routes ready for queue management and configuration workflows",
-        "patterns": [
-            "Route-level navigation with Nimble anchor tabs",
-            "Split operations workspace with manual refresh and a confirm dialog",
-            "Grouped settings form with theme-aware sections and readonly hosted facts",
-        ],
-        "readme_patterns": [
-            "Route-level navigation with Nimble anchor tabs",
-            "Split operations workspace with manual refresh and a confirm dialog",
-            "Grouped settings form with theme-aware sections and readonly hosted facts",
-        ],
-        "readiness_message": "This admin starter keeps hosted routing, Nimble tokens, and configuration-first workflows aligned to current Stratus guidance.",
-    },
-}
-
-
-def _webapp_template_profile(template: str) -> Dict[str, Any]:
-    """Return the generation profile for a named template."""
-    return _WEBAPP_TEMPLATE_PROFILES[template]
 
 
 def _webapp_templates_dir_candidates() -> List[Path]:
@@ -157,19 +77,14 @@ def _webapp_templates_dir_candidates() -> List[Path]:
     return candidates
 
 
-def _resolve_webapp_template_directory(framework: str, template: str) -> Path:
+def _resolve_webapp_template_directory(framework: str) -> Path:
     """Resolve a bundled webapp template directory from the current install layout."""
-    source_template = _webapp_template_profile(template)["source_template"]
     for candidate_root in _webapp_templates_dir_candidates():
-        candidate = candidate_root / framework / source_template
+        candidate = candidate_root / framework / "base"
         if candidate.exists() and (candidate / "package.json").exists():
             return candidate
 
-    raise FileNotFoundError(
-        "Bundled webapp template not found for framework "
-        f"'{framework}', selected template '{template}', and source template "
-        f"'{source_template}'."
-    )
+    raise FileNotFoundError(f"Bundled webapp template not found for framework '{framework}'.")
 
 
 def _slugify_webapp_name(value: str) -> str:
@@ -185,7 +100,7 @@ def _default_publish_name(app_name: str) -> str:
     return rendered or "SystemLink WebApp"
 
 
-def _parse_feature_pack_selection(selection: str) -> List[str]:
+def _parse_feature_pack_selection(selection: str, framework: str = "angular") -> List[str]:
     """Parse and validate the requested feature packs."""
     requested = [item.strip().lower() for item in selection.split(",") if item.strip()]
     if not requested:
@@ -204,7 +119,7 @@ def _parse_feature_pack_selection(selection: str) -> List[str]:
     unique_requested = list(dict.fromkeys(requested))
     if "nimble" not in unique_requested:
         click.echo(
-            "✗ Angular webapp templates require the 'nimble' feature pack in --with.",
+            f"✗ {framework.capitalize()} webapp templates require the 'nimble' feature pack in --with.",
             err=True,
         )
         sys.exit(ExitCodes.INVALID_INPUT)
@@ -298,243 +213,6 @@ def _write_rendered_template_tree(
         target_path.write_text(rendered_text, encoding="utf-8")
 
 
-def _build_webapp_routing_module(template: str, routing_mode: str) -> str:
-    """Render app-routing.module.ts for the selected template."""
-    tabs = _webapp_template_profile(template)["tabs"]
-    import_map = {
-        "/": "HomePageComponent",
-        "/datasets": "DatasetsPageComponent",
-        "/assets": "AssetsPageComponent",
-        "/master-detail": "MasterDetailPageComponent",
-        "/operations": "OperationsPageComponent",
-        "/settings": "SettingsPageComponent",
-    }
-    file_map = {
-        "/": "./features/home/home-page.component",
-        "/datasets": "./features/datasets/datasets-page.component",
-        "/assets": "./features/assets/assets-page.component",
-        "/master-detail": "./features/master-detail/master-detail-page.component",
-        "/operations": "./features/operations/operations-page.component",
-        "/settings": "./features/settings/settings-page.component",
-    }
-
-    imports = [
-        "import { NgModule } from '@angular/core';",
-        "import { RouterModule, Routes } from '@angular/router';",
-        "",
-    ]
-    for tab in tabs:
-        route = tab["route"]
-        component_name = import_map[route]
-        imports.append(f"import {{ {component_name} }} from '{file_map[route]}';")
-
-    route_entries: List[str] = []
-    for tab in tabs:
-        path_value = "" if tab["route"] == "/" else tab["route"].lstrip("/")
-        component_name = import_map[tab["route"]]
-        route_entries.extend(
-            [
-                "  {",
-                f"    path: '{path_value}',",
-                f"    component: {component_name},",
-                "  },",
-            ]
-        )
-
-    lines = imports + [
-        "",
-        "const routes: Routes = [",
-        *route_entries,
-        "];",
-        "",
-        "@NgModule({",
-        f"  imports: [RouterModule.forRoot(routes, {{ useHash: {'true' if routing_mode == 'hash' else 'false'} }})],",
-        "  exports: [RouterModule],",
-        "})",
-        "export class AppRoutingModule {}",
-        "",
-    ]
-    return "\n".join(lines)
-
-
-def _localize_typescript_literal(value: str) -> str:
-    """Return a TypeScript `$localize` template literal for a fixed message."""
-    escaped = value.replace("\\", "\\\\").replace("`", "\\`").replace("${", "\\${")
-    return f"$localize`{escaped}`"
-
-
-def _build_webapp_shell_component(template: str) -> str:
-    """Render the app shell tabs for the selected template."""
-    tab_lines = [
-        f"    {{ id: '{tab['id']}', label: {_localize_typescript_literal(tab['label'])}, route: '{tab['route']}' }},"
-        for tab in _webapp_template_profile(template)["tabs"]
-    ]
-
-    return "\n".join(
-        [
-            "import { CommonModule } from '@angular/common';",
-            "import { Component } from '@angular/core';",
-            "import { NavigationEnd, Router, RouterModule } from '@angular/router';",
-            "",
-            "import { NimbleAnchorTabModule, NimbleAnchorTabsModule } from '@ni/nimble-angular';",
-            "import { filter } from 'rxjs';",
-            "",
-            "interface ShellTab {",
-            "  id: string;",
-            "  label: string;",
-            "  route: string;",
-            "}",
-            "",
-            "@Component({",
-            "  selector: 'sl-app-shell',",
-            "  standalone: true,",
-            "  imports: [",
-            "    CommonModule,",
-            "    RouterModule,",
-            "    NimbleAnchorTabsModule,",
-            "    NimbleAnchorTabModule,",
-            "  ],",
-            "  templateUrl: './app-shell.component.html',",
-            "  styleUrl: './app-shell.component.scss',",
-            "})",
-            "export class AppShellComponent {",
-            "  readonly tabs: readonly ShellTab[] = [",
-            *tab_lines,
-            "  ];",
-            "",
-            "  activeTabId = 'overview';",
-            "",
-            "  constructor(router: Router) {",
-            "    this.updateActiveTab(router.url);",
-            "    router.events",
-            "      .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))",
-            "      .subscribe((event: NavigationEnd) => {",
-            "        this.updateActiveTab(event.urlAfterRedirects);",
-            "      });",
-            "  }",
-            "",
-            "  private updateActiveTab(url: string): void {",
-            "    const path = url.split('?')[0] || '/';",
-            "    const active = this.tabs.find((tab: ShellTab) => {",
-            "      if (tab.route === '/') {",
-            "        return path === '/';",
-            "      }",
-            "",
-            "      return path === tab.route || path.startsWith(`${tab.route}/`);",
-            "    });",
-            "",
-            "    this.activeTabId = active?.id ?? 'overview';",
-            "  }",
-            "}",
-            "",
-        ]
-    )
-
-
-def _build_webapp_app_module(enable_ok_feature: bool) -> str:
-    """Render app.module.ts for the selected feature-pack set."""
-    ok_imports = []
-    ok_modules = []
-    if enable_ok_feature:
-        ok_imports = [
-            "import { OkFvMasterDetailListItemModule } from '@ni/ok-angular/fv/master-detail-list-item';",
-            "import { OkFvMasterDetailListModule } from '@ni/ok-angular/fv/master-detail-list';",
-        ]
-        ok_modules = [
-            "    OkFvMasterDetailListModule,",
-            "    OkFvMasterDetailListItemModule,",
-        ]
-
-    lines = [
-        "import { APP_BASE_HREF, CommonModule } from '@angular/common';",
-        "import { NgModule } from '@angular/core';",
-        "import { FormsModule } from '@angular/forms';",
-        "",
-        "import {",
-        "  NimbleAnchorTabModule,",
-        "  NimbleAnchorTabsModule,",
-        "  NimbleBannerModule,",
-        "  NimbleButtonModule,",
-        "  NimbleCheckboxModule,",
-        "  NimbleDialogModule,",
-        "  NimbleDrawerModule,",
-        "  NimbleListOptionModule,",
-        "  NimbleSelectModule,",
-        "  NimbleSpinnerModule,",
-        "  NimbleSwitchModule,",
-        "  NimbleTextAreaModule,",
-        "  NimbleTextFieldModule,",
-        "  NimbleThemeProviderModule,",
-        "} from '@ni/nimble-angular';",
-        "import { NimbleChipModule } from '@ni/nimble-angular/chip';",
-        "import { NimbleLabelProviderCoreModule } from '@ni/nimble-angular/label-provider/core';",
-        "import { NimbleTableModule } from '@ni/nimble-angular/table';",
-        "import { NimbleTableColumnDateTextModule } from '@ni/nimble-angular/table-column/date-text';",
-        "import { NimbleTableColumnTextModule } from '@ni/nimble-angular/table-column/text';",
-    ]
-    if ok_imports:
-        lines.extend([*ok_imports])
-
-    lines.extend(
-        [
-            "",
-            "import { AppRoutingModule } from './app-routing.module';",
-            "import { AssetsPageComponent } from './features/assets/assets-page.component';",
-            "import { DatasetsPageComponent } from './features/datasets/datasets-page.component';",
-            "import { HomePageComponent } from './features/home/home-page.component';",
-            "import { MasterDetailPageComponent } from './features/master-detail/master-detail-page.component';",
-            "import { OperationsPageComponent } from './features/operations/operations-page.component';",
-            "import { SettingsPageComponent } from './features/settings/settings-page.component';",
-            "import { EmptyStateComponent } from './shared/components/empty-state.component';",
-            "import { ErrorBannerComponent } from './shared/components/error-banner.component';",
-            "import { LoadingStateComponent } from './shared/components/loading-state.component';",
-            "",
-            "@NgModule({",
-            "  declarations: [",
-            "    HomePageComponent,",
-            "    DatasetsPageComponent,",
-            "    AssetsPageComponent,",
-            "    MasterDetailPageComponent,",
-            "    OperationsPageComponent,",
-            "    SettingsPageComponent,",
-            "    LoadingStateComponent,",
-            "    ErrorBannerComponent,",
-            "    EmptyStateComponent,",
-            "  ],",
-            "  imports: [",
-            "    CommonModule,",
-            "    FormsModule,",
-            "    AppRoutingModule,",
-            "    NimbleThemeProviderModule,",
-            "    NimbleLabelProviderCoreModule,",
-            "    NimbleAnchorTabsModule,",
-            "    NimbleAnchorTabModule,",
-            "    NimbleBannerModule,",
-            "    NimbleButtonModule,",
-            "    NimbleCheckboxModule,",
-            "    NimbleChipModule,",
-            "    NimbleDialogModule,",
-            "    NimbleDrawerModule,",
-            "    NimbleListOptionModule,",
-            "    NimbleSelectModule,",
-            "    NimbleSpinnerModule,",
-            "    NimbleSwitchModule,",
-            "    NimbleTextAreaModule,",
-            "    NimbleTextFieldModule,",
-            "    NimbleTableModule,",
-            "    NimbleTableColumnDateTextModule,",
-            "    NimbleTableColumnTextModule,",
-            *ok_modules,
-            "  ],",
-            "  providers: [{ provide: APP_BASE_HREF, useValue: '/' }],",
-            "})",
-            "export class AppModule {}",
-            "",
-        ]
-    )
-    return "\n".join(lines)
-
-
 def _build_master_detail_page_template(enable_ok_feature: bool) -> str:
     """Render master-detail-page.component.html for the selected feature-pack set."""
     list_markup = """
@@ -545,9 +223,9 @@ def _build_master_detail_page_template(enable_ok_feature: bool) -> str:
                 (change)=\"onSelectionChange($event)\"
             >
                 <ok-fv-master-detail-list-item
-                    *ngFor=\"let device of filteredDevices\"
+                    *ngFor=\"let device of devices\"
                     [attr.title-text]=\"device.name\"
-                    [attr.subtitle]=\"device.summary\"
+                    [attr.subtitle]=\"device.model + ' · ' + device.location\"
                     [attr.value]=\"device.id\"
                     [attr.status-color]=\"device.statusColor || null\"
                     [attr.status-label]=\"device.statusLabel || null\"
@@ -565,8 +243,8 @@ def _build_master_detail_page_template(enable_ok_feature: bool) -> str:
                 [(ngModel)]=\"selectedDeviceId\"
                 (ngModelChange)=\"onSelectedDeviceIdChange()\"
             >
-                <nimble-list-option *ngFor=\"let device of filteredDevices\" [value]=\"device.id\">
-                    {{ device.name }} · {{ device.summary }}
+                <nimble-list-option *ngFor=\"let device of devices\" [value]=\"device.id\">
+                    {{ device.name }} · {{ device.model }} · {{ device.location }}
                 </nimble-list-option>
             </nimble-select>
 """.rstrip()
@@ -598,16 +276,6 @@ def _build_master_detail_page_template(enable_ok_feature: bool) -> str:
 
     <div class=\"master-detail__workspace\">
         <aside class=\"master-detail__master\">
-            <nimble-text-field
-                class=\"master-detail__filter\"
-                [(ngModel)]=\"filterTerm\"
-                placeholder=\"Search devices\"
-                i18n-placeholder
-                (ngModelChange)=\"applyFilter()\"
-            >
-                <ng-container i18n>Filter devices</ng-container>
-            </nimble-text-field>
-
 """
         + list_markup
         + """
@@ -683,259 +351,6 @@ def _build_master_detail_page_template(enable_ok_feature: bool) -> str:
     )
 
 
-def _localized_typescript_list(values: List[str]) -> str:
-    """Return a comma-separated list of localized TypeScript messages."""
-    return ",\n        ".join(_localize_typescript_literal(value) for value in values)
-
-
-def _build_webapp_home_data_service(template: str) -> str:
-    """Render the home data service for the selected template."""
-    profile = _webapp_template_profile(template)
-    patterns = _localized_typescript_list(profile["patterns"])
-    return "\n".join(
-        [
-            "import { Injectable } from '@angular/core';",
-            "",
-            "import { SystemLinkContextService } from './systemlink-context.service';",
-            "",
-            "export interface HomeMetric {",
-            "  label: string;",
-            "  value: string;",
-            "  detail: string;",
-            "  tone: 'info' | 'success' | 'warning';",
-            "}",
-            "",
-            "export interface HomePageModel {",
-            "  metrics: HomeMetric[];",
-            "  patterns: string[];",
-            "  nextSteps: string[];",
-            "  readinessMessage: string;",
-            "}",
-            "",
-            "@Injectable({ providedIn: 'root' })",
-            "export class WebappHomeDataService {",
-            "  constructor(private readonly context: SystemLinkContextService) {}",
-            "",
-            "  async load(): Promise<HomePageModel> {",
-            "    return {",
-            "      metrics: [",
-            "        {",
-            "          label: $localize`Hosted origin`,",
-            "          value: this.context.origin,",
-            "          detail: $localize`Root future SDK clients and direct fetch calls here.`,",
-            "          tone: 'info',",
-            "        },",
-            "        {",
-            "          label: $localize`Auth mode`,",
-            "          value: this.context.authMode,",
-            "          detail: $localize`Swap with --auth when you need API-key-driven development flows.`,",
-            "          tone: 'warning',",
-            "        },",
-            "        {",
-            "          label: $localize`Workspace`,",
-            "          value: this.context.workspaceName,",
-            "          detail: $localize`Publishing help text and starter docs are already aligned to this workspace.`,",
-            "          tone: 'success',",
-            "        },",
-            "      ],",
-            "      patterns: [",
-            f"        {patterns},",
-            "      ],",
-            "      nextSteps: [",
-            "        $localize`Replace one sample page with a real SystemLink query before adding more routes.`,",
-            "        $localize`Use Nimble buttons for actions and Nimble anchors or route tabs for navigation.`,",
-            "        $localize`Preserve hosted query parameters if you later add cross-app breadcrumbs.`,",
-            "      ],",
-            f"      readinessMessage: {_localize_typescript_literal(profile['readiness_message'])},",
-            "    };",
-            "  }",
-            "}",
-            "",
-        ]
-    )
-
-
-def _build_webapp_readme(
-    template: str,
-    publish_name: str,
-    app_name: str,
-    routing_mode: str,
-    publish_command: str,
-    workspace_name: str,
-    auth_mode: str,
-) -> str:
-    """Render README.md for the selected template."""
-    profile = _webapp_template_profile(template)
-    routed_features = [tab["route"].lstrip("/") or "home" for tab in profile["tabs"]]
-    readme_patterns = "\n".join(f"- {item}" for item in profile["readme_patterns"])
-    return f"""# {publish_name}
-
-This app was generated by `slcli webapp new {app_name}` as a hosted Angular 20 starter for SystemLink.
-
-## What You Start With
-
-- Node.js 24+ declared in `package.json#engines`
-- Angular 20 with standalone root bootstrap and NgModule-managed feature declarations
-- `@ni/nimble-angular` wired into the standalone root plus `AppModule`
-- `nimble-theme-provider` at the application root
-- `APP_BASE_HREF` provided without a `<base>` tag in `src/index.html`
-- `useHash: {'true' if routing_mode == 'hash' else 'false'}` routing for hosted navigation
-- Angular `i18n` and `$localize` support with `en-US` as the source locale
-- `npm run i18n:extract` configured to write the English fallback catalog
-- Runtime localization using the active SystemLink language preference
-- Runtime translation catalogs for German, English, Spanish, French, Japanese, Korean, and Chinese
-- `@angular/localize/init` configured in the build polyfill path
-- Nimble fonts imported in `src/styles.scss`
-- modern Angular application builders configured for the hosted scaffold
-- CycloneDX npm generator for a runtime dependency SBOM
-- initial bundle warning budget tuned for the included starter shell
-- shared loading, error, and empty states
-- SystemLink context and theme sync services under `src/app/core/systemlink/`
-- `nimble-theme-provider` and live SystemLink shell theme synchronization enabled by default
-- {profile['pattern_summary']}
-
-## Enabled Starter Routes
-
-{', '.join(routed_features)}
-
-## Local Development
-
-```bash
-npm install
-npm run sbom
-npm run build
-```
-
-`npm run sbom` writes a runtime-only CycloneDX document to the project-root
-`sbom.cdx.json`, outside `dist/`. Development-marked packages are removed after
-CycloneDX generation. The `webapp new` command runs it automatically after installing dependencies. Use
-`--skip-install` when you want to generate files without installing dependencies
-or creating the SBOM yet.
-
-The generated scaffold intentionally omits a default test runner setup so `npm install`
-does not pull in the deprecated Karma/Jasmine stack. Add your preferred test tooling when
-you start writing app-specific tests. Include `@angular/localize/init` in the test
-polyfill path when you add that tooling.
-
-## Localization
-
-The source locale is `en-US`. Sample UI copy is marked with Angular `i18n` in
-templates and `$localize` in TypeScript. Run `npm run i18n:extract` after adding
-or changing user-facing text to regenerate the complete English fallback
-catalog in `src/locale/messages.en.json`. Add translated message IDs to the
-runtime catalogs in `src/locale/messages.<language>.json`; the selected locale
-catalog overrides matching English entries, while untranslated copy falls
-back to English without runtime warnings. The starter reads the SystemLink
-preference from `localStorage.language` when the iframe loads, with the legacy
-`skyline-api-languages` preference and browser language as fallbacks. It
-supports `de`, `en`, `es`, `fr`, `ja`, `ko`, and `zh`. Angular translations and
-locale data load before app modules are imported through `loadTranslations()`,
-and the resolved language sets `LOCALE_ID` and the iframe document's `lang`.
-The SystemLink shell reloads the iframe when the user changes the profile
-language, so the next bootstrap applies the new translations and date/number
-formats.
-The Home localization preview has translations for all supported non-English
-languages; other starter copy remains in English until you add translations.
-
-## Theming
-
-The app is wrapped in a root `nimble-theme-provider`. By default,
-`ThemeSyncService` observes the SystemLink shell theme and updates the app for
-`light`, `dark`, and `color` themes. Use Nimble design tokens for custom styles
-and keep theme aliases on the provider. For standalone previews, the
-`?theme=light`, `?theme=dark`, and `?theme=color` query values can select a
-theme. The `webapp new --theme-sync` option can disable automatic shell
-synchronization when needed.
-
-## Publish To SystemLink
-
-```bash
-{publish_command}
-```
-
-Current workspace default: `{workspace_name or 'Default'}`
-
-## Hosted Validation Notes
-
-- Keep `APP_BASE_HREF` in `src/app/app.module.ts`
-- Keep `useHash: {'true' if routing_mode == 'hash' else 'false'}` in `src/app/app-routing.module.ts`
-- Do not add a `<base>` tag to `src/index.html`
-- Keep `inlineCritical: false` in `angular.json`
-- Use `window.location.origin` when adding more SystemLink service clients
-
-## Sample Service Wiring
-
-The generated `SystemLinkContextService` centralizes:
-
-- the hosted origin (`window.location.origin`)
-- auth mode (`{auth_mode}`)
-- request defaults for same-origin cookies or API-key headers
-
-## Included Patterns
-
-{readme_patterns}
-
-## Pattern Guardrails
-
-- Use Nimble tokens for custom fonts and colors. Import Nimble fonts once in `src/styles.scss`, then derive any custom styling from token-backed CSS variables.
-- Use `nimble-button` for actions and Nimble anchors or route tabs for navigation. Do not style regular buttons to imitate Nimble buttons.
-- Use concise `Search <items>` placeholders for toolbar text filters, and prefer `readonly` over `disabled` for non-editable text content.
-- Add refresh controls only to views with data that changes outside the current session. Static overview and settings routes should stay manual.
-- If you add breadcrumbs for cross-app navigation, preserve their hierarchy through query parameters instead of rewriting breadcrumb state during same-app tab switches.
-
-Use these routes as starting points and replace one of them with a real SystemLink resource flow before broadening the app shell.
-"""
-
-
-def _apply_selected_webapp_template(
-    target_dir: Path,
-    template: str,
-    app_name: str,
-    publish_name: str,
-    workspace_name: str,
-    routing_mode: str,
-    auth_mode: str,
-    feature_packs: List[str],
-) -> None:
-    """Rewrite the generated starter entrypoints for the selected template."""
-    app_dir = target_dir / "src" / "app"
-    enable_ok_feature = "ok" in feature_packs
-    (app_dir / "app.module.ts").write_text(
-        _build_webapp_app_module(enable_ok_feature),
-        encoding="utf-8",
-    )
-    (app_dir / "app-routing.module.ts").write_text(
-        _build_webapp_routing_module(template, routing_mode),
-        encoding="utf-8",
-    )
-    (app_dir / "core" / "layout" / "app-shell.component.ts").write_text(
-        _build_webapp_shell_component(template),
-        encoding="utf-8",
-    )
-    (app_dir / "core" / "systemlink" / "webapp-home-data.service.ts").write_text(
-        _build_webapp_home_data_service(template),
-        encoding="utf-8",
-    )
-    (app_dir / "features" / "master-detail" / "master-detail-page.component.html").write_text(
-        _build_master_detail_page_template(enable_ok_feature),
-        encoding="utf-8",
-    )
-    (target_dir / "README.md").write_text(
-        _build_webapp_readme(
-            template=template,
-            publish_name=publish_name,
-            app_name=app_name,
-            routing_mode=routing_mode,
-            publish_command=_publish_command_for_directory(
-                _slugify_webapp_name(app_name), publish_name, workspace_name
-            ),
-            workspace_name=workspace_name,
-            auth_mode=auth_mode,
-        ),
-        encoding="utf-8",
-    )
-
-
 def _base_angular_dependencies(angular_major: str) -> Dict[str, str]:
     """Return the Angular runtime dependency set for a generated app."""
     manifest = _WEBAPP_VERSION_MANIFEST[angular_major]
@@ -963,6 +378,9 @@ def _base_angular_dev_dependencies(angular_major: str) -> Dict[str, str]:
         "@angular/compiler-cli": angular_version,
         "@angular/localize": angular_version,
         "@cyclonedx/cyclonedx-npm": manifest["cyclonedxNpm"],
+        "ajv": manifest["ajv"],
+        "ajv-formats": manifest["ajvFormats"],
+        "ajv-formats-draft2019": manifest["ajvFormatsDraft2019"],
         "typescript": manifest["typescript"],
     }
 
@@ -985,6 +403,8 @@ def _feature_pack_dependencies(feature_packs: List[str], angular_major: str) -> 
         dependencies["@ni/spright-angular"] = manifest["sprightAngular"]
     if "ok" in feature_packs:
         dependencies["@ni/ok-angular"] = manifest["okAngular"]
+        dependencies["@ni/ok-components"] = manifest["okComponents"]
+        dependencies["@tanstack/charts"] = _WEBAPP_REACT_VERSIONS["charts"]
     return dependencies
 
 
@@ -1016,7 +436,7 @@ def _customize_generated_package_json(
         "sbom": (
             "cyclonedx-npm --omit dev --output-format JSON "
             "--output-file sbom.cdx.json --validate --output-reproducible "
-            "&& node scripts/filter-sbom.js sbom.cdx.json"
+            "&& node scripts/filter-sbom.cjs sbom.cdx.json"
         ),
         "publish:webapp": _publish_command_for_directory(
             project_name, publish_name, workspace_name
@@ -1042,7 +462,9 @@ def _render_plugin_manager_icon(publish_name: str) -> str:
     )
 
 
-def _initialize_plugin_manager_files(directory: Path, project_name: str, publish_name: str) -> None:
+def _initialize_plugin_manager_files(
+    directory: Path, project_name: str, publish_name: str, framework: str = "angular"
+) -> None:
     """Generate Plugin Manager starter files for a new webapp."""
     icon_path = directory / "icon.svg"
     icon_path.write_text(_render_plugin_manager_icon(publish_name), encoding="utf-8")
@@ -1051,19 +473,22 @@ def _initialize_plugin_manager_files(directory: Path, project_name: str, publish
         "package": project_name,
         "version": "0.1.0",
         "displayName": publish_name,
-        "description": f"{publish_name} hosted Angular webapp for SystemLink.",
+        "description": f"{publish_name} hosted {framework.capitalize()} webapp for SystemLink.",
         "section": "Web Apps",
         "maintainer": "Your Team <team@example.com>",
         "homepage": "",
         "license": "MIT",
         "xbPlugin": "webapp",
-        "slPluginManagerTags": "systemlink,webapp,angular",
+        "slPluginManagerTags": f"systemlink,webapp,{framework}",
         "slPluginManagerMinServerVersion": "",
         "iconFile": icon_path.name,
         "buildDir": f"dist/{project_name}",
         "buildCommand": "npm run build",
     }
     save_json_file(config, str(directory / "nipkg.config.json"))
+    if framework == "react":
+        with (directory / "nipkg.config.json").open("a", encoding="utf-8") as config_file:
+            config_file.write("\n")
 
 
 def _npm_executable() -> str:
@@ -1124,21 +549,26 @@ def _run_webapp_local_command(directory: Path, command: List[str], label: str) -
 
 def _emit_webapp_new_dry_run(
     framework: str,
-    template: str,
     directory: Path,
     feature_packs: List[str],
     package_json: Dict[str, Any],
     plugin_manager: bool,
+    toolchain: str = "angular-cli",
 ) -> None:
     """Print the generation plan without writing files."""
-    profile = _webapp_template_profile(template)
     click.echo("Webapp generation dry run")
     click.echo(f"  Framework: {framework}")
-    click.echo(f"  Template: {template}")
+    click.echo(f"  Toolchain: {toolchain}")
     click.echo(f"  Directory: {directory}")
     click.echo("  File plan:")
-    template_dir = _resolve_webapp_template_directory(framework, template)
-    for relative_path in _template_relative_file_list(template_dir):
+    template_dir = _resolve_webapp_template_directory(framework)
+    shared_dir = template_dir.parents[1] / "shared"
+    files = _template_relative_file_list(template_dir) + _template_relative_file_list(shared_dir)
+    if framework == "react" or "ok" in feature_packs:
+        files += _template_relative_file_list(template_dir.parents[1] / "bulk-edit")
+        if framework == "angular":
+            files += _template_relative_file_list(template_dir.parent / "ok")
+    for relative_path in sorted(set(files)):
         click.echo(f"    - {relative_path}")
     if plugin_manager:
         click.echo("    - icon.svg")
@@ -1146,11 +576,26 @@ def _emit_webapp_new_dry_run(
     click.echo("  Package list:")
     for package_name, version in sorted(package_json["dependencies"].items()):
         click.echo(f"    - {package_name}@{version}")
+    for package_name, version in sorted(package_json.get("devDependencies", {}).items()):
+        click.echo(f"    - {package_name}@{version} (development)")
     click.echo("  Config mutations:")
     click.echo(f"    - feature packs: {', '.join(feature_packs)}")
+    if framework == "react":
+        click.echo(
+            "    - enabled routes: home, bulk-edit, top-level-table, detail, master-detail "
+            "(TanStack Router, hash history)"
+        )
+        click.echo("    - relative asset URLs and no <base> tag")
+        click.echo("    - SystemLink language detection, auth, and live Nimble theme sync")
+        click.echo("    - runtime-only CycloneDX SBOM generated after npm install")
+        return
     click.echo(
         "    - enabled routes: "
-        + ", ".join(tab["route"].lstrip("/") or "home" for tab in profile["tabs"])
+        + (
+            "home, bulk-edit, top-level-table, detail, master-detail"
+            if "ok" in feature_packs
+            else "home, master-detail"
+        )
     )
     click.echo("    - APP_BASE_HREF provider with no <base> tag")
     click.echo("    - Angular localize build polyfill and en-US source locale")
@@ -1163,10 +608,84 @@ def _emit_webapp_new_dry_run(
     click.echo("    - runtime-only CycloneDX SBOM generated after npm install")
 
 
+def _react_package_json(
+    project_name: str, publish_name: str, workspace_name: str, toolchain: str, plugin_manager: bool
+) -> Dict[str, Any]:
+    """Build the React starter's package manifest for the selected local toolchain."""
+    versions = _WEBAPP_REACT_VERSIONS
+    angular_versions = _WEBAPP_VERSION_MANIFEST[_WEBAPP_SUPPORTED_ANGULAR_MAJOR]
+    package_json: Dict[str, Any] = {
+        "name": project_name,
+        "version": "0.1.0",
+        "private": True,
+        "description": f"{publish_name} hosted React webapp for SystemLink.",
+        "type": "module",
+        "scripts": {
+            "start": "vite",
+            "build": "tsc --noEmit && vite build",
+            "check": "tsc --noEmit",
+            "test": "vitest run",
+            "sbom": (
+                "cyclonedx-npm --omit dev --output-format JSON "
+                "--output-file sbom.cdx.json --validate --output-reproducible "
+                "&& node scripts/filter-sbom.cjs sbom.cdx.json"
+            ),
+            "publish:webapp": _publish_command_for_directory(
+                project_name, publish_name, workspace_name
+            ),
+        },
+        "dependencies": {
+            "react": versions["react"],
+            "react-dom": versions["react"],
+            "@tanstack/react-router": versions["router"],
+            "@tanstack/charts": versions["charts"],
+            "@lit/react": versions["litReact"],
+            "@ni/nimble-react": versions["nimbleReact"],
+            "@ni/nimble-components": versions["nimbleComponents"],
+            "@ni/ok-components": versions["okComponents"],
+            "@ni/systemlink-clients-ts": angular_versions["systemlinkClients"],
+        },
+        "devDependencies": {
+            "@types/react": "^19.3.0",
+            "@types/react-dom": "^19.3.0",
+            "@vitejs/plugin-react": "~5.2.0",
+            "typescript": angular_versions["typescript"],
+            "@cyclonedx/cyclonedx-npm": angular_versions["cyclonedxNpm"],
+            "ajv": angular_versions["ajv"],
+            "ajv-formats": angular_versions["ajvFormats"],
+            "ajv-formats-draft2019": angular_versions["ajvFormatsDraft2019"],
+            "sass": "~1.108.2",
+            "vite": versions["vite"],
+            "vitest": versions["vitest"],
+        },
+    }
+    if toolchain == "vite-plus":
+        vite_alias = f"npm:@voidzero-dev/vite-plus-core@{versions['vitePlus']}"
+        package_json["devDependencies"].update(
+            {"vite": vite_alias, "vite-plus": versions["vitePlus"]}
+        )
+        del package_json["devDependencies"]["vitest"]
+        package_json["overrides"] = {"vite": vite_alias, "vitest": versions["vitest"]}
+        package_json["scripts"].update(
+            {
+                "start": "vp dev",
+                "build": "tsc --noEmit && vp build",
+                "check": "tsc --noEmit && vp check",
+                "test": "vp test run",
+            }
+        )
+    if plugin_manager:
+        package_json["scripts"]["pack:webapp"] = "slcli webapp pack --config nipkg.config.json"
+    package_json["engines"] = {"node": "^24.11.0 || >=26.0.0"}
+    package_json["allowScripts"] = {"@parcel/watcher": False, "fsevents": False}
+    for key in ("dependencies", "devDependencies"):
+        package_json[key] = dict(sorted(package_json[key].items()))
+    return package_json
+
+
 def _generate_new_webapp(
     app_name: str,
     framework: str,
-    template: str,
     directory: Path,
     workspace_name: str,
     publish_name: str,
@@ -1179,12 +698,18 @@ def _generate_new_webapp(
     auth_mode: str,
     theme_sync: str,
     force: bool,
+    toolchain: Optional[str] = None,
 ) -> None:
-    """Generate a hosted, buildable SystemLink Angular app from a bundled template."""
-    if framework != "angular":
-        click.echo("✗ Phase 1 currently supports only --framework angular.", err=True)
+    """Generate a hosted, buildable SystemLink app from a bundled template."""
+    toolchain = toolchain or ("angular-cli" if framework == "angular" else "vite")
+    if (framework == "angular" and toolchain != "angular-cli") or (
+        framework == "react" and toolchain not in ("vite", "vite-plus")
+    ):
+        click.echo(f"✗ --framework {framework} does not support --toolchain {toolchain}.", err=True)
         sys.exit(ExitCodes.INVALID_INPUT)
-
+    if framework == "react" and routing_mode != "hash":
+        click.echo("✗ React currently supports only --routing hash.", err=True)
+        sys.exit(ExitCodes.INVALID_INPUT)
     if angular_version != _WEBAPP_SUPPORTED_ANGULAR_MAJOR:
         click.echo(
             f"✗ Phase 1 currently supports only --angular-version {_WEBAPP_SUPPORTED_ANGULAR_MAJOR}.",
@@ -1192,12 +717,15 @@ def _generate_new_webapp(
         )
         sys.exit(ExitCodes.INVALID_INPUT)
 
-    feature_packs = _parse_feature_pack_selection(feature_pack_selection)
+    feature_packs = _parse_feature_pack_selection(feature_pack_selection, framework)
+    if framework == "react" and set(feature_packs) != {"nimble", "clients"}:
+        click.echo("✗ React currently requires exactly --with nimble,clients.", err=True)
+        sys.exit(ExitCodes.INVALID_INPUT)
 
     project_name = _slugify_webapp_name(app_name)
     target_dir = directory.resolve()
     publish_display_name = publish_name or _default_publish_name(app_name)
-    template_dir = _resolve_webapp_template_directory(framework, template)
+    template_dir = _resolve_webapp_template_directory(framework)
     replacements = _build_webapp_template_replacements(
         app_name=app_name,
         project_name=project_name,
@@ -1207,50 +735,122 @@ def _generate_new_webapp(
         auth_mode=auth_mode,
         theme_sync=theme_sync,
     )
-
-    package_json_preview = load_json_file(str(template_dir / "package.json"))
-    package_json_preview["dependencies"] = _base_angular_dependencies(angular_version)
-    package_json_preview["dependencies"].update(
-        _feature_pack_dependencies(feature_packs, angular_version)
+    replacements["TOOLCHAIN_IMPORT"] = "vite-plus" if toolchain == "vite-plus" else "vite"
+    replacements["TEST_IMPORT"] = "vite-plus/test" if toolchain == "vite-plus" else "vitest"
+    replacements["VITE_PLUS_CONFIG"] = (
+        "lint: { options: { typeAware: true, typeCheck: true } },"
+        if toolchain == "vite-plus"
+        else ""
     )
+    include_bulk_edit = framework == "react" or "ok" in feature_packs
+    replacements["ANGULAR_OK_ROUTES"] = (
+        "\n".join(
+            f"  {{ path: '{path}', loadComponent: () => import('./features/{path}/{path}-page.component').then(m => m.{component}) }},"
+            for path, component in (
+                ("bulk-edit", "BulkEditPageComponent"),
+                ("top-level-table", "TopLevelTablePageComponent"),
+                ("detail", "DetailPageComponent"),
+            )
+        )
+        if include_bulk_edit
+        else ""
+    )
+    replacements["ANGULAR_OK_LINKS"] = (
+        "\n".join(
+            f"    {{ label: $localize`{label}`, route: '/{path}' }},"
+            for path, label in (
+                ("bulk-edit", "Bulk Edit"),
+                ("top-level-table", "Top-level Table"),
+                ("detail", "Detail"),
+            )
+        )
+        if include_bulk_edit
+        else ""
+    )
+    replacements["ANGULAR_MASTER_IMPORTS"] = (
+        "import { OkFvMasterDetailListItemModule } from '@ni/ok-angular/fv/master-detail-list-item';\n"
+        "import { OkFvMasterDetailListModule } from '@ni/ok-angular/fv/master-detail-list';"
+        if include_bulk_edit
+        else "import { NimbleListOptionModule, NimbleSelectModule } from '@ni/nimble-angular';"
+    )
+    replacements["ANGULAR_MASTER_MODULES"] = (
+        "OkFvMasterDetailListModule, OkFvMasterDetailListItemModule"
+        if include_bulk_edit
+        else "NimbleSelectModule, NimbleListOptionModule"
+    )
+
+    if framework == "react":
+        package_json_preview = _react_package_json(
+            project_name, publish_display_name, workspace_name, toolchain, plugin_manager
+        )
+    else:
+        package_json_preview = load_json_file(str(template_dir / "package.json"))
+        package_json_preview["dependencies"] = _base_angular_dependencies(angular_version)
+        package_json_preview["dependencies"].update(
+            _feature_pack_dependencies(feature_packs, angular_version)
+        )
 
     if dry_run:
         _emit_webapp_new_dry_run(
             framework=framework,
-            template=template,
             directory=target_dir,
             feature_packs=feature_packs,
             package_json=package_json_preview,
             plugin_manager=plugin_manager,
+            toolchain=toolchain,
         )
         return
 
     if not skip_install:
         _validate_webapp_prerequisites()
 
+    if framework == "angular" and not include_bulk_edit and target_dir.is_dir():
+        for overlay in (template_dir.parents[1] / "bulk-edit", template_dir.parent / "ok"):
+            for source in overlay.rglob("*.ts"):
+                existing = target_dir / source.relative_to(overlay)
+                if existing.exists():
+                    click.echo(
+                        f"✗ Cannot generate without the ok feature pack: {existing} already exists. "
+                        "Use an empty directory or remove the incompatible files yourself.",
+                        err=True,
+                    )
+                    sys.exit(ExitCodes.INVALID_INPUT)
+
     _ensure_generation_directory(target_dir, force)
+    _write_rendered_template_tree(template_dir.parents[1] / "shared", target_dir, replacements)
+    if include_bulk_edit:
+        _write_rendered_template_tree(
+            template_dir.parents[1] / "bulk-edit", target_dir, replacements
+        )
+        if framework == "angular":
+            _write_rendered_template_tree(template_dir.parent / "ok", target_dir, replacements)
     _write_rendered_template_tree(template_dir, target_dir, replacements)
-    _apply_selected_webapp_template(
-        target_dir=target_dir,
-        template=template,
-        app_name=app_name,
-        publish_name=publish_display_name,
-        workspace_name=workspace_name,
-        routing_mode=routing_mode,
-        auth_mode=auth_mode,
-        feature_packs=feature_packs,
-    )
-    _customize_generated_package_json(
-        package_json_path=target_dir / "package.json",
-        feature_packs=feature_packs,
-        angular_major=angular_version,
-        project_name=project_name,
-        publish_name=publish_display_name,
-        workspace_name=workspace_name,
-        plugin_manager=plugin_manager,
-    )
+    if framework == "react":
+        save_json_file(package_json_preview, str(target_dir / "package.json"))
+        with (target_dir / "package.json").open("a", encoding="utf-8") as package_file:
+            package_file.write("\n")
+    else:
+        if not include_bulk_edit:
+            (
+                target_dir / "src/app/features/master-detail/master-detail-page.component.html"
+            ).write_text(_build_master_detail_page_template(False), encoding="utf-8")
+        _customize_generated_package_json(
+            package_json_path=target_dir / "package.json",
+            feature_packs=feature_packs,
+            angular_major=angular_version,
+            project_name=project_name,
+            publish_name=publish_display_name,
+            workspace_name=workspace_name,
+            plugin_manager=plugin_manager,
+        )
+        if include_bulk_edit:
+            styles_path = target_dir / "src" / "styles.scss"
+            styles_path.write_text(
+                "@use './bulk-edit';\n" + styles_path.read_text(encoding="utf-8"),
+                encoding="utf-8",
+            )
     if plugin_manager:
-        _initialize_plugin_manager_files(target_dir, project_name, publish_display_name)
+        _initialize_plugin_manager_files(target_dir, project_name, publish_display_name, framework)
 
     if not skip_install:
         _run_webapp_local_command(target_dir, ["npm", "install"], "npm install")
@@ -1260,7 +860,7 @@ def _generate_new_webapp(
     result_data: Dict[str, Any] = {
         "Directory": str(target_dir),
         "Framework": framework,
-        "Template": template,
+        "Toolchain": toolchain,
         "Publish command": _publish_command_for_directory(
             project_name, publish_display_name, workspace_name
         ),
@@ -1272,7 +872,7 @@ def _generate_new_webapp(
     if plugin_manager:
         result_data["Pack command"] = "npm run pack:webapp"
 
-    format_success("Created SystemLink Angular webapp", result_data)
+    format_success(f"Created SystemLink {framework.capitalize()} webapp", result_data)
 
 
 def register_webapp_bootstrap_commands(webapp: Any) -> None:
@@ -1281,18 +881,17 @@ def register_webapp_bootstrap_commands(webapp: Any) -> None:
     @webapp.command(name="new")
     @click.argument("app_name", type=str)
     @click.option(
+        "--toolchain",
+        type=click.Choice(list(_WEBAPP_TOOLCHAIN_CHOICES)),
+        default=None,
+        help="Build tooling. Defaults to angular-cli for Angular, vite for React.",
+    )
+    @click.option(
         "--framework",
         type=click.Choice(list(_WEBAPP_FRAMEWORK_CHOICES)),
         default="angular",
         show_default=True,
         help="Framework starter to generate.",
-    )
-    @click.option(
-        "--template",
-        type=click.Choice(list(_WEBAPP_TEMPLATE_CHOICES)),
-        default="blank",
-        show_default=True,
-        help="Starter template contract.",
     )
     @click.option(
         "--directory",
@@ -1310,9 +909,8 @@ def register_webapp_bootstrap_commands(webapp: Any) -> None:
     @click.option(
         "--with",
         "feature_pack_selection",
-        default=_WEBAPP_DEFAULT_FEATURE_PACKS,
-        show_default=True,
-        help="Comma-separated feature packs.",
+        default=None,
+        help="Feature packs. Defaults to nimble,clients,ok for Angular; nimble,clients for React.",
     )
     @click.option(
         "--plugin-manager",
@@ -1368,11 +966,11 @@ def register_webapp_bootstrap_commands(webapp: Any) -> None:
     def new_webapp(
         app_name: str,
         framework: str,
-        template: str,
+        toolchain: Optional[str],
         directory: Optional[Path],
         workspace_name: str,
         publish_name: str,
-        feature_pack_selection: str,
+        feature_pack_selection: Optional[str],
         plugin_manager: bool,
         skip_install: bool,
         skip_git: bool,
@@ -1385,7 +983,7 @@ def register_webapp_bootstrap_commands(webapp: Any) -> None:
         auth_mode: str,
         theme_sync: str,
     ) -> None:
-        """Generate a host-ready SystemLink Angular webapp in one pass."""
+        """Generate a host-ready SystemLink Angular or React webapp in one pass."""
         del skip_git
         del defaults
         if style != "scss":
@@ -1398,11 +996,18 @@ def register_webapp_bootstrap_commands(webapp: Any) -> None:
             _generate_new_webapp(
                 app_name=app_name,
                 framework=framework,
-                template=template,
                 directory=target_directory,
                 workspace_name=workspace_name,
                 publish_name=publish_name,
-                feature_pack_selection=feature_pack_selection,
+                feature_pack_selection=(
+                    feature_pack_selection
+                    if feature_pack_selection is not None
+                    else (
+                        _WEBAPP_DEFAULT_FEATURE_PACKS
+                        if framework == "angular"
+                        else "nimble,clients"
+                    )
+                ),
                 plugin_manager=plugin_manager,
                 skip_install=skip_install,
                 dry_run=dry_run,
@@ -1411,6 +1016,7 @@ def register_webapp_bootstrap_commands(webapp: Any) -> None:
                 auth_mode=auth_mode,
                 theme_sync=theme_sync,
                 force=force,
+                toolchain=toolchain,
             )
         except SystemExit:
             raise

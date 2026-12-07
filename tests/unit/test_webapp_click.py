@@ -1,6 +1,7 @@
 """Unit tests for slcli webapp commands."""
 
 import io
+import re
 import shutil
 import ssl
 import subprocess
@@ -248,9 +249,7 @@ def test_webapp_init_installs_project_skills(tmp_path: Path, monkeypatch: Monkey
     assert (target / ".agents" / "skills" / "slcli" / "SKILL.md").exists()
 
 
-def test_webapp_new_blank_creates_host_ready_workspace(
-    tmp_path: Path, monkeypatch: MonkeyPatch
-) -> None:
+def test_webapp_new_creates_host_ready_workspace(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
     runner = CliRunner()
     patch_keyring(monkeypatch)
 
@@ -304,15 +303,6 @@ def test_webapp_new_blank_creates_host_ready_workspace(
     theme_sync_service = (
         target / "src" / "app" / "core" / "systemlink" / "theme-sync.service.ts"
     ).read_text(encoding="utf-8")
-    home_template = (
-        target / "src" / "app" / "features" / "home" / "home-page.component.html"
-    ).read_text(encoding="utf-8")
-    datasets_template = (
-        target / "src" / "app" / "features" / "datasets" / "datasets-page.component.html"
-    ).read_text(encoding="utf-8")
-    home_data_service = (
-        target / "src" / "app" / "core" / "systemlink" / "webapp-home-data.service.ts"
-    ).read_text(encoding="utf-8")
     master_detail_template = (
         target / "src" / "app" / "features" / "master-detail" / "master-detail-page.component.html"
     ).read_text(encoding="utf-8")
@@ -320,7 +310,7 @@ def test_webapp_new_blank_creates_host_ready_workspace(
     readme = (target / "README.md").read_text(encoding="utf-8")
 
     assert package_json["dependencies"]["@ni/nimble-angular"] == "~33.5.0"
-    assert package_json["dependencies"]["@ni/nimble-components"] == "~35.12.7"
+    assert package_json["dependencies"]["@ni/nimble-components"] == "~35.17.3"
     assert package_json["dependencies"]["@ni/ok-angular"] == "2.5.4"
     assert package_json["dependencies"]["@ni/systemlink-clients-ts"] == "3.0.2"
     assert "@angular/platform-browser-dynamic" not in package_json["dependencies"]
@@ -328,7 +318,7 @@ def test_webapp_new_blank_creates_host_ready_workspace(
     assert package_json["engines"]["node"] == ">=24"
     assert package_json["devDependencies"]["@angular/localize"] == "^20.3.29"
     assert package_json["devDependencies"]["@angular/build"] == "^20.3.34"
-    assert package_json["devDependencies"]["@cyclonedx/cyclonedx-npm"] == "~6.0.1"
+    assert package_json["devDependencies"]["@cyclonedx/cyclonedx-npm"] == "~7.0.1"
     assert "@angular-devkit/build-angular" not in package_json["devDependencies"]
     compiler_options = tsconfig_json["compilerOptions"]
     assert compiler_options["rootDir"] == "./src"
@@ -339,7 +329,7 @@ def test_webapp_new_blank_creates_host_ready_workspace(
     assert package_json["scripts"]["sbom"] == (
         "cyclonedx-npm --omit dev --output-format JSON "
         "--output-file sbom.cdx.json --validate --output-reproducible "
-        "&& node scripts/filter-sbom.js sbom.cdx.json"
+        "&& node scripts/filter-sbom.cjs sbom.cdx.json"
     )
     assert package_json["scripts"]["i18n:extract"] == "ng extract-i18n"
     assert "build:es" not in package_json["scripts"]
@@ -395,8 +385,6 @@ def test_webapp_new_blank_creates_host_ready_workspace(
     assert "private readonly autoSync = true;" in theme_sync_service
     assert "MutationObserver" in theme_sync_service
     assert "--app-background: var(--ni-nimble-application-background-color);" in theme_styles
-    assert "i18n" in home_template
-    assert "$localize`Hosted origin`" in home_data_service
     assert "i18n" in master_detail_template
     assert "device.lastSeen | date:'medium'" in master_detail_template
     assert "device.calibrationDue | date:'mediumDate':'UTC'" in master_detail_template
@@ -424,7 +412,7 @@ def test_webapp_new_blank_creates_host_ready_workspace(
         == "1.25MB"
     )
     assert "slcli webapp publish dist/coffee-roaster" in readme
-    assert "six Nimble-based layout patterns" in readme
+    assert "Top-level Table" in readme
     assert "Node.js 24+ declared" in readme
     assert "standalone root bootstrap" in readme
     assert "warning budget tuned" in readme
@@ -457,147 +445,30 @@ def test_webapp_new_blank_creates_host_ready_workspace(
         for language in runtime_languages
     )
     english_messages = set(runtime_catalogs["en"]["translations"].values())
-    profile_messages = {
-        profile["readiness_message"]
-        for profile in webapp_bootstrap._WEBAPP_TEMPLATE_PROFILES.values()
-    }
-    profile_messages.update(
-        pattern
-        for profile in webapp_bootstrap._WEBAPP_TEMPLATE_PROFILES.values()
-        for pattern in profile["patterns"]
+    assert {"Overview", "Master Detail", "Top-level Table"}.issubset(english_messages)
+    detail_component = (target / "src/app/features/detail/detail-page.component.ts").read_text(
+        encoding="utf-8"
     )
-    profile_messages.update(
-        tab["label"]
-        for profile in webapp_bootstrap._WEBAPP_TEMPLATE_PROFILES.values()
-        for tab in profile["tabs"]
+    detail_template = (target / "src/app/features/detail/detail-page.component.html").read_text(
+        encoding="utf-8"
     )
-    assert profile_messages.issubset(english_messages)
-    assert "Devices" in english_messages
-    assert "Localization preview" in home_template
-    assert "This message follows the language selected in SystemLink." in home_template
-    assert "Spanish demo build" not in home_template
-    assert "=1 {{{ filteredCount | number }} run visible}" in datasets_template
-    assert "other {{{ filteredCount | number }} runs visible}" in datasets_template
-    english_plural = next(
-        message
-        for message in runtime_catalogs["en"]["translations"].values()
-        if "No runs visible" in message
-    )
-    assert english_plural.count("{INTERPOLATION}") == 2
-    assert "=1 {{INTERPOLATION} run visible}" in english_plural
-    assert " one {" not in english_plural
-    assert "# run visible" not in english_plural
+    for message in (
+        "Pass rate",
+        "Tests run",
+        "Mean duration",
+        "Open issues",
+        "Pass rate trend: 90.1% to 94.2% over 7 days",
+        "Daily tests run: 152 to 212 over 7 days",
+        "Mean duration trend: 4m 50s to 4m 12s over 7 days",
+        "Open issues by severity: 3 high, 4 low",
+    ):
+        assert f"$localize`{message}`" in detail_component
+        assert message in english_messages
+    assert "<nimble-tab i18n>Comments ({{ comments.length }})</nimble-tab>" in detail_template
+    assert "Comments ({$INTERPOLATION})" in english_messages
     assert "## Localization" in readme
     assert "## Theming" in readme
     assert "Skipped npm install, npm run sbom, and npm run build" in result.output
-
-
-def test_webapp_new_blank_uses_supported_nimble_api_shapes(
-    tmp_path: Path, monkeypatch: MonkeyPatch
-) -> None:
-    runner = CliRunner()
-    patch_keyring(monkeypatch)
-
-    target = tmp_path / "nimble-api-check"
-    result = runner.invoke(
-        cli,
-        [
-            "webapp",
-            "new",
-            "nimble-api-check",
-            "--directory",
-            str(target),
-            "--skip-install",
-        ],
-    )
-
-    assert result.exit_code == 0
-
-    assets_ts = (
-        target / "src" / "app" / "features" / "assets" / "assets-page.component.ts"
-    ).read_text(encoding="utf-8")
-    app_module = (target / "src" / "app" / "app.module.ts").read_text(encoding="utf-8")
-    datasets_ts = (
-        target / "src" / "app" / "features" / "datasets" / "datasets-page.component.ts"
-    ).read_text(encoding="utf-8")
-    operations_ts = (
-        target / "src" / "app" / "features" / "operations" / "operations-page.component.ts"
-    ).read_text(encoding="utf-8")
-    master_detail_ts = (
-        target / "src" / "app" / "features" / "master-detail" / "master-detail-page.component.ts"
-    ).read_text(encoding="utf-8")
-    home_html = (
-        target / "src" / "app" / "features" / "home" / "home-page.component.html"
-    ).read_text(encoding="utf-8")
-    datasets_html = (
-        target / "src" / "app" / "features" / "datasets" / "datasets-page.component.html"
-    ).read_text(encoding="utf-8")
-    operations_html = (
-        target / "src" / "app" / "features" / "operations" / "operations-page.component.html"
-    ).read_text(encoding="utf-8")
-    assets_html = (
-        target / "src" / "app" / "features" / "assets" / "assets-page.component.html"
-    ).read_text(encoding="utf-8")
-    settings_html = (
-        target / "src" / "app" / "features" / "settings" / "settings-page.component.html"
-    ).read_text(encoding="utf-8")
-    master_detail_html = (
-        target / "src" / "app" / "features" / "master-detail" / "master-detail-page.component.html"
-    ).read_text(encoding="utf-8")
-
-    assert "TableFieldValue" in assets_ts
-    assert "TableFieldValue" in datasets_ts
-    assert "TableFieldValue" in operations_ts
-    assert "queuePaneWidth" in operations_ts
-    assert "startResize" in operations_ts
-    assert "toggleDetailPane" in operations_ts
-    assert "isDetailCollapsed" in operations_ts
-    assert "MasterDetailChangeDetail" in master_detail_ts
-    assert "filteredDevices" in master_detail_ts
-    assert ".close();" in assets_ts
-    assert ".hide();" not in assets_ts
-    assert "selectedRecordIds[0]" in assets_ts
-    assert "selectedRecordIds[0]" in operations_ts
-    assert "TableRowSelectionEventDetail<" not in assets_ts
-    assert "TableRowSelectionEventDetail<" not in operations_ts
-    assert "calibratedAt: number;" in assets_ts
-    assert "calibratedAt: calibratedDate.getTime()" in assets_ts
-    assert "<nimble-table-column-date-text" in assets_html
-    assert 'field-name="calibratedAt"' in assets_html
-    assert 'custom-date-style="medium"' in assets_html
-    assert 'custom-time-zone="UTC"' in assets_html
-    assert "NimbleTableColumnDateTextModule" in app_module
-    assert "LOCALE_ID" in datasets_ts
-    assert "Intl.DateTimeFormat" in datasets_ts
-    assert "Intl.DateTimeFormat" in assets_ts
-    assert "Intl.DateTimeFormat" in operations_ts
-    assert "var(--ni-nimble-pass-color)" in master_detail_ts
-    assert 'severity="information"' in home_html
-    assert 'severity="information"' in datasets_html
-    assert 'severity="information"' in operations_html
-    assert 'severity="information"' in settings_html
-    assert 'role="separator"' in operations_html
-    assert "detailPaneToggleLabel" in operations_html
-    assert "Show details" in operations_ts
-    assert "operations__splitter-toggle" in operations_html
-    assert 'severity="info"' not in home_html
-    assert 'severity="info"' not in datasets_html
-    assert 'severity="success"' not in operations_html
-    assert 'severity="success"' not in settings_html
-    assert "NimbleChipModule" in app_module
-    assert "nimble-checkbox" in settings_html
-    assert "nimble-switch" in settings_html
-    assert "nimble-text-area" in master_detail_html
-    assert "ok-fv-master-detail-list" in master_detail_html
-    assert "ok-fv-master-detail-list-item" in master_detail_html
-    assert "nimble-text-field" in master_detail_html
-    assert "Filter devices" in master_detail_html
-    assert "nimble-chip" in assets_html
-    assert "nimble-chip" in operations_html
-    assert "nimble-chip" in master_detail_html
-    assert "sl-pill" not in assets_html
-    assert "sl-pill" not in operations_html
-    assert "sl-pill" not in master_detail_html
 
 
 def test_webapp_new_with_nimble_only_keeps_template_base_dependencies(
@@ -630,6 +501,13 @@ def test_webapp_new_with_nimble_only_keeps_template_base_dependencies(
     assert "@ni/systemlink-clients-ts" not in dependencies
     assert "@ni/ok-angular" not in dependencies
     assert "@ni/ok-components" not in dependencies
+    assert "@tanstack/charts" not in dependencies
+    assert not (target / "src/app/bulk-edit").exists()
+    assert not (target / "src/app/features/detail").exists()
+    assert not (target / "src/app/features/top-level-table").exists()
+    assert "path: 'bulk-edit'" not in (target / "src/app/app-routing.module.ts").read_text(
+        encoding="utf-8"
+    )
 
     app_module = (target / "src" / "app" / "app.module.ts").read_text(encoding="utf-8")
     master_detail_html = (
@@ -641,6 +519,8 @@ def test_webapp_new_with_nimble_only_keeps_template_base_dependencies(
     assert "ok-fv-master-detail-list" not in master_detail_html
     assert "nimble-select" in master_detail_html
     assert "nimble-list-option" in master_detail_html
+    assert 'class="master-detail__filter"' not in master_detail_html
+    assert 'filter-mode="standard"' in master_detail_html
 
 
 def test_webapp_new_accepts_ok_feature_pack(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
@@ -666,7 +546,30 @@ def test_webapp_new_accepts_ok_feature_pack(tmp_path: Path, monkeypatch: MonkeyP
     package_json = loads((target / "package.json").read_text(encoding="utf-8"))
 
     assert package_json["dependencies"]["@ni/ok-angular"] == "2.5.4"
+    assert package_json["dependencies"]["@ni/ok-components"] == "~1.20.0"
+    assert package_json["dependencies"]["@tanstack/charts"] == "^1.5.0"
     assert "@ni/systemlink-clients-ts" not in package_json["dependencies"]
+
+
+def test_webapp_new_force_preserves_incompatible_ok_sources(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    runner = CliRunner()
+    patch_keyring(monkeypatch)
+    target = tmp_path / "existing-app"
+    args = ["webapp", "new", "existing-app", "--directory", str(target), "--skip-install"]
+    assert runner.invoke(cli, args).exit_code == 0
+    package = target / "package.json"
+    source = target / "src/app/bulk-edit/model.ts"
+    original_package = package.read_bytes()
+    original_source = source.read_bytes()
+
+    result = runner.invoke(cli, [*args, "--force", "--with", "nimble"])
+
+    assert result.exit_code == ExitCodes.INVALID_INPUT
+    assert "remove the incompatible files yourself" in result.output
+    assert package.read_bytes() == original_package
+    assert source.read_bytes() == original_source
 
 
 def test_webapp_new_accepts_spright_feature_pack(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
@@ -691,7 +594,7 @@ def test_webapp_new_accepts_spright_feature_pack(tmp_path: Path, monkeypatch: Mo
     assert result.exit_code == 0
     package_json = loads((target / "package.json").read_text(encoding="utf-8"))
 
-    assert package_json["dependencies"]["@ni/nimble-components"] == "~35.12.7"
+    assert package_json["dependencies"]["@ni/nimble-components"] == "~35.17.3"
     assert package_json["dependencies"]["@ni/spright-angular"] == "9.5.9"
 
 
@@ -774,10 +677,9 @@ def test_webapp_sbom_filter_removes_development_components(tmp_path: Path) -> No
         Path(__file__).parents[2]
         / "slcli"
         / "webapp_templates"
-        / "angular"
-        / "blank"
+        / "shared"
         / "scripts"
-        / "filter-sbom.js"
+        / "filter-sbom.cjs"
     )
     subprocess.run([node_path, str(script_path), str(sbom_path)], check=True)
 
@@ -792,6 +694,139 @@ def test_webapp_sbom_filter_removes_development_components(tmp_path: Path) -> No
         }
     ]
     assert filtered["dependencies"] == [{"ref": "runtime", "dependsOn": ["nested-runtime"]}]
+
+
+@pytest.mark.parametrize("toolchain", [None, "vite-plus"])
+@pytest.mark.parametrize("theme_sync", ["auto", "off"])
+def test_webapp_new_react_generates_hosted_starter(
+    tmp_path: Path, monkeypatch: MonkeyPatch, toolchain: str | None, theme_sync: str
+) -> None:
+    patch_keyring(monkeypatch)
+    target = tmp_path / "react-starter"
+    arguments = [
+        "webapp",
+        "new",
+        "React Starter",
+        "--framework",
+        "react",
+        "--directory",
+        str(target),
+        "--skip-install",
+        "--plugin-manager",
+        "--theme-sync",
+        theme_sync,
+    ]
+    if toolchain:
+        arguments.extend(["--toolchain", toolchain])
+    result = CliRunner().invoke(cli, arguments)
+
+    assert result.exit_code == 0, result.output
+    package = loads((target / "package.json").read_text(encoding="utf-8"))
+    config = loads((target / "nipkg.config.json").read_text(encoding="utf-8"))
+    assert "@ni/nimble-react" in package["dependencies"]
+    assert "@ni/ok-components" in package["dependencies"]
+    assert package["dependencies"]["@ni/ok-components"] == "~1.20.0"
+    assert package["dependencies"]["@tanstack/charts"] == "^1.5.0"
+    assert (target / "src/app/bulk-edit/mount.ts").is_file()
+    assert (target / "src/app/bulk-edit/model.ts").is_file()
+    assert 'path: "/bulk-edit"' in (target / "src/app/app.tsx").read_text(encoding="utf-8")
+    app = (target / "src/app/app.tsx").read_text(encoding="utf-8")
+    assert 'path: "/assets"' not in app
+    assert 'href="#/assets"' not in app
+    assert not (target / "src/app/assets-page.tsx").exists()
+    assert 'path: "/top-level-table"' in app
+    assert 'path: "/detail"' in app
+    assert 'path: "/master-detail"' in app
+    assert "<NimbleSwitch" in app
+    assert f"observeTheme(setTheme, {str(theme_sync == 'auto').lower()})" in app
+    for name in ("top-level-table-page.tsx", "detail-page.tsx", "master-detail-page.tsx"):
+        assert (target / "src/app" / name).is_file()
+    for name in (
+        "check-top-level-table.js",
+        "check-detail-page.js",
+        "check-bulk-edit-toolbar.js",
+        "check-master-detail.js",
+    ):
+        assert (target / "scripts" / name).is_file()
+    assert "@ni/systemlink-clients-ts" in package["dependencies"]
+    assert not any(name.startswith("@angular/") for name in package["dependencies"])
+    assert package["allowScripts"] == {"@parcel/watcher": False, "fsevents": False}
+    assert config["buildDir"] == "dist/react-starter"
+    assert config["buildCommand"] == "npm run build"
+    assert config["slPluginManagerTags"] == "systemlink,webapp,react"
+    assert package["scripts"]["pack:webapp"] == "slcli webapp pack --config nipkg.config.json"
+    assert "dist/react-starter" in package["scripts"]["publish:webapp"]
+    assert (target / "scripts" / "filter-sbom.cjs").is_file()
+    assert (target / "src/app/core/systemlink/systemlink-locale.ts").is_file()
+    assert not (target / "angular.json").exists()
+    assert not (target / "node_modules").exists()
+    for path in target.rglob("*"):
+        if path.is_file():
+            assert not re.search(r"\{\{[A-Z_]+\}\}", path.read_text(encoding="utf-8"))
+    vite_config = (target / "vite.config.ts").read_text(encoding="utf-8")
+    assert 'base: "./"' in vite_config
+    assert "assetsInlineLimit: 0" in vite_config
+    if toolchain == "vite-plus":
+        assert package["scripts"]["start"] == "vp dev"
+        assert package["devDependencies"]["vite"] == package["overrides"]["vite"]
+        assert package["overrides"]["vite"].endswith("@" + package["devDependencies"]["vite-plus"])
+        assert 'from "vite-plus"' in vite_config
+    else:
+        assert package["scripts"]["start"] == "vite"
+        assert "vite-plus" not in package["devDependencies"]
+        assert 'from "vite"' in vite_config
+
+
+@pytest.mark.parametrize(
+    "options, message",
+    [
+        (["--toolchain", "vite-plus"], "does not support --toolchain"),
+        (["--framework", "react", "--toolchain", "angular-cli"], "does not support --toolchain"),
+        (["--framework", "react", "--routing", "path"], "only --routing hash"),
+        (["--framework", "react", "--with", "nimble,clients,ok"], "exactly --with nimble,clients"),
+        (["--framework", "react", "--with", "nimble"], "exactly --with nimble,clients"),
+    ],
+)
+def test_webapp_new_rejects_unsupported_combinations_before_writing(
+    tmp_path: Path, monkeypatch: MonkeyPatch, options: List[str], message: str
+) -> None:
+    patch_keyring(monkeypatch)
+    target = tmp_path / "unsupported"
+    result = CliRunner().invoke(
+        cli, ["webapp", "new", "unsupported", "--directory", str(target), *options]
+    )
+    assert result.exit_code == ExitCodes.INVALID_INPUT, result.output
+    assert message in result.output
+    assert not target.exists()
+
+
+def test_webapp_new_react_dry_run_includes_shared_files_and_toolchain(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    patch_keyring(monkeypatch)
+    target = tmp_path / "react-dry-run"
+    result = CliRunner().invoke(
+        cli,
+        [
+            "webapp",
+            "new",
+            "preview",
+            "--framework",
+            "react",
+            "--toolchain",
+            "vite-plus",
+            "--directory",
+            str(target),
+            "--dry-run",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert not target.exists()
+    assert "Toolchain: vite-plus" in result.output
+    assert "scripts/filter-sbom.cjs" in result.output
+    assert "src/app/bulk-edit/mount.ts" in result.output
+    assert "vite-plus@" in result.output
+    assert "Angular localize" not in result.output
 
 
 def test_webapp_new_dry_run_does_not_write_files(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
@@ -881,51 +916,22 @@ def test_webapp_new_plugin_manager_writes_packaging_metadata(
     assert "npm run pack:webapp" in result.output
 
 
-@pytest.mark.parametrize(
-    ("template", "present_routes", "absent_routes", "expected_pattern"),
-    [
-        (
-            "dashboard",
-            ["path: ''", "path: 'datasets'", "path: 'assets'"],
-            ["path: 'master-detail'", "path: 'operations'", "path: 'settings'"],
-            "Search-first Nimble table toolbar",
-        ),
-        (
-            "list-detail",
-            ["path: ''", "path: 'assets'", "path: 'master-detail'"],
-            ["path: 'datasets'", "path: 'operations'", "path: 'settings'"],
-            "Master/detail split pane",
-        ),
-        (
-            "admin",
-            ["path: ''", "path: 'operations'", "path: 'settings'"],
-            ["path: 'datasets'", "path: 'assets'", "path: 'master-detail'"],
-            "Grouped settings form",
-        ),
-    ],
-)
-def test_webapp_new_named_templates_render_focused_navigation(
+def test_webapp_new_angular_includes_all_example_routes(
     tmp_path: Path,
     monkeypatch: MonkeyPatch,
-    template: str,
-    present_routes: List[str],
-    absent_routes: List[str],
-    expected_pattern: str,
 ) -> None:
     runner = CliRunner()
     patch_keyring(monkeypatch)
 
-    target = tmp_path / template
+    target = tmp_path / "angular-example"
     result = runner.invoke(
         cli,
         [
             "webapp",
             "new",
-            template,
+            "angular-example",
             "--directory",
             str(target),
-            "--template",
-            template,
             "--skip-install",
         ],
     )
@@ -936,31 +942,65 @@ def test_webapp_new_named_templates_render_focused_navigation(
     shell = (target / "src" / "app" / "core" / "layout" / "app-shell.component.ts").read_text(
         encoding="utf-8"
     )
-    home_data = (
-        target / "src" / "app" / "core" / "systemlink" / "webapp-home-data.service.ts"
-    ).read_text(encoding="utf-8")
     readme = (target / "README.md").read_text(encoding="utf-8")
 
-    for route in present_routes:
-        assert route in routing
-    for route in absent_routes:
-        assert route not in routing
+    for route in ("", "bulk-edit", "top-level-table", "detail", "master-detail"):
+        assert f"path: '{route}'" in routing
+    for route in ("assets", "datasets", "operations", "settings"):
+        assert f"path: '{route}'" not in routing
+    for label in ("Bulk Edit", "Top-level Table", "Detail", "Master Detail"):
+        assert label in shell
+        assert label in readme
+    for file in (
+        "src/app/features/detail/detail-page.component.ts",
+        "src/app/features/top-level-table/top-level-table-page.component.ts",
+        "src/app/features/bulk-edit/bulk-edit-page.component.ts",
+        "src/app/bulk-edit/mount.ts",
+        "scripts/check-master-detail.js",
+        "scripts/check-detail-page.js",
+    ):
+        assert (target / file).is_file()
+    assert not (target / "src/app/features/assets/assets-page.component.ts").exists()
 
-    assert "readonly tabs: readonly ShellTab[]" in shell
-    assert expected_pattern in home_data
-    assert expected_pattern in readme
+
+@pytest.mark.parametrize("framework", ["angular", "react"])
+def test_webapp_new_has_no_template_selection(
+    tmp_path: Path, monkeypatch: MonkeyPatch, framework: str
+) -> None:
+    patch_keyring(monkeypatch)
+    help_result = CliRunner().invoke(cli, ["webapp", "new", "--help"])
+    assert "--template" not in help_result.output
+    target = tmp_path / framework
+    result = CliRunner().invoke(
+        cli,
+        [
+            "webapp",
+            "new",
+            framework,
+            "--framework",
+            framework,
+            "--directory",
+            str(target),
+            "--template",
+            "blank",
+            "--skip-install",
+        ],
+    )
+    assert result.exit_code == ExitCodes.INVALID_INPUT
+    assert "No such option" in result.output
+    assert "--template" in result.output
+    assert not target.exists()
 
 
-def test_resolve_webapp_template_directory_reports_selected_template_name(
+def test_resolve_webapp_template_directory_reports_framework(
     monkeypatch: MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(webapp_bootstrap, "_webapp_templates_dir_candidates", lambda: [])
 
     with pytest.raises(FileNotFoundError) as exc_info:
-        webapp_bootstrap._resolve_webapp_template_directory("angular", "dashboard")
+        webapp_bootstrap._resolve_webapp_template_directory("angular")
 
-    assert "selected template 'dashboard'" in str(exc_info.value)
-    assert "source template 'blank'" in str(exc_info.value)
+    assert "framework 'angular'" in str(exc_info.value)
 
 
 def test_webapp_new_runs_install_and_build(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:

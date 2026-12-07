@@ -1,4 +1,4 @@
-"""Generate and build a temporary hosted Angular webapp as a smoke test."""
+"""Generate and build a temporary hosted webapp as a smoke test."""
 
 import argparse
 import json
@@ -12,7 +12,10 @@ from typing import Sequence
 
 def _run_command(command: Sequence[str], cwd: Path | None = None) -> None:
     """Run a command and exit immediately if it fails."""
-    result = subprocess.run(list(command), cwd=cwd, check=False)
+    local_command = list(command)
+    if sys.platform == "win32" and local_command[0] == "npm":
+        local_command[0] = "npm.cmd"
+    result = subprocess.run(local_command, cwd=cwd, check=False)
     if result.returncode != 0:
         raise SystemExit(result.returncode)
 
@@ -75,36 +78,69 @@ def _verify_runtime_localized_build(workspace_dir: Path, app_name: str) -> None:
         )
 
 
-def smoke_test_webapp(workspace_dir: Path, app_name: str) -> None:
-    """Generate a hosted Angular webapp and verify localization extraction, SBOM, and builds."""
-    _run_command(
-        [
-            sys.executable,
-            "-m",
-            "slcli",
-            "webapp",
-            "new",
-            app_name,
-            "--directory",
-            str(workspace_dir),
-            "--skip-install",
-        ]
-    )
+def _verify_react_build(workspace_dir: Path) -> None:
+    """Verify the React build emits a sub-path-safe static app with split JavaScript."""
+    package_json = json.loads((workspace_dir / "package.json").read_text(encoding="utf-8"))
+    output_dir = workspace_dir / "dist" / package_json["name"]
+    html = (output_dir / "index.html").read_text(encoding="utf-8")
+    references = re.findall(r'(?:src|href)="([^"]+)"', html)
+    if "<base" in html.casefold() or not references:
+        raise RuntimeError("React build must emit relative assets without a base element")
+    for reference in references:
+        if not reference.startswith("./") or not (output_dir / reference).is_file():
+            raise RuntimeError(f"React build has an invalid asset reference: {reference}")
+    if len(list(output_dir.rglob("*.js"))) < 2:
+        raise RuntimeError("React build must include lazy-loaded example routes")
+    if re.search(r"<script\b[^>]*>\s*[^<\s]", html):
+        raise RuntimeError("React build must not emit inline scripts")
+
+
+def smoke_test_webapp(
+    workspace_dir: Path,
+    app_name: str,
+    framework: str = "angular",
+    toolchain: str | None = None,
+) -> None:
+    """Generate a hosted webapp and verify tests, SBOM generation, and production builds."""
+    command = [
+        sys.executable,
+        "-m",
+        "slcli",
+        "webapp",
+        "new",
+        app_name,
+        "--directory",
+        str(workspace_dir),
+        "--skip-install",
+    ]
+    if framework != "angular":
+        command.extend(["--framework", framework])
+    if toolchain:
+        command.extend(["--toolchain", toolchain])
+    _run_command(command)
     _run_command(["npm", "install"], cwd=workspace_dir)
-    _run_command(["npm", "run", "i18n:extract"], cwd=workspace_dir)
+    if framework == "angular":
+        _run_command(["npm", "run", "i18n:extract"], cwd=workspace_dir)
+    else:
+        _run_command(["npm", "test"], cwd=workspace_dir)
     _run_command(["npm", "run", "sbom"], cwd=workspace_dir)
     _run_command(["npm", "run", "build"], cwd=workspace_dir)
-    _verify_runtime_localized_build(workspace_dir, app_name)
+    if framework == "angular":
+        _verify_runtime_localized_build(workspace_dir, app_name)
+    else:
+        _verify_react_build(workspace_dir)
 
 
 def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments for the webapp smoke test."""
     parser = argparse.ArgumentParser(
         description=(
-            "Generate a hosted Angular webapp and verify npm install, localization extraction, "
-            "SBOM generation, and a runtime-localized production build."
+            "Generate a hosted webapp and verify npm install, tests or localization extraction, "
+            "SBOM generation, and a production build."
         ),
     )
+    parser.add_argument("--framework", choices=["angular", "react"], default="angular")
+    parser.add_argument("--toolchain", choices=["angular-cli", "vite", "vite-plus"], default=None)
     parser.add_argument(
         "--app-name",
         default="smoke-check",
@@ -124,11 +160,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = _parse_args(argv)
 
     if args.directory is not None:
-        smoke_test_webapp(args.directory.resolve(), args.app_name)
+        smoke_test_webapp(args.directory.resolve(), args.app_name, args.framework, args.toolchain)
         return
 
     with tempfile.TemporaryDirectory(prefix="slcli-webapp-smoke-") as temp_dir:
-        smoke_test_webapp(Path(temp_dir) / args.app_name, args.app_name)
+        smoke_test_webapp(
+            Path(temp_dir) / args.app_name, args.app_name, args.framework, args.toolchain
+        )
 
 
 if __name__ == "__main__":

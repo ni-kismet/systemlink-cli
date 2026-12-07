@@ -910,6 +910,12 @@ slcli workspace disable --id &lt;workspace-id&gt;</code></pre>
       <pre><code># Scaffold the recommended hosted Angular starter
     slcli webapp new fleet-dashboard
 
+    # React + TanStack Router with Vite
+    slcli webapp new fleet-dashboard --framework react
+
+    # Same React starter with project-local Vite+ tooling
+    slcli webapp new fleet-dashboard --framework react --toolchain vite-plus
+
     # Low-level/manual starter path
     slcli webapp init ./fleet-dashboard-manual
 
@@ -932,6 +938,79 @@ slcli webapp list --filter "MyApp"
 slcli webapp get --id &lt;id&gt;
 slcli webapp open --id &lt;id&gt;
 slcli webapp delete --id &lt;id&gt;</code></pre>
+      <h3>Webapp starter options</h3>
+      <p><code>webapp new</code> defaults to the existing Angular starter.
+        Each framework has one batteries-included example app. Choose a
+        framework and toolchain; there is no template-type option:</p>
+      <table>
+        <thead><tr><th>Framework</th><th>Toolchains</th><th>Feature packs</th></tr></thead>
+        <tbody>
+          <tr><td><code>angular</code> (default)</td>
+            <td><code>angular-cli</code> (default)</td>
+            <td><code>nimble,clients,ok</code> by default; Nimble required, Spright optional</td></tr>
+          <tr><td><code>react</code></td>
+            <td><code>vite</code> (default), <code>vite-plus</code></td>
+            <td><code>nimble,clients</code> (both required)</td></tr>
+        </tbody>
+      </table>
+      <p>The React starter requires Node.js 24.11+ (24.x) or 26+ and npm.
+        It includes Nimble React, TanStack Router hash navigation, demo pages,
+        and SystemLink shell theme synchronization. The examples use in-memory data
+        and make no API calls. An optional SDK helper demonstrates asset queries.
+        It uses the SystemLink language
+        preference for the document language; sample copy is English, without
+        Angular's translation catalogs. Local API access requires a same-origin
+        development proxy. No server address or credentials are embedded.</p>
+      <p><code>--toolchain vite-plus</code> uses project-local Vite+ commands through
+        npm scripts, including <code>npm run check</code> and <code>npm test</code>.
+        It does not install a global CLI, manage your Node runtime, or change the
+        package manager. The ordinary Vite starter also includes type checking
+        and Vitest tests. Unsupported combinations fail before files are written.</p>
+      <p>Both React toolchains emit static files in <code>dist/&lt;project-name&gt;</code>
+        with relative asset URLs. Publish that directory, not the source tree.
+        TanStack Start, SSR, and server functions are not included.
+        <code>--plugin-manager</code>, <code>--dry-run</code>,
+        <code>--skip-install</code>, <code>--auth same-origin|api-key</code>, and
+        <code>--theme-sync auto|off</code> work with either framework.
+        React currently requires <code>--routing hash</code> and uses SCSS.
+        The React SDK helper uses the current user's cookies in same-origin mode;
+        React API-key mode reads
+        <code>sessionStorage['slcli.webapp.apiKey']</code> and reports a missing key
+        rather than silently sending an unauthenticated request.</p>
+      <p>The React starters and Angular starters with the <code>ok</code> feature
+        pack include a <strong>Bulk Edit</strong> route implementing the
+        <a href="https://nimble.ni.dev/storybook/index.html?path=/story/ok-patterns-split-pane-bulk-edit--split-pane-bulk-edit">OK split-pane bulk-edit pattern</a>.
+        It reuses the stock split layout, field shells, commit bar, and
+        <code>BulkEditState</code> rather than duplicating their behavior.
+        Try multi-row selection, mixed values, Clear/Reset, hidden selections
+        while filtering, discard confirmation, Save/Revert, and searchable
+        view/edit fields. View mode, collapse, and pointer/keyboard resizing preserve
+        drafts. The shared example edits English-language in-memory demo records
+        only; it never writes to live SystemLink assets. Reloading resets it.
+        Angular 20 mounts the shared web-component example because matching
+        Angular bindings require a newer Angular version.</p>
+      <p>React and Angular starters with the <code>ok</code> feature pack also
+        include a <strong>Top-level Table</strong> demo with
+        a gray summary panel, workspace tiles with labels below their counts,
+        a compact sticky summary, and a separate search/action toolbar.
+        The <strong>Detail</strong> demo has a square-corner gray hero dashboard
+        card, TanStack chart metrics themed with Nimble tokens, a searchable
+        Resources table, and a rich-text Comments tab. <strong>Master Detail</strong>
+        has a single searchable device list and an editable detail pane. The navigation uses a
+        Nimble switch for light/dark preview. These demos store edits and comments
+        in memory only. Both frameworks include manual browser check scripts.
+        Angular with <code>--with nimble</code> keeps Overview and Master Detail
+        without the OK-dependent demos. When regenerating without the OK pack,
+        use an empty directory or remove any existing OK-dependent source files first;
+        <code>--force</code> does not delete them.</p>
+      <p>Without <code>--skip-install</code>, generation installs dependencies, creates
+        a runtime-only CycloneDX SBOM outside the build output, and runs a production
+        build. For an explicit React smoke check, run
+        <code>poetry run python scripts/smoke_test_webapp.py --framework react --toolchain vite-plus</code>
+        (omit <code>--toolchain vite-plus</code> for Vite).
+        Validate routing refreshes, lazy assets, auth, CSP, language, and live theme
+        changes in the actual SystemLink shell before production deployment;
+        a successful local build does not verify hosting policy.</p>
 
       <!-- ─── COMMENT ─── -->
       <h2 id="comment">comment</h2>
