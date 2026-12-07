@@ -12,7 +12,6 @@ from slcli.migration.connection import MigrationConnection, resolve_migration_co
 from slcli.migration.flows.batching import (
     after_all,
     gather_batches,
-    merge_reconciliation,
     partition,
     shared_task_args,
 )
@@ -34,6 +33,7 @@ from slcli.migration.testmonitor.models import (
     TestMonitorMigration,
 )
 from slcli.migration.testmonitor.reconciliation import (
+    merge_reconciliation,
     reconcile_products,
     reconcile_results,
     split_result_batches,
@@ -80,8 +80,8 @@ def migrate_products_task(
     reconciliation = reconcile_products(
         TestMonitorClient(destination_connection), context, products
     )
-    result = migrate_products(source, destination, context, batch, reconciliation.pending)
-    result = merge_reconciliation(result, accepted=reconciliation.accepted)
+    result = migrate_products(source, destination, context, batch, reconciliation.to_migrate)
+    result = merge_reconciliation(result, reconciliation)
     log_batch(result)
     return result
 
@@ -120,11 +120,9 @@ def migrate_results_task(
         results,
     )
     result = migrate_results(
-        source, destination, context, batch, reconciliation.pending, file_id_map
+        source, destination, context, batch, reconciliation.to_migrate, file_id_map
     )
-    result = merge_reconciliation(
-        result, accepted=reconciliation.accepted, deleted=reconciliation.deleted
-    )
+    result = merge_reconciliation(result, reconciliation)
     log_batch(result)
     return result
 
@@ -161,6 +159,10 @@ def migrate_test_monitor_task(
     Raises:
         ValueError: If the destination profile is readonly or a completion update fails.
     """
+    destination = resolve_migration_connection(destination_profile)
+    # Reject before batches run; reconciliation can delete incomplete results.
+    if destination.readonly:
+        raise ValueError(f"Profile '{destination_profile}' is in readonly mode")
     common = shared_task_args(migration_id, source_profile, destination_profile, mapping)
     product_batches = partition(discovery.products, product_batch_size)
     products = migrate_products_task.map(
@@ -183,8 +185,5 @@ def migrate_test_monitor_task(
         products=tuple(gather_batches("products", product_batches, products)),
         results=tuple(gather_batches("results", result_batches, results)),
     )
-    destination = resolve_migration_connection(destination_profile)
-    if destination.readonly:
-        raise ValueError(f"Profile '{destination_profile}' is in readonly mode")
     complete_results(TestMonitorWriter(destination), migration)
     return migration

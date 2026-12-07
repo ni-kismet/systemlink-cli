@@ -6,7 +6,7 @@ from typing import Any, Callable, Iterable, List, Protocol, Sequence, Tuple, Typ
 from prefect import allow_failure, unmapped
 from prefect.futures import PrefectFuture, PrefectFutureList
 
-from slcli.migration.testmonitor.models import BatchResult, FailedItem, MigratedItem
+from slcli.migration.testmonitor.models import BatchResult, FailedItem
 from slcli.migration.workspaces import WorkspaceMapping
 
 _T = TypeVar("_T")
@@ -79,23 +79,6 @@ def gather_batches(
             )
         )
     return outcomes
-
-
-def merge_reconciliation(
-    result: BatchResult,
-    accepted: Tuple[MigratedItem, ...],
-    deleted: Tuple[MigratedItem, ...] = (),
-) -> BatchResult:
-    """Combine reconciliation outcomes with migration outcomes for the same batch."""
-    return BatchResult(
-        resource=result.resource,
-        batch=result.batch,
-        migrated=result.migrated,
-        accepted=accepted + result.accepted,
-        deleted=deleted + result.deleted,
-        failed=result.failed,
-        conflicts=result.conflicts,
-    )
 
 
 def after_all(futures: Iterable[PrefectFuture[Any]]) -> List[Any]:

@@ -59,15 +59,18 @@ class ReconciliationClient:
     connection: MigrationConnection
     root: Path
 
-    def query_products(self) -> list[DestinationProduct]:
+    def query_migrated_products(
+        self, migration_id: str, source_hostname: str, source_ids: Sequence[str]
+    ) -> list[DestinationProduct]:
         """Read destination writes left by an earlier CLI process."""
         state = self.root / "destination-products.json"
         if self.connection.profile_name != "destination" or not state.exists():
             return []
-        return [
+        products = [
             DestinationProduct.model_validate(record)
             for record in json.loads(state.read_text("utf-8"))
         ]
+        return [product for product in products if product.properties[SOURCE_ID] in source_ids]
 
     def query_records(
         self, collection: str, filter_expr: str, substitutions: Any

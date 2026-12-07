@@ -88,7 +88,7 @@ class BatchResult(_Persisted, VersionedModel):
     resource: str
     batch: int
     migrated: Tuple[MigratedItem, ...] = ()
-    accepted: Tuple[MigratedItem, ...] = ()
+    already_migrated: Tuple[MigratedItem, ...] = ()
     deleted: Tuple[MigratedItem, ...] = ()
     failed: Tuple[FailedItem, ...] = ()
     conflicts: Tuple[ProductConflict, ...] = ()

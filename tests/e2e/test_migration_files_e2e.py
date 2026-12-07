@@ -161,18 +161,13 @@ class TestFileMigration:
             id_map = {file.id: destination_file_id}
             destination_workspace = endpoints.destination_workspace_id
             reconciliation = reconcile_files(
-                destination,
-                batch,
-                id_map,
-                file_mapping,
-                migration_id,
-                source_hostname,
+                destination, batch, id_map, migration_id, source_hostname
             )
-            assert reconciliation == FileReconciliation(pending=batch, accepted=0, failures=())
+            assert reconciliation == FileReconciliation(to_migrate=batch)
             result = transfer_batch(
                 source,
                 destination,
-                reconciliation.pending,
+                reconciliation.to_migrate,
                 id_map,
                 file_mapping,
                 migration_id,
@@ -192,18 +187,13 @@ class TestFileMigration:
             )
 
             reconciliation = reconcile_files(
-                destination,
-                batch,
-                id_map,
-                file_mapping,
-                migration_id,
-                source_hostname,
+                destination, batch, id_map, migration_id, source_hostname
             )
-            assert reconciliation == FileReconciliation(pending=(), accepted=1, failures=())
+            assert reconciliation == FileReconciliation(to_migrate=(), already_migrated=batch)
             resumed = transfer_batch(
                 source,
                 destination,
-                reconciliation.pending,
+                reconciliation.to_migrate,
                 id_map,
                 file_mapping,
                 migration_id,

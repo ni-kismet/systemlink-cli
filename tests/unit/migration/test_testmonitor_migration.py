@@ -29,7 +29,6 @@ from slcli.migration.testmonitor.records import Result
 from slcli.migration.testmonitor.writer import ApiError, Record, WriteResponse
 from slcli.migration.workspaces import MappedWorkspace, WorkspaceMapping
 
-NOW = datetime(2024, 1, 1, tzinfo=timezone.utc)
 CONTEXT = MigrationContext(
     migration_id="00000000-0000-4000-8000-000000000001",
     source_hostname="source.example",
@@ -41,22 +40,21 @@ CONTEXT = MigrationContext(
         )
     ),
 )
+NOW = datetime(2024, 1, 1, tzinfo=timezone.utc)
 
 
 def _product(product_id: str, workspace: str = "Lab") -> DiscoveredProduct:
     return DiscoveredProduct(id=product_id, workspace=workspace)
 
 
-def _result(
-    result_id: str, workspace: str = "Lab", started_at: Optional[datetime] = NOW
-) -> DiscoveredResult:
+def _result(result_id: str, workspace: str = "Lab") -> DiscoveredResult:
     return DiscoveredResult(
         id=result_id,
         product_id=None,
         workspace=workspace,
         status="PASSED",
         updated_at=NOW,
-        started_at=started_at,
+        started_at=NOW,
     )
 
 
@@ -191,20 +189,6 @@ def _step(step_id: str, result_id: str, *ancestors: str) -> Record:
         "parentId": path[-1],
         "pathIds": [*path, step_id],
     }
-
-
-@pytest.mark.parametrize("started_at", [NOW, None])
-def test_result_writes_use_the_planned_execution_date(started_at: Optional[datetime]) -> None:
-    """A later source edit must not move a write outside its reconciliation window."""
-    source_record = {**_source_result("r1"), "startedAt": "2025-01-01T00:00:00Z"}
-    source = FakeSource({"results": [source_record]})
-    destination = FakeDestination()
-
-    migrate_results(source, destination, CONTEXT, 0, [_result("r1", started_at=started_at)], {})
-
-    assert [record["startedAt"] for record in destination.results] == [
-        started_at.isoformat() if started_at is not None else None
-    ]
 
 
 def test_partial_result_reports_unresolved_file_ids() -> None:

@@ -62,7 +62,7 @@ MIGRATION = TestMonitorMigration(
             resource="products",
             batch=0,
             migrated=(MigratedItem(source_id="p1", destination_id="d1"),),
-            accepted=(MigratedItem(source_id="p0", destination_id="d0"),),
+            already_migrated=(MigratedItem(source_id="p0", destination_id="d0"),),
             conflicts=(
                 ProductConflict(
                     source_id="p2",
@@ -77,7 +77,7 @@ MIGRATION = TestMonitorMigration(
             resource="results",
             batch=0,
             migrated=(MigratedItem(source_id="r1", destination_id="dr1", steps=3),),
-            accepted=(MigratedItem(source_id="r0", destination_id="dr0"),),
+            already_migrated=(MigratedItem(source_id="r0", destination_id="dr0"),),
             deleted=(MigratedItem(source_id="r3", destination_id="dr3"),),
             failed=(
                 FailedItem(
@@ -124,11 +124,11 @@ def test_migration_summary_lists_conflicts_and_failures() -> None:
     """Counts precede conflict and failure details with their identifiers."""
     assert format_migration_summary(MIGRATION) == (
         "Test Monitor migration:\n"
-        "  Products accepted: 1\n"
+        "  Products already migrated: 1\n"
         "  Products migrated: 1\n"
         "  Product conflicts: 1\n"
         "  Products failed: 0\n"
-        "  Results accepted: 1\n"
+        "  Results already migrated: 1\n"
         "  Incomplete results deleted: 1\n"
         "  Results migrated: 1\n"
         "  Results failed: 1\n"

@@ -17,7 +17,7 @@ from slcli.migration.annotations import SOURCE_ID
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.files.client import FileContent, FilesClient, SourceFile, _multipart_body
 from slcli.migration.files.client import PAGE_SIZE as FILES_PAGE_SIZE
-from slcli.migration.testmonitor.client import TestMonitorClient
+from slcli.migration.testmonitor.client import MigratedResultQuery, TestMonitorClient
 from slcli.migration.workspace_client import PAGE_SIZE as WORKSPACE_PAGE_SIZE
 from slcli.migration.workspace_client import WorkspaceClient
 
@@ -160,19 +160,23 @@ def test_query_results_accepts_null_property_values() -> None:
     assert result.properties == {"TEST_STOP_TIME": None, "owner": "test"}
 
 
-def test_query_reconciliation_results_uses_owned_batch_execution_window() -> None:
+def test_query_migrated_results_bounds_a_dated_batch_by_whole_seconds() -> None:
+    """The window widens to whole seconds so server precision cannot drop a result."""
     session = FakeSession([{"results": [_result("r1")]}])
     client = TestMonitorClient(CONNECTION, session)  # type: ignore[arg-type]
-    execution_times = [
-        datetime.fromisoformat("2025-01-01T10:00:00.123456-05:00"),
-        datetime.fromisoformat("2025-01-01T15:00:02.999999+00:00"),
-    ]
-
-    list(
-        client.query_reconciliation_results(
-            "workspace-id", ["r1", "r2"], "migration-id", "source.example", execution_times
-        )
+    query = MigratedResultQuery(
+        migration_id="migration-id",
+        source_hostname="source.example",
+        workspace_id="workspace-id",
+        source_ids=("r1", "r2"),
+        started_at=(
+            datetime.fromisoformat("2025-01-01T10:00:00.123456-05:00"),
+            datetime.fromisoformat("2025-01-01T15:00:02.999999+00:00"),
+        ),
     )
+
+    list(client.query_migrated_results(query))
+
     assert [call["json"] for call in session.calls] == [
         {
             "filter": (
@@ -197,15 +201,18 @@ def test_query_reconciliation_results_uses_owned_batch_execution_window() -> Non
     ]
 
 
-def test_query_reconciliation_results_explicitly_scopes_missing_execution_dates() -> None:
+def test_query_migrated_results_matches_an_undated_batch_on_null() -> None:
     session = FakeSession([{"results": []}])
     client = TestMonitorClient(CONNECTION, session)  # type: ignore[arg-type]
-
-    list(
-        client.query_reconciliation_results(
-            "workspace-id", ["r1"], "migration-id", "source.example", []
-        )
+    query = MigratedResultQuery(
+        migration_id="migration-id",
+        source_hostname="source.example",
+        workspace_id="workspace-id",
+        source_ids=("r1",),
+        started_at=None,
     )
+
+    list(client.query_migrated_results(query))
 
     assert [call["json"] for call in session.calls] == [
         {
@@ -215,6 +222,27 @@ def test_query_reconciliation_results_explicitly_scopes_missing_execution_dates(
                 '(properties["Migration.SourceId"] == @3)'
             ),
             "substitutions": ["workspace-id", "migration-id", "source.example", "r1"],
+            "take": 1000,
+            "descending": False,
+        }
+    ]
+
+
+def test_query_migrated_products_matches_this_migration_and_source_ids() -> None:
+    session = FakeSession([{"products": []}])
+    client = TestMonitorClient(CONNECTION, session)  # type: ignore[arg-type]
+
+    list(client.query_migrated_products("migration-id", "source.example", ["p1", "p2"]))
+
+    assert [call["json"] for call in session.calls] == [
+        {
+            "filter": (
+                'properties["Migration.Id"] == @0 && '
+                'properties["Migration.SourceHostname"] == @1 && '
+                '(properties["Migration.SourceId"] == @2 || '
+                'properties["Migration.SourceId"] == @3)'
+            ),
+            "substitutions": ["migration-id", "source.example", "p1", "p2"],
             "take": 1000,
             "descending": False,
         }

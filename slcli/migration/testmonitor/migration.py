@@ -237,19 +237,14 @@ def migrate_results(
     records = _fetch_by_id(source, "results", Result, [r.id for r in results])
     workspaces = {r.id: context.mapping.workspace(r.workspace) for r in results}
     unresolved_by_result: Dict[str, tuple[str, ...]] = {}
-    started_at_by_result = {result.id: result.started_at for result in results}
     creation_requests: Dict[str, Dict[str, object]] = {}
     for result in records.values():
         file_ids = _classify_file_ids(result, file_id_map)
         unresolved_by_result[result.id] = file_ids.unresolved_ids
         extra_annotations = _build_result_annotations(result, file_ids.unresolved_ids)
-        # Source edits must not move this write outside its planned reconciliation window.
-        started_at = started_at_by_result[result.id]
-        extra_overrides: Dict[str, object] = {
-            "startedAt": started_at.isoformat() if started_at is not None else None
-        }
-        if file_ids.destination_ids:
-            extra_overrides["fileIds"] = list(file_ids.destination_ids)
+        extra_overrides = (
+            {"fileIds": list(file_ids.destination_ids)} if file_ids.destination_ids else {}
+        )
         creation_requests[result.id] = _build_creation_request(
             result, workspaces, context, extra_annotations, extra_overrides
         )
@@ -436,10 +431,11 @@ def log_batch(result: BatchResult) -> None:
     level = logging.WARNING if result.failed or result.conflicts else logging.INFO
     _logger.log(
         level,
-        "Reconciled: task=%s[%d] accepted=%d deleted=%d migrated=%d conflicts=%d failed=%d",
+        "Batch completed: task=%s[%d] already_migrated=%d deleted=%d migrated=%d "
+        "conflicts=%d failed=%d",
         result.resource,
         result.batch,
-        len(result.accepted),
+        len(result.already_migrated),
         len(result.deleted),
         len(result.migrated),
         len(result.conflicts),

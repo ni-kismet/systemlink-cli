@@ -25,7 +25,6 @@ class SourceFile(ApiModel):
 
     id: str
     properties: Dict[str, Any] = {}
-    workspace: Optional[str] = None
     size: Optional[int] = None
     size64: Optional[int] = None
 

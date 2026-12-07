@@ -1,81 +1,87 @@
-"""Batch-scoped destination reconciliation for Test Monitor migration."""
+"""Batch-scoped destination reconciliation for Test Monitor migration.
+
+Before a batch migrates, reconciliation finds what this migration already wrote
+for it, for example before a cancel or crash. Resources written by other
+migrations are out of scope. Migrated results are final, so their execution
+dates bound where a batch's results can be on the destination.
+"""
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime
 from itertools import groupby
-from typing import Dict, Iterable, List, Mapping, Protocol, Sequence, Tuple
+from typing import (
+    Any,
+    Dict,
+    Generic,
+    Iterable,
+    List,
+    NoReturn,
+    Optional,
+    Protocol,
+    Sequence,
+    Tuple,
+    TypeVar,
+)
 
 import click
 
-from slcli.migration.annotations import (
-    COMPLETE,
-    INCOMPLETE,
-    MIGRATION_ID,
-    SOURCE_HOSTNAME,
-    SOURCE_ID,
-    STATUS,
-)
+from slcli.migration.annotations import COMPLETE, INCOMPLETE, SOURCE_ID, STATUS
 from slcli.migration.flows.batching import partition
-from slcli.migration.testmonitor.client import Product, Result
+from slcli.migration.testmonitor.client import MigratedResultQuery, Product, Result
 from slcli.migration.testmonitor.migration import MigrationContext
 from slcli.migration.testmonitor.models import (
+    BatchResult,
     DiscoveredProduct,
     DiscoveredResult,
     MigratedItem,
 )
 
 _logger = logging.getLogger(__name__)
+_Discovered = TypeVar("_Discovered", DiscoveredProduct, DiscoveredResult)
+_Record = TypeVar("_Record", Product, Result)
+
+
+class MigratedQueries(Protocol):
+    """Destination reads that find what this migration already wrote."""
+
+    def query_migrated_products(
+        self, migration_id: str, source_hostname: str, source_ids: Sequence[str]
+    ) -> Iterable[Product]:
+        """Return products this migration created from the given source products."""
+        ...
+
+    def query_migrated_results(self, query: MigratedResultQuery) -> Iterable[Result]:
+        """Return results this migration created from one batch of source results."""
+        ...
 
 
 class ResultDeleter(Protocol):
-    """Deletion operation needed to reconcile incomplete results."""
+    """Deletion needed to remove incomplete results."""
 
     def delete_results(self, ids: Sequence[str]) -> None:
         """Delete results and their steps."""
         ...
 
 
-class DestinationQueries(Protocol):
-    """Destination reads needed for batch reconciliation."""
-
-    def query_products(self) -> Iterable[Product]:
-        """Return destination products."""
-        ...
-
-    def query_reconciliation_results(
-        self,
-        workspace_id: str,
-        source_ids: Sequence[str],
-        migration_id: str,
-        source_hostname: str,
-        started_at: Sequence[datetime],
-    ) -> Iterable[Result]:
-        """Return owned destination results for one batch's execution-time range."""
-        ...
-
-
 @dataclass(frozen=True)
-class ProductReconciliation:
-    """Products already on the destination and those still to migrate."""
+class Reconciliation(Generic[_Discovered]):
+    """A batch split by what this migration already wrote to the destination.
 
-    pending: Tuple[DiscoveredProduct, ...]
-    accepted: Tuple[MigratedItem, ...]
+    Attributes:
+        to_migrate: Items to migrate now.
+        already_migrated: Items this migration completed earlier.
+        deleted: Incomplete results removed so they can be migrated again.
+    """
 
-
-@dataclass(frozen=True)
-class ResultReconciliation:
-    """Results to migrate after accepting complete and deleting incomplete ones."""
-
-    pending: Tuple[DiscoveredResult, ...]
-    accepted: Tuple[MigratedItem, ...]
-    deleted: Tuple[MigratedItem, ...]
+    to_migrate: Tuple[_Discovered, ...]
+    already_migrated: Tuple[MigratedItem, ...] = ()
+    deleted: Tuple[MigratedItem, ...] = ()
 
 
 def split_result_batches(
     results: Sequence[DiscoveredResult], size: int
 ) -> List[List[DiscoveredResult]]:
-    """Batch each workspace by execution time, keeping missing dates in separate batches."""
+    """Batch results by workspace and execution date; undated results form their own batches."""
     ordered = sorted(
         results,
         key=lambda result: (
@@ -95,109 +101,122 @@ def split_result_batches(
 
 
 def reconcile_products(
-    destination: DestinationQueries,
+    destination: MigratedQueries,
     context: MigrationContext,
     products: Sequence[DiscoveredProduct],
-) -> ProductReconciliation:
-    """Accept products created by this migration and leave foreign products alone."""
-    source_ids = {product.id for product in products}
-    existing_by_source: Dict[str, list[Product]] = {}
-    for existing_product in destination.query_products():
-        source_id = existing_product.properties.get(SOURCE_ID)
-        if source_id in source_ids and _belongs_to_migration(existing_product.properties, context):
-            existing_by_source.setdefault(source_id, []).append(existing_product)
-
-    accepted: list[MigratedItem] = []
-    accepted_source_ids = set()
-    for discovered_product in products:
-        matches = existing_by_source.get(discovered_product.id, [])
-        if not matches:
-            continue
-        if len(matches) != 1:
-            _raise_conflict("product", discovered_product.id, "multiple destination matches")
-        existing = matches[0]
-        accepted.append(MigratedItem(source_id=discovered_product.id, destination_id=existing.id))
-        accepted_source_ids.add(discovered_product.id)
-
-    return ProductReconciliation(
-        pending=tuple(product for product in products if product.id not in accepted_source_ids),
-        accepted=tuple(accepted),
+) -> Reconciliation[DiscoveredProduct]:
+    """Skip products this migration already created."""
+    migrated = _by_source_id(
+        "product",
+        destination.query_migrated_products(
+            context.migration_id, context.source_hostname, [product.id for product in products]
+        ),
+    )
+    return Reconciliation(
+        to_migrate=tuple(product for product in products if product.id not in migrated),
+        already_migrated=_migrated_items(products, migrated),
     )
 
 
 def reconcile_results(
-    query_client: DestinationQueries,
+    destination: MigratedQueries,
     writer: ResultDeleter,
     context: MigrationContext,
     results: Sequence[DiscoveredResult],
-) -> ResultReconciliation:
-    """Accept complete results and delete this migration's incomplete results."""
-    results_by_source_id = {result.id: result for result in results}
-    existing_by_source: Dict[str, list[Result]] = {}
-    workspaces: Dict[tuple[str, bool], list[DiscoveredResult]] = {}
-    for discovered_result in results:
-        workspace_id = context.mapping.workspace(discovered_result.workspace).destination_id
-        key = (workspace_id, discovered_result.started_at is None)
-        workspaces.setdefault(key, []).append(discovered_result)
-
-    for (workspace_id, _), workspace_results in workspaces.items():
-        source_ids = [result.id for result in workspace_results]
-        for existing_result in query_client.query_reconciliation_results(
-            workspace_id,
-            source_ids,
-            context.migration_id,
-            context.source_hostname,
-            [result.started_at for result in workspace_results if result.started_at is not None],
-        ):
-            source_id = existing_result.properties.get(SOURCE_ID)
-            if source_id in source_ids and _belongs_to_migration(
-                existing_result.properties, context
-            ):
-                existing_by_source.setdefault(source_id, []).append(existing_result)
-
-    accepted: list[MigratedItem] = []
-    to_delete: list[MigratedItem] = []
-    accepted_source_ids = set()
-    for source_id in results_by_source_id:
-        matches = existing_by_source.get(source_id, [])
-        if not matches:
-            continue
-        if len(matches) != 1:
-            _raise_conflict("result", source_id, "multiple destination matches")
-        existing = matches[0]
-        status = existing.properties.get(STATUS)
-        item = MigratedItem(source_id=source_id, destination_id=existing.id)
-        if status == COMPLETE:
-            accepted.append(item)
-            accepted_source_ids.add(source_id)
-        elif status == INCOMPLETE:
-            to_delete.append(item)
-        else:
-            _raise_conflict("result", source_id, f"unexpected status {status!r}")
-
-    if to_delete:
-        writer.delete_results([item.destination_id for item in to_delete])
-        for item in to_delete:
-            _logger.warning("Deleted: result=%s source=%s", item.destination_id, item.source_id)
-
-    return ResultReconciliation(
-        pending=tuple(result for result in results if result.id not in accepted_source_ids),
-        accepted=tuple(accepted),
-        deleted=tuple(to_delete),
+) -> Reconciliation[DiscoveredResult]:
+    """Skip results this migration completed and delete the ones it left incomplete."""
+    migrated = _by_source_id(
+        "result", destination.query_migrated_results(_result_batch_query(context, results))
+    )
+    incomplete = {
+        source_id: result
+        for source_id, result in migrated.items()
+        if _result_status(result) == INCOMPLETE
+    }
+    complete = {
+        source_id: result for source_id, result in migrated.items() if source_id not in incomplete
+    }
+    return Reconciliation(
+        to_migrate=tuple(result for result in results if result.id not in complete),
+        already_migrated=_migrated_items(results, complete),
+        deleted=_delete_results(writer, _migrated_items(results, incomplete)),
     )
 
 
-def _belongs_to_migration(
-    properties: Mapping[str, str | None],
-    context: MigrationContext,
-) -> bool:
-    return (
-        properties.get(SOURCE_HOSTNAME) == context.source_hostname
-        and properties.get(MIGRATION_ID) == context.migration_id
+def merge_reconciliation(result: BatchResult, reconciliation: Reconciliation[Any]) -> BatchResult:
+    """Add a batch's reconciled items to the outcome of migrating the rest of it."""
+    return BatchResult(
+        resource=result.resource,
+        batch=result.batch,
+        migrated=result.migrated,
+        already_migrated=reconciliation.already_migrated,
+        deleted=reconciliation.deleted,
+        failed=result.failed,
+        conflicts=result.conflicts,
     )
 
 
-def _raise_conflict(resource: str, source_id: str, reason: str) -> None:
+def _result_batch_query(
+    context: MigrationContext, results: Sequence[DiscoveredResult]
+) -> MigratedResultQuery:
+    """Bound a batch by its workspace and execution dates.
+
+    Raises:
+        ValueError: If the batch spans workspaces or mixes dated and undated results.
+            ``split_result_batches`` never builds such a batch.
+    """
+    workspaces = {result.workspace for result in results}
+    dates = [result.started_at for result in results if result.started_at is not None]
+    if len(workspaces) != 1 or len(dates) not in (0, len(results)):
+        raise ValueError("A result batch must be one workspace, either all dated or all undated")
+    return MigratedResultQuery(
+        migration_id=context.migration_id,
+        source_hostname=context.source_hostname,
+        workspace_id=context.mapping.workspace(workspaces.pop()).destination_id,
+        source_ids=tuple(result.id for result in results),
+        started_at=(min(dates), max(dates)) if dates else None,
+    )
+
+
+def _by_source_id(resource: str, records: Iterable[_Record]) -> Dict[Optional[str], _Record]:
+    """Index destination records by source ID; a source written twice is a conflict."""
+    by_source_id: Dict[Optional[str], _Record] = {}
+    for record in records:
+        source_id = record.properties.get(SOURCE_ID)
+        if source_id in by_source_id:
+            _raise_conflict(resource, str(source_id), "multiple destination matches")
+        by_source_id[source_id] = record
+    return by_source_id
+
+
+def _result_status(result: Result) -> str:
+    status = result.properties.get(STATUS)
+    if status not in (COMPLETE, INCOMPLETE):
+        _raise_conflict("result", str(result.properties.get(SOURCE_ID)), f"status {status!r}")
+    return str(status)
+
+
+def _migrated_items(
+    items: Sequence[_Discovered], records: Dict[Optional[str], _Record]
+) -> Tuple[MigratedItem, ...]:
+    return tuple(
+        MigratedItem(source_id=item.id, destination_id=records[item.id].id)
+        for item in items
+        if item.id in records
+    )
+
+
+def _delete_results(
+    writer: ResultDeleter, items: Tuple[MigratedItem, ...]
+) -> Tuple[MigratedItem, ...]:
+    if items:
+        writer.delete_results([item.destination_id for item in items])
+    for item in items:
+        _logger.warning("Deleted: result=%s source=%s", item.destination_id, item.source_id)
+    return items
+
+
+def _raise_conflict(resource: str, source_id: str, reason: str) -> NoReturn:
     """Log a reconciliation conflict and stop without changing the resource."""
     message = f"Cannot reconcile {resource} {source_id}: {reason}"
     _logger.error(message)
