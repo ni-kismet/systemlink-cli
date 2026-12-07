@@ -145,6 +145,9 @@ class ManagedPrefectServer:
     def _start(self, port: int) -> str:
         api_url = f"http://{_HOST}:{port}/api"
         self._log = (self._home / "server.log").open("a", encoding="utf-8")
+        creationflags = 0
+        if sys.platform == "win32":
+            creationflags = subprocess.CREATE_NEW_PROCESS_GROUP
         with self._start_lock:
             if self._interrupted:
                 raise RuntimeError("Prefect server startup was interrupted")
@@ -155,7 +158,7 @@ class ManagedPrefectServer:
                 stdout=self._log,
                 stderr=subprocess.STDOUT,
                 text=True,
-                creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0,
+                creationflags=creationflags,
                 start_new_session=sys.platform != "win32",
             )
             self._process = process
