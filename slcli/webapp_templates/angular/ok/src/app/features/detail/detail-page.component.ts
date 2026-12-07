@@ -1,5 +1,5 @@
-import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, QueryList, ViewChild, ViewChildren } from '@angular/core';
+import { CommonModule, formatDate, formatNumber, formatPercent } from '@angular/common';
+import { AfterViewInit, Component, ElementRef, LOCALE_ID, NgZone, OnDestroy, QueryList, ViewChild, ViewChildren, inject } from '@angular/core';
 import { NimbleBannerModule, NimbleButtonModule, NimbleTabModule, NimbleTabPanelModule, NimbleTabsModule } from '@ni/nimble-angular';
 import { NimbleTableDirective, NimbleTableModule } from '@ni/nimble-angular/table';
 import { NimbleTableColumnTextModule } from '@ni/nimble-angular/table-column/text';
@@ -44,20 +44,23 @@ export class DetailPageComponent implements AfterViewInit, OnDestroy {
   @ViewChild(NimbleRichTextEditorDirective) private editor!: NimbleRichTextEditorDirective;
   @ViewChildren('chart') private charts!: QueryList<ElementRef<HTMLElement>>;
   readonly now = now;
+  private readonly locale = inject(LOCALE_ID);
   readonly metadata = [
     ['Status', 'Active'], ['Owner', 'Alex Morgan'], ['Workspace', 'Validation'],
-    ['Updated', new Date(now).toLocaleString()],
+    ['Updated', formatDate(now, 'short', this.locale)],
   ];
   readonly metrics = [
-    { title: $localize`Pass rate`, value: '94.2%', caption: $localize`Up 1.8 points this week`, kind: 'line',
+    { title: $localize`Pass rate`, value: formatPercent(0.942, this.locale, '1.1-1'),
+      caption: $localize`Up 1.8 points this week`, kind: 'line',
       values: [90.1, 91.4, 90.8, 92.6, 93.0, 92.4, 94.2],
       label: $localize`Pass rate trend: 90.1% to 94.2% over 7 days` },
-    { title: $localize`Tests run`, value: '1,284', caption: $localize`Last 7 days`, kind: 'bar',
+    { title: $localize`Tests run`, value: formatNumber(1284, this.locale), caption: $localize`Last 7 days`, kind: 'bar',
       values: [152, 188, 171, 205, 196, 160, 212], label: $localize`Daily tests run: 152 to 212 over 7 days` },
-    { title: $localize`Mean duration`, value: '4m 12s', caption: $localize`Down 18s from last week`, kind: 'line',
+    { title: $localize`Mean duration`, value: $localize`${4}:minutes:m ${12}:seconds:s`,
+      caption: $localize`Down 18s from last week`, kind: 'line',
       values: [290, 284, 271, 268, 262, 259, 252],
       label: $localize`Mean duration trend: 4m 50s to 4m 12s over 7 days` },
-    { title: $localize`Open issues`, value: '7', caption: $localize`3 high, 4 low severity`, kind: 'bar',
+    { title: $localize`Open issues`, value: formatNumber(7, this.locale), caption: $localize`3 high, 4 low severity`, kind: 'bar',
       values: [3, 4], label: $localize`Open issues by severity: 3 high, 4 low` },
   ];
   comments: Comment[] = [

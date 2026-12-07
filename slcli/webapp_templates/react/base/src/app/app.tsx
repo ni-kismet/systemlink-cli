@@ -27,7 +27,11 @@ function Shell(): React.JSX.Element {
         <nav aria-label="Main navigation">
           <NimbleSwitch
             checked={theme === "dark"}
-            onChange={(event) => setTheme(event.target.checked ? "dark" : "light")}
+            onChange={(event) => {
+              const dark = event.target.checked;
+              // Ignore change events from syncing `checked` to a shell theme such as `color`.
+              setTheme((current) => (dark === (current === "dark") ? current : dark ? "dark" : "light"));
+            }}
           >
             Dark theme
           </NimbleSwitch>

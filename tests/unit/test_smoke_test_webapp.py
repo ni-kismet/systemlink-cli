@@ -33,6 +33,7 @@ def test_smoke_test_webapp_runs_generation_install_sbom_and_runtime_localized_bu
 
     workspace_dir = tmp_path / "smoke-check"
     smoke_test_webapp.smoke_test_webapp(workspace_dir, "Smoke Check")
+    npm = "npm.cmd" if smoke_test_webapp.sys.platform == "win32" else "npm"
 
     assert commands == [
         (
@@ -49,10 +50,10 @@ def test_smoke_test_webapp_runs_generation_install_sbom_and_runtime_localized_bu
             ],
             None,
         ),
-        (["npm", "install"], workspace_dir),
-        (["npm", "run", "i18n:extract"], workspace_dir),
-        (["npm", "run", "sbom"], workspace_dir),
-        (["npm", "run", "build"], workspace_dir),
+        ([npm, "install"], workspace_dir),
+        ([npm, "run", "i18n:extract"], workspace_dir),
+        ([npm, "run", "sbom"], workspace_dir),
+        ([npm, "run", "build"], workspace_dir),
     ]
     assert verified_builds == [(workspace_dir, "Smoke Check")]
 

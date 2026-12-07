@@ -41,7 +41,7 @@
       <ol class="detail__comments" aria-label="Comments" i18n-aria-label>
         <li *ngFor="let comment of comments">
           <header><strong>{{ comment.author }}</strong>
-            <time [attr.datetime]="comment.posted | date:'yyyy-MM-ddTHH:mm:ssXXX'">{{ comment.posted | date:'short' }}</time>
+            <time [attr.datetime]="comment.posted | date:'yyyy-MM-ddTHH:mm:ssZZZZZ'">{{ comment.posted | date:'short' }}</time>
           </header>
           <nimble-rich-text-viewer [markdown]="comment.markdown"></nimble-rich-text-viewer>
         </li>

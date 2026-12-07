@@ -57,6 +57,7 @@ export class TopLevelTablePageComponent implements AfterViewInit, OnDestroy {
   }
 
   ngAfterViewInit(): void { this.updateTable(); }
+  trackTile(_: number, tile: { value: string }): string { return tile.value; }
   ngOnDestroy(): void { this.active = false; }
 
   filter(event: Event): void {

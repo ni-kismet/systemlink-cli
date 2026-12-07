@@ -277,6 +277,7 @@
     "4873149362496451858": "Last 7 days",
     "4021238528293507707": "Daily tests run: 152 to 212 over 7 days",
     "3652062819089933466": "Mean duration",
+    "6685901114383979892": "{$minutes}m {$seconds}s",
     "795299036098679676": "Down 18s from last week",
     "9038824704617342760": "Mean duration trend: 4m 50s to 4m 12s over 7 days",
     "4852115625162521529": "Open issues",

@@ -4,7 +4,7 @@
       <h1 id="top-level-table-title" i18n>Top-level table</h1>
       <p i18n>Demo records only. Changes stay in this page; refresh restores the sample data.</p>
       <ok-fv-summary-panel role="group" aria-label="Record summary" i18n-aria-label>
-        <ok-fv-summary-panel-tile *ngFor="let tile of tiles"
+        <ok-fv-summary-panel-tile *ngFor="let tile of tiles; trackBy: trackTile"
           [count]="tile.count" [label]="tile.label" text-position="under"
           [selected]="workspace === tile.value" (click)="selectWorkspace(tile.value)"
         ></ok-fv-summary-panel-tile>
@@ -12,7 +12,7 @@
     </header>
     <div slot="sticky-header" class="top-level-table__sticky">
       <ok-fv-summary-panel size="compact" role="group" aria-label="Compact record summary" i18n-aria-label>
-        <ok-fv-summary-panel-tile *ngFor="let tile of tiles"
+        <ok-fv-summary-panel-tile *ngFor="let tile of tiles; trackBy: trackTile"
           [count]="tile.count" [label]="tile.label" text-position="under"
           [selected]="workspace === tile.value" (click)="selectWorkspace(tile.value)"
         ></ok-fv-summary-panel-tile>
