@@ -17,6 +17,7 @@ from slcli.migration.flows.service import migration_task_runner
 from slcli.migration.interrupt import raise_if_interrupted
 from slcli.migration.schema import VersionedModel
 from slcli.migration.state import MigrationDiscovery
+from slcli.migration.summary import MAX_LISTED_ITEMS
 from slcli.migration.testmonitor.migration_task import migrate_test_monitor_task
 from slcli.migration.testmonitor.models import TestMonitorMigration
 from slcli.migration.users.migration_task import migrate_users_task
@@ -46,7 +47,14 @@ def format_file_transfer_summary(transfer: FileTransfer) -> str:
         "File transfer:",
         f"  Transferred: {transfer.transferred}",
         f"  Already present: {transfer.already_present}",
+        f"  Failed: {len(transfer.failures)}",
+        *(
+            f"    Failed file {failure.id}: workspace={failure.workspace} error={failure.error_type}"
+            for failure in transfer.failures[:MAX_LISTED_ITEMS]
+        ),
     ]
+    if len(transfer.failures) > MAX_LISTED_ITEMS:
+        lines.append(f"    +{len(transfer.failures) - MAX_LISTED_ITEMS} more failures (see log)")
     return "\n".join(lines)
 
 
@@ -79,9 +87,6 @@ def migrate_flow(
         product_batch_size: Products per migration task.
         result_batch_size: Results, with their steps, per migration task.
         discovery: Completed discovery results, including the planned file IDs.
-
-    Raises:
-        click.ClickException: If any file failed to transfer.
     """
     raise_if_interrupted()
     mapping = synchronize_workspaces_task(
