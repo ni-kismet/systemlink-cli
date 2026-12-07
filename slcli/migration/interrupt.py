@@ -50,7 +50,7 @@ def _hard_stop(server: Optional[ManagedPrefectServer], migration_id: str) -> Non
         if server is not None:
             server.kill()
         _logger.warning("Terminated: migration=%s", migration_id)
-        click.echo("\nStopping immediately; in-flight writes may have completed.", err=True)
+        click.echo("\nStopping immediately.", err=True)
     except (OSError, psutil.Error) as exc:
         click.echo(f"Emergency shutdown failed: {exc}", err=True)
     finally:
@@ -111,12 +111,6 @@ def run_interruptible_worker_thread(
                     "Press Ctrl+C again to stop immediately.",
                     err=True,
                 )
-                if resume_command == "run":
-                    click.echo(
-                        "In-flight writes may have completed; interrupted batches are not "
-                        "reconciled. Inspect the destination before resuming.",
-                        err=True,
-                    )
                 click.echo(resume_hint(migration_id, resume_command), err=True)
                 click.echo(f"Log: {log_path}", err=True)
             if interrupt_count >= 2:

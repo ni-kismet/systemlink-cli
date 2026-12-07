@@ -213,7 +213,6 @@ def test_interrupt_drains_active_apply_and_cleans_owned_server(tmp_path: Path) -
     migration_id = (tmp_path / "migration-id").read_text("utf-8")
     text = child.output.read_text("utf-8")
     assert f"slcli migrate run --migration-id {migration_id}" in text
-    assert "interrupted batches are not reconciled" in text
     run_log = tmp_path / "state" / migration_id / "migration.log"
     assert "Interrupted: migration=" in run_log.read_text("utf-8")
 
@@ -226,7 +225,7 @@ def test_double_interrupt_stops_active_apply(tmp_path: Path) -> None:
         assert child.process.poll() is None
         child.hard_stop()
         child.assert_server_stopped()
-    assert "Stopping immediately;" in child.output.read_text("utf-8")
+    assert "Stopping immediately." in child.output.read_text("utf-8")
 
 
 def test_double_interrupt_during_server_cleanup(tmp_path: Path) -> None:
@@ -239,7 +238,7 @@ def test_double_interrupt_during_server_cleanup(tmp_path: Path) -> None:
         child.wait_for("stopping")
         child.hard_stop()
         child.assert_server_stopped()
-    assert "Stopping immediately;" in child.output.read_text("utf-8")
+    assert "Stopping immediately." in child.output.read_text("utf-8")
 
 
 @pytest.mark.parametrize("hard_stop", [False, True])
