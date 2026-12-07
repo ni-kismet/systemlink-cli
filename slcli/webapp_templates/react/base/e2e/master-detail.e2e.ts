@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 
 test("master detail", async ({ page }) => {
-  const errors = [];
-  const onError = (error) => errors.push(error.message);
+  const errors: string[] = [];
+  const onError = (error: Error) => errors.push(error.message);
   page.on("pageerror", onError);
-  const assert = (condition, message) => expect(condition, message).toBeTruthy();
+  const assert = (condition: unknown, message: string) => expect(condition, message).toBeTruthy();
   try {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto("/#/");
@@ -25,7 +25,8 @@ test("master detail", async ({ page }) => {
     await page.getByRole("heading", { name: "NI-SCOPE-002", exact: true }).waitFor();
     await page.waitForFunction(
       () =>
-        document.querySelector(".master-detail__edit-grid nimble-text-field")?.value === "Lab B",
+        document.querySelector<HTMLInputElement>(".master-detail__edit-grid nimble-text-field")
+          ?.value === "Lab B",
     );
     const location = page.getByRole("textbox", { name: "Location" });
     assert((await location.isEditable()) === false, "Fields must start readonly");
@@ -37,7 +38,9 @@ test("master detail", async ({ page }) => {
     await page.getByRole("button", { name: "Save details" }).click();
     await page.getByRole("button", { name: "Edit details" }).waitFor();
     await page.waitForFunction(
-      () => document.querySelector(".master-detail__edit-grid nimble-text-field")?.readOnly,
+      () =>
+        document.querySelector<HTMLInputElement>(".master-detail__edit-grid nimble-text-field")
+          ?.readOnly,
     );
     assert(
       (await location.inputValue()) === "Review lab",
@@ -85,7 +88,9 @@ test("master detail", async ({ page }) => {
     await filter.fill("no-match");
     await page.getByRole("status").filter({ hasText: "Adjust the filter" }).waitFor();
     await page.waitForFunction(
-      () => document.querySelector(".master-detail__toolbar nimble-button")?.disabled,
+      () =>
+        document.querySelector<HTMLButtonElement>(".master-detail__toolbar nimble-button")
+          ?.disabled,
     );
     await filter.fill("Lab A");
     await page.getByRole("heading", { name: "NI-DAQ-001", exact: true }).waitFor();

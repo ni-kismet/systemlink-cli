@@ -122,7 +122,7 @@ one built-in search. Changes are in memory and reset on reload.
 
 ## Browser tests
 
-Playwright tests in `e2e/` start the dev server and exercise each example page
+TypeScript Playwright tests in `e2e/` start the dev server and exercise each example page
 with demo data only. Install the browser once, then run them:
 
 ```bash

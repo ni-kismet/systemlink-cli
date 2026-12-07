@@ -435,7 +435,7 @@ def _customize_generated_package_json(
         "start": "ng serve --host 0.0.0.0",
         "build": "ng build",
         "i18n:extract": "ng extract-i18n",
-        "test:e2e": "playwright test",
+        "test:e2e": "tsc -p e2e/tsconfig.json && playwright test",
         "sbom": (
             "cyclonedx-npm --omit dev --output-format JSON "
             "--output-file sbom.cdx.json --validate --output-reproducible "

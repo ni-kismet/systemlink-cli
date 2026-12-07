@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 
 test('master detail', async ({ page }) => {
-  const errors = [];
-  const onError = error => errors.push(error.message);
+  const errors: string[] = [];
+  const onError = (error: Error) => errors.push(error.message);
   page.on('pageerror', onError);
-  const assert = (condition, message) => expect(condition, message).toBeTruthy();
+  const assert = (condition: unknown, message: string) => expect(condition, message).toBeTruthy();
   try {
     await page.goto('/#/master-detail');
     const filter = page.getByRole('combobox', { name: 'Filter devices...' });
@@ -24,7 +24,7 @@ test('master detail', async ({ page }) => {
     assert(await page.getByRole('option').count() === 1, 'Search must include edited location');
     await filter.fill('no-match');
     await page.getByText('Adjust the filter or add a real device query to populate this pattern.').waitFor();
-    await page.waitForFunction(() => document.querySelector('.master-detail__toolbar nimble-button')?.disabled);
+    await page.waitForFunction(() => document.querySelector<HTMLButtonElement>('.master-detail__toolbar nimble-button')?.disabled);
     await filter.fill('Lab A');
     await page.getByRole('heading', { name: 'NI-DAQ-001' }).waitFor();
     await filter.press('ArrowDown');

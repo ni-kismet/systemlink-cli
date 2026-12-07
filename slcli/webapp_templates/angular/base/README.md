@@ -124,7 +124,7 @@ shared DOM mount.
 
 ## Browser Tests
 
-Playwright tests in `e2e/` start `ng serve` and exercise each example page with
+TypeScript Playwright tests in `e2e/` are type-checked, then start `ng serve` and exercise each example page with
 demo data only. Install the browser once, then run them:
 
 ```bash

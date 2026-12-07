@@ -742,7 +742,7 @@ def test_webapp_new_react_generates_hosted_starter(
     for name in ("top-level-table-page.tsx", "detail-page.tsx", "master-detail-page.tsx"):
         assert (target / "src/app" / name).is_file()
     for name in ("top-level-table", "detail-page", "bulk-edit", "master-detail"):
-        assert (target / "e2e" / f"{name}.e2e.js").is_file()
+        assert (target / "e2e" / f"{name}.e2e.ts").is_file()
     assert package["scripts"]["test:e2e"] == "playwright test"
     assert "@playwright/test" in package["devDependencies"]
     assert "@ni/systemlink-clients-ts" in package["dependencies"]
@@ -953,8 +953,9 @@ def test_webapp_new_angular_includes_all_example_routes(
         "src/app/features/top-level-table/top-level-table-page.component.ts",
         "src/app/features/bulk-edit/bulk-edit-page.component.ts",
         "src/app/bulk-edit/mount.ts",
-        "e2e/master-detail.e2e.js",
-        "e2e/detail-page.e2e.js",
+        "e2e/master-detail.e2e.ts",
+        "e2e/detail-page.e2e.ts",
+        "e2e/tsconfig.json",
     ):
         assert (target / file).is_file()
     assert not (target / "src/app/features/assets/assets-page.component.ts").exists()

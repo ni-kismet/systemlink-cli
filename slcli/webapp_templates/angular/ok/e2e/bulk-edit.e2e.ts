@@ -1,8 +1,13 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 
 test("bulk edit", async ({ page }) => {
-  const assert = (condition, message) => expect(condition, message).toBeTruthy();
-  const issues = [];
+  const assert = (condition: unknown, message: string) => expect(condition, message).toBeTruthy();
+  const issues: string[] = [];
+  const box = async (locator: Locator) => {
+    const value = await locator.boundingBox();
+    if (!value) throw new Error("Expected a visible element");
+    return value;
+  };
   page.on("pageerror", (error) => issues.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error") issues.push(message.text());
@@ -10,7 +15,7 @@ test("bulk edit", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/#/bulk-edit");
   const table = page.getByRole("treegrid", { name: "Demo records", exact: true });
-  const row = (name) => table.getByRole("row").filter({ hasText: name });
+  const row = (name: string) => table.getByRole("row").filter({ hasText: name });
   const actions = page.getByRole("toolbar", { name: "Bulk edit actions" });
   const tools = page.getByRole("toolbar", { name: "Inventory actions" });
   const bar = page.locator("ok-fv-edit-commit-bar");
@@ -38,15 +43,21 @@ test("bulk edit", async ({ page }) => {
     );
   }
   assert(
-    (await tools.locator("ok-fv-search-input").evaluate((el) => el.appearance)) === "underline",
+    (await tools
+      .locator("ok-fv-search-input")
+      .evaluate((el: HTMLElement & { appearance: string }) => el.appearance)) === "underline",
     "Search is not underlined",
   );
   assert(
-    await tools.locator("nimble-button.bulk-edit__collapse").evaluate((el) => el.contentHidden),
+    await tools
+      .locator("nimble-button.bulk-edit__collapse")
+      .evaluate((el: HTMLElement & { contentHidden: boolean }) => el.contentHidden),
     "Collapse must be icon-only",
   );
   assert(
-    await bar.locator("nimble-button").evaluate((el) => el.contentHidden),
+    await bar
+      .locator("nimble-button")
+      .evaluate((el: HTMLElement & { contentHidden: boolean }) => el.contentHidden),
     "View must be icon-only",
   );
   assert(
@@ -61,21 +72,33 @@ test("bulk edit", async ({ page }) => {
     .locator("ok-fv-bulk-edit-field")
     .filter({ has: page.getByRole("textbox", { name: /^Location/ }) });
   const input = location.getByRole("textbox");
-  assert((await location.evaluate((el) => el.status)) === "mixed", "Mixed values not shown");
+  assert(
+    (await location.evaluate((el: HTMLElement & { status: string }) => el.status)) === "mixed",
+    "Mixed values not shown",
+  );
   await input.fill(" ");
   assert(await save.isDisabled(), "Blank input must not schedule an update");
   await location.getByRole("button", { name: "Clear Location" }).click();
   await page.waitForFunction(
-    () => document.querySelector("ok-fv-bulk-edit-field").status === "will-clear",
+    () =>
+      document.querySelector<HTMLElement & { status: string }>("ok-fv-bulk-edit-field")?.status ===
+      "will-clear",
   );
   await location.getByRole("button", { name: "Reset Location" }).click();
   await page.waitForFunction(
-    () => document.querySelector("ok-fv-bulk-edit-field").status === "mixed",
+    () =>
+      document.querySelector<HTMLElement & { status: string }>("ok-fv-bulk-edit-field")?.status ===
+      "mixed",
   );
   await input.fill("Lab C");
   await search.fill("Oscilloscope");
   await page.getByText("1 visible; 2 selected; 2 with pending changes", { exact: true }).waitFor();
-  assert((await bar.evaluate((el) => el.hiddenAffectedRowCount)) === 1, "Hidden selection missing");
+  assert(
+    (await bar.evaluate(
+      (el: HTMLElement & { hiddenAffectedRowCount: number }) => el.hiddenAffectedRowCount,
+    )) === 1,
+    "Hidden selection missing",
+  );
   await deselect.click();
   await page.getByRole("button", { name: "Keep editing" }).click();
   assert((await input.inputValue()) === "Lab C", "Cancel lost edits");
@@ -112,7 +135,7 @@ test("bulk edit", async ({ page }) => {
           style.display === "grid" &&
           style.borderBottomWidth === "1px" &&
           row.getBoundingClientRect().height === 40 &&
-          Number(getComputedStyle(row.querySelector("dt")).fontWeight) >= 600
+          Number(getComputedStyle(row.querySelector("dt") ?? row).fontWeight) >= 600
         );
       }),
     ),
@@ -127,7 +150,12 @@ test("bulk edit", async ({ page }) => {
   await bar.getByRole("button", { name: "Edit selected records" }).click();
   assert((await input.inputValue()) === "Draft", "View mode lost edits");
   await tools.getByRole("button", { name: "Collapse edit pane" }).click();
-  await page.waitForFunction(() => document.querySelector("ok-fv-split-layout").collapsed);
+  await page.waitForFunction(
+    () =>
+      document.querySelector<HTMLElement & { position: number; collapsed: boolean }>(
+        "ok-fv-split-layout",
+      )?.collapsed,
+  );
   assert(
     (await tools.locator("nimble-icon-arrow-left-two-rectangles").count()) === 1,
     "Expand icon missing",
@@ -140,7 +168,9 @@ test("bulk edit", async ({ page }) => {
   assert((await input.inputValue()) === "Draft", "Collapse lost edits");
   await revert.click();
   await page.waitForFunction(
-    () => document.querySelector("ok-fv-bulk-edit-field").status === "unchanged",
+    () =>
+      document.querySelector<HTMLElement & { status: string }>("ok-fv-bulk-edit-field")?.status ===
+      "unchanged",
   );
   await input.fill("Lab C");
   assert(
@@ -151,23 +181,27 @@ test("bulk edit", async ({ page }) => {
   await row("Oscilloscope").getByText("Lab C", { exact: true }).waitFor();
   await row("Multimeter").getByText("Lab B", { exact: true }).waitFor();
   const splitter = page.getByRole("separator", { name: "Resize panes" });
-  const before = await page.locator("ok-fv-split-layout").evaluate((el) => el.position);
+  const before = await page
+    .locator("ok-fv-split-layout")
+    .evaluate((el: HTMLElement & { position: number }) => el.position);
   await splitter.focus();
   await splitter.press("ArrowLeft");
   await page.waitForFunction(
-    (initial) => document.querySelector("ok-fv-split-layout").position < initial,
+    (initial) =>
+      (document.querySelector<HTMLElement & { position: number; collapsed: boolean }>(
+        "ok-fv-split-layout",
+      )?.position ?? initial) < initial,
     before,
   );
   await page.getByRole("switch", { name: "Dark theme" }).click();
   await page.waitForFunction(
-    () => document.querySelector("nimble-theme-provider").theme === "dark",
+    () =>
+      document.querySelector<HTMLElement & { theme: string }>("nimble-theme-provider")?.theme ===
+      "dark",
   );
   const border = await tools.evaluate((el) => getComputedStyle(el).borderBottomColor);
   assert(border !== "rgba(0, 0, 0, 0)" && border !== "transparent", "Dark divider missing");
   await page.setViewportSize({ width: 445, height: 800 });
-  assert(
-    (await page.locator(".bulk-edit__secondary").boundingBox()).width >= 300,
-    "Editor too narrow",
-  );
+  assert((await box(page.locator(".bulk-edit__secondary"))).width >= 300, "Editor too narrow");
   assert(issues.length === 0, `Browser errors: ${issues.join("; ")}`);
 });

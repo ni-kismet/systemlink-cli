@@ -1,8 +1,13 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 
 test("top-level table", async ({ page }) => {
-  const assert = (condition, message) => expect(condition, message).toBeTruthy();
-  const issues = [];
+  const assert = (condition: unknown, message: string) => expect(condition, message).toBeTruthy();
+  const issues: string[] = [];
+  const box = async (locator: Locator) => {
+    const value = await locator.boundingBox();
+    if (!value) throw new Error("Expected a visible element");
+    return value;
+  };
   page.on("pageerror", (error) => issues.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error") issues.push(message.text());
@@ -11,7 +16,7 @@ test("top-level table", async ({ page }) => {
   const table = page.getByRole("treegrid", { name: "Demo records" });
   const sticky = page.locator("ok-fv-sticky-header");
   const stickyShown = () =>
-    sticky.evaluate((el) => !el.shadowRoot.querySelector(".sticky-header").hidden);
+    sticky.evaluate((el) => !el.shadowRoot?.querySelector<HTMLElement>(".sticky-header")?.hidden);
   const toolbar = page.getByRole("toolbar", { name: "Record actions" });
   const search = toolbar.getByRole("textbox", { name: "Search records" });
   const add = toolbar.getByRole("button", { name: "New record", exact: true });
@@ -21,21 +26,24 @@ test("top-level table", async ({ page }) => {
   const tiles = page.locator(".top-level-table__header ok-fv-summary-panel-tile");
   assert((await tiles.count()) === 4, "Expected four summary tiles");
   assert(
-    await tiles.evaluateAll((els) =>
+    await tiles.evaluateAll((els: (HTMLElement & { textPosition: string })[]) =>
       els.every((el) => {
-        const count = el.shadowRoot.querySelector(".count").getBoundingClientRect();
-        const label = el.shadowRoot.querySelector(".label").getBoundingClientRect();
-        return el.textPosition === "under" && label.top >= count.bottom;
+        const count = el.shadowRoot?.querySelector(".count")?.getBoundingClientRect();
+        const label = el.shadowRoot?.querySelector(".label")?.getBoundingClientRect();
+        return el.textPosition === "under" && !!count && !!label && label.top >= count.bottom;
       }),
     ),
     "Full summary tile labels must sit below their counts",
   );
   assert(
-    (await tiles.evaluateAll((els) => els.map((el) => `${el.count} ${el.label}`))).join() ===
-      "48 All records,16 Validation,16 Manufacturing,16 Operations",
+    (
+      await tiles.evaluateAll((els: (HTMLElement & { count: number; label: string })[]) =>
+        els.map((el) => `${el.count} ${el.label}`),
+      )
+    ).join() === "48 All records,16 Validation,16 Manufacturing,16 Operations",
     "Expected 48 demo records split across three workspaces",
   );
-  const gray = (selector) =>
+  const gray = (selector: string) =>
     page.locator(selector).evaluate((el) => {
       const probe = document.createElement("span");
       probe.style.color = getComputedStyle(el).getPropertyValue(
@@ -55,7 +63,10 @@ test("top-level table", async ({ page }) => {
     .getByRole("cell", { name: "Calibration overview", exact: true })
     .waitFor({ state: "hidden" });
   await table.getByRole("cell", { name: "Production health", exact: true }).waitFor();
-  assert(await tiles.nth(2).evaluate((el) => el.selected), "Clicked tile should be selected");
+  assert(
+    await tiles.nth(2).evaluate((el: HTMLElement & { selected: boolean }) => el.selected),
+    "Clicked tile should be selected",
+  );
   await tiles.first().click();
   await table.getByRole("cell", { name: "Calibration overview", exact: true }).waitFor();
   assert(!(await stickyShown()), "Sticky header should start hidden");
@@ -66,13 +77,14 @@ test("top-level table", async ({ page }) => {
   await page.evaluate(() => window.scrollTo(0, 900));
   await page.waitForFunction(
     () =>
-      !document.querySelector("ok-fv-sticky-header").shadowRoot.querySelector(".sticky-header")
-        .hidden,
+      !document
+        .querySelector("ok-fv-sticky-header")
+        ?.shadowRoot?.querySelector<HTMLElement>(".sticky-header")?.hidden,
   );
   assert(
     (await page
       .locator(".top-level-table__sticky ok-fv-summary-panel")
-      .evaluate((el) => el.size)) === "compact",
+      .evaluate((el: HTMLElement & { size: string }) => el.size)) === "compact",
     "Sticky summary should be compact",
   );
   assert(
@@ -81,23 +93,26 @@ test("top-level table", async ({ page }) => {
   );
   assert(
     (await sticky.evaluate(
-      (el) => el.shadowRoot.querySelector(".sticky-header").getBoundingClientRect().top,
+      (el) => el.shadowRoot?.querySelector(".sticky-header")?.getBoundingClientRect().top,
     )) === 0,
     "Compact header should stick to the top",
   );
-  assert((await toolbar.boundingBox()).y < 0, "Toolbar should scroll away with the page");
+  assert((await box(toolbar)).y < 0, "Toolbar should scroll away with the page");
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForFunction(
     () =>
-      document.querySelector("ok-fv-sticky-header").shadowRoot.querySelector(".sticky-header")
-        .hidden,
+      document
+        .querySelector("ok-fv-sticky-header")
+        ?.shadowRoot?.querySelector<HTMLElement>(".sticky-header")?.hidden,
   );
   assert((await table.getByRole("columnheader").count()) === 4, "Expected four columns");
   for (const name of ["Name", "Created by", "Workspace", "Updated"]) {
     await table.getByRole("columnheader", { name, exact: true }).waitFor();
   }
   assert(
-    (await page.locator("ok-fv-search-input").evaluate((el) => el.appearance)) === "underline",
+    (await page
+      .locator("ok-fv-search-input")
+      .evaluate((el: HTMLElement & { appearance: string }) => el.appearance)) === "underline",
     "Search must use underline appearance",
   );
   assert(
@@ -125,27 +140,31 @@ test("top-level table", async ({ page }) => {
   );
   const toggle = page.getByRole("switch", { name: "Dark theme", exact: true });
   const provider = page.locator("nimble-theme-provider");
-  const previous = await provider.evaluate((el) => el.theme);
+  const previous = await provider.evaluate((el: HTMLElement & { theme: string }) => el.theme);
   await toggle.click();
   await page.waitForFunction(
-    (initial) => document.querySelector("nimble-theme-provider").theme !== initial,
+    (initial) =>
+      document.querySelector<HTMLElement & { theme: string }>("nimble-theme-provider")?.theme !==
+      initial,
     previous,
   );
   await toggle.click();
   await page.waitForFunction(
-    (initial) => document.querySelector("nimble-theme-provider").theme === initial,
+    (initial) =>
+      document.querySelector<HTMLElement & { theme: string }>("nimble-theme-provider")?.theme ===
+      initial,
     previous,
   );
   assert(
     await page
       .locator("ok-fv-toolbar > nimble-button[slot=end]")
-      .evaluate((el) => el.contentHidden),
+      .evaluate((el: HTMLElement & { contentHidden: boolean }) => el.contentHidden),
     "Refresh must be icon-only with an accessible label",
   );
-  const left = await add.boundingBox();
-  const right = await refresh.boundingBox();
+  const left = await box(add);
+  const right = await box(refresh);
   assert(
-    left.x < (await search.boundingBox()).x && left.y < right.y + right.height,
+    left.x < (await box(search)).x && left.y < right.y + right.height,
     "Primary action and search/refresh should share the toolbar",
   );
   await search.fill("  aLeX  ");
