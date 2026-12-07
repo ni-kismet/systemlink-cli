@@ -163,7 +163,9 @@ def _migration_process(
     (root / "server-pid").unlink(missing_ok=True)
     output = root / log_name
     startupinfo = None
+    creationflags = 0
     if sys.platform == "win32":
+        creationflags = subprocess.CREATE_NEW_CONSOLE
         startupinfo = subprocess.STARTUPINFO()
         startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         startupinfo.wShowWindow = subprocess.SW_HIDE
@@ -173,7 +175,7 @@ def _migration_process(
             stdout=log,
             stderr=subprocess.STDOUT,
             text=True,
-            creationflags=subprocess.CREATE_NEW_CONSOLE if sys.platform == "win32" else 0,
+            creationflags=creationflags,
             startupinfo=startupinfo,
             start_new_session=sys.platform != "win32",
         )
