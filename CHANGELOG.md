@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.11.0 (2026-12-08)
+
+### Features
+
+- Plan source assets against destination workspaces, systems, and files when creating a migration plan, and show excluded assets, assets without a destination system, and unmapped file links with their causes in the plan. (asset-planning)
+
+
 ## v3.10.3 (2026-12-08)
 
 ### Bug Fixes

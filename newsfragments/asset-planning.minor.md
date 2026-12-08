@@ -1,1 +1,0 @@
-Plan source assets against destination workspaces, systems, and files when creating a migration plan, and show excluded assets, assets without a destination system, and unmapped file links with their causes in the plan.
