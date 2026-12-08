@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.10.2 (2026-12-08)
+
+### Other Changes
+
+- Refresh the Poetry lockfile with the NI-standard Poetry version for Renovate. (renovate-poetry-version)
+
+
 ## v3.10.1 (2026-12-07)
 
 ### Other Changes
