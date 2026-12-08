@@ -20,7 +20,13 @@ from slcli.migration.feeds.validation import (
 _logger = logging.getLogger(__name__)
 
 
-def _validate(feed: DiscoveredFeed) -> DiscoveredFeed:
+def _apply_destination_constraints(feed: DiscoveredFeed) -> DiscoveredFeed:
+    """Fill in the feed's destination values and record what the destination rejects.
+
+    The destination name, description, and platform are the source values adapted
+    to the destination's rules in ``validation``. Values that can't be adapted
+    become exclusion reasons; lossy adaptations become warnings.
+    """
     reasons: List[FeedExclusionReason] = [
         reason
         for reason in feed.exclusion_reasons
@@ -72,20 +78,54 @@ def _validate(feed: DiscoveredFeed) -> DiscoveredFeed:
     )
 
 
-def _duplicate_ids(feeds: List[DiscoveredFeed]) -> Dict[str, Tuple[str, ...]]:
+def _exclude_duplicate_destination_names(feeds: List[DiscoveredFeed]) -> List[DiscoveredFeed]:
+    """Exclude every feed whose destination name collides with another in its workspace."""
     groups: Dict[Tuple[Optional[str], Optional[str]], List[str]] = defaultdict(list)
     for feed in feeds:
         if not feed.exclusion_reasons:
             groups[(feed.destination_workspace, feed.destination_name)].append(feed.id)
-    return {
+    duplicates = {
         feed_id: tuple(other for other in ids if other != feed_id)
         for ids in groups.values()
         if len(ids) > 1
         for feed_id in ids
     }
+    result = []
+    for feed in feeds:
+        if feed.id in duplicates:
+            feed = feed.model_copy(
+                update={
+                    "exclusion_reasons": feed.exclusion_reasons
+                    + (FeedExclusionReason.DUPLICATE_DESTINATION_NAME,),
+                    "duplicate_name_feed_ids": duplicates[feed.id],
+                }
+            )
+        result.append(feed)
+    return result
 
 
-def _detail(feed: DiscoveredFeed) -> Optional[str]:
+def _warn_shared_packages(feeds: List[DiscoveredFeed]) -> List[DiscoveredFeed]:
+    """Warn on included feeds that share a package with another included feed."""
+    package_feed_counts = Counter(
+        package.id
+        for feed in feeds
+        if not feed.exclusion_reasons
+        for package in {p.id: p for p in feed.packages}.values()
+    )
+    result = []
+    for feed in feeds:
+        if not feed.exclusion_reasons and any(
+            package_feed_counts[package.id] > 1 for package in feed.packages
+        ):
+            feed = feed.model_copy(
+                update={"warnings": feed.warnings + (FeedWarning.SHARED_PACKAGES,)}
+            )
+        result.append(feed)
+    return result
+
+
+def _exclusion_detail(feed: DiscoveredFeed) -> Optional[str]:
+    """Return a human-readable explanation of why the feed is excluded, if it is."""
     parts = []
     for reason in feed.exclusion_reasons:
         if reason == FeedExclusionReason.NO_WORKSPACE_MAPPING:
@@ -110,7 +150,7 @@ def _detail(feed: DiscoveredFeed) -> Optional[str]:
     return "; ".join(parts) or None
 
 
-def _log(feed: DiscoveredFeed) -> None:
+def _log_feed(feed: DiscoveredFeed) -> None:
     if feed.decision == "exclude":
         _logger.info(
             "Feed excluded: feed=%s workspace=%s reasons=%s package_issues=%s "
@@ -152,43 +192,27 @@ def plan_feeds(discovery: FeedDiscovery) -> FeedDiscovery:
     Returns:
         A copy of the discovery with the planning fields filled in.
     """
-    validated = [_validate(feed) for feed in discovery.feeds]
-    duplicates = _duplicate_ids(validated)
-    decided: List[DiscoveredFeed] = []
-    for feed in validated:
-        reasons = feed.exclusion_reasons
-        others = duplicates.get(feed.id, ())
-        if others:
-            reasons = reasons + (FeedExclusionReason.DUPLICATE_DESTINATION_NAME,)
-        decided.append(
-            feed.model_copy(
-                update={
-                    "exclusion_reasons": reasons,
-                    "duplicate_name_feed_ids": others,
-                    "decision": "exclude" if reasons else "include",
-                }
-            )
+    feeds = [_apply_destination_constraints(feed) for feed in discovery.feeds]
+    feeds = _exclude_duplicate_destination_names(feeds)
+    feeds = _warn_shared_packages(feeds)
+    feeds = [
+        feed.model_copy(
+            update={
+                "decision": "exclude" if feed.exclusion_reasons else "include",
+                "detail": _exclusion_detail(feed),
+            }
         )
+        for feed in feeds
+    ]
+    for feed in feeds:
+        _log_feed(feed)
 
-    package_feed_counts = Counter(
-        package.id
-        for feed in decided
-        if feed.decision == "include"
-        for package in {p.id: p for p in feed.packages}.values()
-    )
-    planned: List[DiscoveredFeed] = []
-    for feed in decided:
-        update: Dict[str, object] = {}
-        if feed.decision == "include" and any(
-            package_feed_counts[package.id] > 1 for package in feed.packages
-        ):
-            update["warnings"] = feed.warnings + (FeedWarning.SHARED_PACKAGES,)
-        feed = feed.model_copy(update=update)
-        feed = feed.model_copy(update={"detail": _detail(feed)})
-        _log(feed)
-        planned.append(feed)
+    result = discovery.model_copy(update={"feeds": tuple(feeds)})
+    _log_summary(result)
+    return result
 
-    result = discovery.model_copy(update={"feeds": tuple(planned)})
+
+def _log_summary(result: FeedDiscovery) -> None:
     excluded = Counter(reason.value for feed in result.feeds for reason in feed.exclusion_reasons)
     _logger.info(
         "Feed planning finished: included=%d excluded=%d excluded_by_reason=%s "
@@ -199,4 +223,3 @@ def plan_feeds(discovery: FeedDiscovery) -> FeedDiscovery:
         result.package_count,
         result.total_bytes,
     )
-    return result

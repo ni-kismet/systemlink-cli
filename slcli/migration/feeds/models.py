@@ -78,6 +78,11 @@ class DiscoveredFeed(_Persisted):
     packages: Tuple[DiscoveredPackage, ...] = ()
 
     destination_name: Optional[str] = None
+    """The name to create the feed with on the destination.
+
+    SystemLink Enterprise restricts feed names more than SLS, so this is the
+    source name rewritten to satisfy those rules (see ``destination_feed_name``).
+    """
     destination_description: Optional[str] = None
     destination_platform: Optional[str] = None
     duplicate_name_feed_ids: Tuple[str, ...] = ()
