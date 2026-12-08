@@ -60,23 +60,19 @@ def _newest_first(asset: DiscoveredAsset) -> Tuple[bool, float, str]:
 
 def map_systems_to_workspaces(
     systems: Iterable[System], workspace_names_by_id: Mapping[str, str]
-) -> Dict[str, str]:
+) -> Dict[str, Optional[str]]:
     """Return workspace names indexed by system minion ID.
 
-    Systems whose workspace ID is not in ``workspace_names_by_id`` are omitted.
+    Systems whose workspace ID is not in ``workspace_names_by_id`` map to None.
     """
-    return {
-        system.id: workspace_name
-        for system in systems
-        if (workspace_name := workspace_names_by_id.get(system.workspace)) is not None
-    }
+    return {system.id: workspace_names_by_id.get(system.workspace) for system in systems}
 
 
 def _workspace(
     record: SourceAsset,
     location: AssetLocation,
     workspace_names_by_id: Mapping[str, str],
-    system_workspaces: Mapping[str, str],
+    system_workspaces: Mapping[str, Optional[str]],
 ) -> Optional[str]:
     if record.workspace:
         return workspace_names_by_id.get(record.workspace)
@@ -86,22 +82,23 @@ def _workspace(
 def discover_assets(
     records: Iterable[SourceAsset],
     workspace_names_by_id: Mapping[str, str],
-    system_workspaces: Mapping[str, str],
+    system_workspaces: Mapping[str, Optional[str]],
     selected_workspaces: Optional[Collection[str]] = None,
 ) -> AssetDiscovery:
     """Create compact asset discovery results from source Asset Service records.
 
-    An asset's source workspace is its own workspace. An asset without one is in its
-    owning system's workspace, or Default when the system is unknown. Assets outside
-    the selected source workspaces, including assets in workspaces missing from
-    ``workspace_names_by_id``, are counted but not retained. Assets are ordered
-    newest-first by update time, then by ID; assets without an update time are last.
+    An asset's source workspace is its own workspace. An asset without one is mapped
+    to its owning system's source workspace, or Default when it has no known system.
+    Assets outside the selected source workspaces, including assets in workspaces
+    missing from ``workspace_names_by_id`` or on systems mapped to None, are counted
+    but not retained. Assets are ordered newest-first by update time, then by ID;
+    assets without an update time are last.
 
     Args:
         records: Source Asset Service assets.
         workspace_names_by_id: Enabled source workspace names by ID.
-        system_workspaces: Workspace name by system minion ID, used for assets without
-            a workspace.
+        system_workspaces: Workspace name by system minion ID, or None when the
+            system's workspace is disabled; used for assets without a workspace.
         selected_workspaces: Source workspace names to discover; all when None.
     """
     assets = []

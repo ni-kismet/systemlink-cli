@@ -26,7 +26,7 @@ def _asset(asset_id: str, minion_id: str = "minion-1", **overrides: object) -> S
 
 
 def test_map_systems_to_workspaces_resolves_workspace_ids_to_names() -> None:
-    """Only systems with an accessible source workspace contribute ownership."""
+    """Systems in a disabled source workspace map to None."""
     workspaces = map_systems_to_workspaces(
         [
             System(id="minion-1", workspace="workspace-1"),
@@ -35,7 +35,7 @@ def test_map_systems_to_workspaces_resolves_workspace_ids_to_names() -> None:
         {"workspace-1": "Source"},
     )
 
-    assert workspaces == {"minion-1": "Source"}
+    assert workspaces == {"minion-1": "Source", "minion-2": None}
 
 
 def test_planning_maps_discovered_asset_to_destination_workspace() -> None:
@@ -196,6 +196,18 @@ def test_discovery_omits_assets_in_disabled_workspaces() -> None:
         [_asset("asset-1", workspace="disabled-id")],
         workspace_names_by_id={"default-id": "Default"},
         system_workspaces={},
+    )
+
+    assert discovery.assets == ()
+    assert discovery.out_of_scope_count == 1
+
+
+def test_discovery_omits_assets_on_systems_in_disabled_workspaces() -> None:
+    """An asset inheriting a disabled workspace from its system is out of scope."""
+    discovery = discover_assets(
+        [_asset("asset-1")],
+        workspace_names_by_id={"default-id": "Default"},
+        system_workspaces={"minion-1": None},
     )
 
     assert discovery.assets == ()
