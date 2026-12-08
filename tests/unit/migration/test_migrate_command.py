@@ -21,11 +21,12 @@ from slcli.migration import command, orchestration, trust
 from slcli.migration.authorization import (
     MigrationPermissionReport,
     PermissionRequirement,
-    check_discovery_permissions,
-    check_migration_permissions,
+    check_permissions_needed_for_discovery,
+    check_permissions_needed_for_resource_migration,
 )
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileTransfer
+from slcli.migration.flows import discover as discovery_flow
 from slcli.migration.flows.discover import MigrationDiscovery
 from slcli.migration.flows.migrate import MigrationOutcome
 from slcli.migration.state import (
@@ -174,7 +175,7 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
         )
 
     monkeypatch.setattr(
-        orchestration,
+        discovery_flow,
         "check_discovery_permissions",
         lambda *args: MigrationPermissionReport(),
     )
@@ -199,11 +200,10 @@ def test_missing_permissions_stop_before_migration(
         system="https://destination",
         workspace="Lab",
         workspace_id="Lab-id",
-        operation="upload files",
         action="file:Create",
     )
     monkeypatch.setattr(
-        orchestration,
+        discovery_flow,
         "check_discovery_permissions",
         lambda *args: MigrationPermissionReport(),
     )
@@ -236,28 +236,36 @@ def test_missing_permissions_stop_before_migration(
 
 
 @pytest.mark.parametrize("subcommand", ["run", "plan"])
-def test_missing_source_read_permission_stops_before_discovery(
+def test_missing_source_read_permission_stops_before_resource_discovery(
     fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch, subcommand: str
 ) -> None:
-    """A missing source permission prevents discovery without offering to continue."""
+    """Workspace discovery precedes the permission check; resource discovery does not."""
     missing = PermissionRequirement(
         profile="source",
         system="https://source",
-        workspace="(accessible workspaces)",
-        workspace_id=None,
-        operation="read files",
+        workspace="Lab",
+        workspace_id="Lab-id",
         action="file:Read",
     )
-    check = MagicMock(
-        return_value=MigrationPermissionReport(missing=(missing,))
-    )
-    monkeypatch.setattr(orchestration, "check_discovery_permissions", check)
+    check = MagicMock(return_value=MigrationPermissionReport(missing=(missing,)))
+    monkeypatch.setattr(discovery_flow, "check_discovery_permissions", check)
     monkeypatch.setattr(command, "is_interactive_environment", lambda: True, raising=False)
     confirm = MagicMock(return_value=MagicMock(ask=MagicMock(return_value=True)))
     monkeypatch.setattr(questionary, "confirm", confirm)
     monkeypatch.setattr(command, "run_migration", orchestration.run_migration)
     monkeypatch.setattr(command, "finish_plan", orchestration.finish_plan)
-    discover = MagicMock()
+    discovered = discover_workspaces(_named(["Lab"]), ["Lab"])
+    workspace_discovery = MagicMock(return_value=discovered)
+    files_discovery = MagicMock()
+    test_monitor_discovery = MagicMock()
+    monkeypatch.setattr(discovery_flow, "discover_workspaces_task", workspace_discovery)
+    monkeypatch.setattr(discovery_flow, "discover_files_task", files_discovery)
+    monkeypatch.setattr(discovery_flow, "discover_test_monitor_task", test_monitor_discovery)
+    discover = MagicMock(
+        side_effect=lambda run, source, destination, workspaces, api_url: (
+            discovery_flow.discover_flow.fn(run.migration_id, source, destination, workspaces)
+        )
+    )
     monkeypatch.setattr(orchestration, "run_discovery", discover)
 
     result = _migrate(
@@ -272,13 +280,55 @@ def test_missing_source_read_permission_stops_before_discovery(
 
     assert result.exit_code == 1
     assert "read files" in result.output
-    assert "before discovery" in result.output
     assert "Migration stopped because required permissions are missing" in result.output
     confirm.assert_not_called()
-    discover.assert_not_called()
+    discover.assert_called_once()
+    workspace_discovery.assert_called_once()
+    files_discovery.assert_not_called()
+    test_monitor_discovery.assert_not_called()
     assert check.call_args.args[0].profile_name == "source"
-    assert check.call_args.args[1] == {"Lab": "Dest"}
+    assert check.call_args.args[1] == discovered
+    assert check.call_args.args[2] == ["Lab"]
     assert fake_discovery.calls == []
+
+
+def test_discovery_checks_permissions_after_workspaces_before_resources(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    events: List[str] = []
+    workspaces = discover_workspaces(_named(["Lab"]), ["Lab"])
+
+    def discover_workspaces_first(*args: object) -> object:
+        events.append("workspaces")
+        return workspaces
+
+    def check_permissions(*args: object) -> MigrationPermissionReport:
+        assert args[1] == workspaces
+        assert args[2] == ["Lab"]
+        events.append("permissions")
+        return MigrationPermissionReport()
+
+    def discover_files(*args: object) -> FileDiscovery:
+        events.append("files")
+        return FileDiscovery()
+
+    def discover_test_monitor(*args: object) -> TestMonitorDiscovery:
+        events.append("test monitor")
+        return TestMonitorDiscovery()
+
+    monkeypatch.setattr(discovery_flow, "discover_workspaces_task", discover_workspaces_first)
+    monkeypatch.setattr(discovery_flow, "check_discovery_permissions", check_permissions)
+    monkeypatch.setattr(
+        discovery_flow,
+        "resolve_migration_connection",
+        lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
+    )
+    monkeypatch.setattr(discovery_flow, "discover_files_task", discover_files)
+    monkeypatch.setattr(discovery_flow, "discover_test_monitor_task", discover_test_monitor)
+
+    discovery_flow.discover_flow.fn("migration", "source", "destination", ["Lab"])
+
+    assert events == ["workspaces", "permissions", "files", "test monitor"]
 
 
 @pytest.mark.parametrize("subcommand", ["plan", "apply"])
@@ -301,9 +351,28 @@ def test_authorization_lookup_failure_stops_migration(
         )
     monkeypatch.setattr(command, "finish_plan", orchestration.finish_plan)
     monkeypatch.setattr(command, "apply_saved_plan", orchestration.apply_saved_plan)
-    monkeypatch.setattr(orchestration, "check_discovery_permissions", check_discovery_permissions)
-    monkeypatch.setattr(orchestration, "check_migration_permissions", check_migration_permissions)
-    discover = MagicMock()
+    monkeypatch.setattr(
+        discovery_flow, "check_discovery_permissions", check_permissions_needed_for_discovery
+    )
+    monkeypatch.setattr(
+        orchestration,
+        "check_migration_permissions",
+        check_permissions_needed_for_resource_migration,
+    )
+    monkeypatch.setattr(
+        discovery_flow,
+        "discover_workspaces_task",
+        MagicMock(return_value=discover_workspaces(_named(["Lab"]), None)),
+    )
+    files_discovery = MagicMock()
+    test_monitor_discovery = MagicMock()
+    monkeypatch.setattr(discovery_flow, "discover_files_task", files_discovery)
+    monkeypatch.setattr(discovery_flow, "discover_test_monitor_task", test_monitor_discovery)
+    discover = MagicMock(
+        side_effect=lambda run, source, destination, workspaces, api_url: (
+            discovery_flow.discover_flow.fn(run.migration_id, source, destination, workspaces)
+        )
+    )
     migrate_flow = MagicMock()
     monkeypatch.setattr(orchestration, "run_discovery", discover)
     monkeypatch.setattr(orchestration, "migrate_flow", migrate_flow)
@@ -325,7 +394,12 @@ def test_authorization_lookup_failure_stops_migration(
     assert result.exit_code == 1
     assert f"profile '{failing_profile}'" in result.output
     assert "HTTP 403" in result.output
-    discover.assert_not_called()
+    if subcommand == "plan":
+        discover.assert_called_once()
+    else:
+        discover.assert_not_called()
+    files_discovery.assert_not_called()
+    test_monitor_discovery.assert_not_called()
     migrate_flow.assert_not_called()
 
 
@@ -936,9 +1010,9 @@ def test_saved_plan_checks_permissions_before_writes_without_rediscovery(
     assert planned.exit_code == 0, planned.output
     [run] = fake_discovery.runs()
     discovery_check = MagicMock(side_effect=AssertionError("unexpected discovery check"))
-    monkeypatch.setattr(orchestration, "check_discovery_permissions", discovery_check)
+    monkeypatch.setattr(discovery_flow, "check_discovery_permissions", discovery_check)
     missing = PermissionRequirement(
-        "destination", "https://destination", "Lab", "Lab-id", "upload files", "file:Create"
+        "destination", "https://destination", "Lab", "Lab-id", "file:Create"
     )
     monkeypatch.setattr(
         orchestration,
@@ -976,7 +1050,7 @@ def test_orchestration_checks_plan_before_writes(
     else:
         monkeypatch.setattr(orchestration, "run_discovery", lambda *args: discovery)
     missing = PermissionRequirement(
-        "destination", "https://destination", "Lab", "Lab-id", "upload files", "file:Create"
+        "destination", "https://destination", "Lab", "Lab-id", "file:Create"
     )
     monkeypatch.setattr(
         orchestration,

@@ -79,14 +79,17 @@ def fake_source(monkeypatch: pytest.MonkeyPatch) -> FakeSource:
         lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
     )
     monkeypatch.setattr(
-        orchestration,
-        "check_discovery_permissions",
-        lambda *args: MigrationPermissionReport(missing_source_workspace_read_access=True),
+        "slcli.migration.flows.discover.resolve_migration_connection",
+        lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
+    )
+    monkeypatch.setattr(
+        "slcli.migration.flows.discover.check_discovery_permissions",
+        lambda *args: MigrationPermissionReport(might_silently_omit_workspaces=True),
     )
     monkeypatch.setattr(
         orchestration,
         "check_migration_permissions",
-        lambda *args: MigrationPermissionReport(missing_source_workspace_read_access=True),
+        lambda *args: MigrationPermissionReport(might_silently_omit_workspaces=True),
     )
     monkeypatch.setattr(
         "slcli.migration.flows.migrate.select_users_task",

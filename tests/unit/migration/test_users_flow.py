@@ -124,7 +124,6 @@ def test_missing_selected_user_permission_stops_after_workspace_synchronization(
         "https://destination",
         "Lab1",
         "destination-lab1",
-        "create user workspace grants",
         "auth-mapping:Create",
         "user-id",
     )
@@ -195,7 +194,6 @@ def test_resume_after_missing_user_permissions_reuses_workspaces_and_review(
         "https://destination",
         "Lab1",
         "destination-Lab1",
-        "create user workspace grants",
         "auth-mapping:Create",
         "user-id",
     )

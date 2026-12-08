@@ -14,10 +14,7 @@ from prefect.settings import (
 )
 from pydantic import ValidationError
 
-from slcli.migration.authorization import (
-    check_discovery_permissions,
-    check_migration_permissions,
-)
+from slcli.migration.authorization import check_permissions_needed_for_resource_migration
 from slcli.migration.authorization_report import report_permission_findings
 from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.flows.discover import discover_flow
@@ -150,7 +147,6 @@ def create_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
     """Discover all selected resources and atomically save the completed plan."""
     inputs = run.inputs
     mappings = inputs.workspace_mappings
-    _verify_source_permissions(inputs.source_profile, mappings)
     workspaces = list(mappings) if mappings is not None else None
     discovery = run_discovery(
         run, inputs.source_profile, inputs.destination_profile, workspaces, api_url
@@ -167,12 +163,6 @@ def create_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
     return plan
 
 
-def _verify_source_permissions(profile: str, mappings: dict[str, str] | None) -> None:
-    source = resolve_migration_connection(profile)
-    report = check_discovery_permissions(source, mappings)
-    report_permission_findings(report, "discovery")
-
-
 def _verify_migration_permissions(
     source_profile: str,
     destination_profile: str,
@@ -181,5 +171,7 @@ def _verify_migration_permissions(
 ) -> None:
     source = resolve_migration_connection(source_profile)
     destination = resolve_migration_connection(destination_profile)
-    report = check_migration_permissions(source, destination, discovery, workspace_mappings)
+    report = check_permissions_needed_for_resource_migration(
+        source, destination, discovery, workspace_mappings
+    )
     report_permission_findings(report, "plan")
