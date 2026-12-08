@@ -100,6 +100,7 @@ def test_smoke_test_react_runs_generated_tests_and_static_build_verification(
     assert commands[0][-4:] == ["--framework", "react", "--toolchain", toolchain]
     assert commands[1:] == [
         ["npm", "install"],
+        ["npm", "run", "check"],
         ["npm", "test"],
         ["npm", "run", "sbom"],
         ["npm", "run", "build"],

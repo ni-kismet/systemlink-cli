@@ -143,6 +143,7 @@ def smoke_test_webapp(
     if framework == "angular":
         _run_command(["npm", "run", "i18n:extract"], cwd=workspace_dir)
     else:
+        _run_command(["npm", "run", "check"], cwd=workspace_dir)
         _run_command(["npm", "test"], cwd=workspace_dir)
     _run_command(["npm", "run", "sbom"], cwd=workspace_dir)
     _run_command(["npm", "run", "build"], cwd=workspace_dir)

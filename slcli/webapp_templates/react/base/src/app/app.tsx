@@ -30,7 +30,9 @@ function Shell(): React.JSX.Element {
             onChange={(event) => {
               const dark = event.target.checked;
               // Ignore change events from syncing `checked` to a shell theme such as `color`.
-              setTheme((current) => (dark === (current === "dark") ? current : dark ? "dark" : "light"));
+              setTheme((current) =>
+                dark === (current === "dark") ? current : dark ? "dark" : "light",
+              );
             }}
           >
             Dark theme
