@@ -1,6 +1,5 @@
 """E2E tests for two-sided workspace discovery and mapping."""
 
-from collections.abc import Generator
 from pathlib import Path
 
 import pytest
@@ -37,18 +36,14 @@ def endpoints() -> MigrationEndpoints:
 def disabled_workspace(
     endpoints: MigrationEndpoints,
     request: pytest.FixtureRequest,
-) -> Generator[Workspace, None, None]:
-    """Reuse a dedicated disabled workspace and leave it disabled after each test."""
+) -> Workspace:
+    """Reuse a dedicated workspace, disabling it first if a previous run left it enabled."""
     if request.param == "source":
         connection, workspace = endpoints.source, E2EWorkspace.DISABLED_SOURCE
     else:
         connection, workspace = endpoints.destination, E2EWorkspace.DISABLED_DESTINATION
-    name = workspace.value
     workspace_id = get_or_create_disabled_workspace(connection, workspace)
-    try:
-        yield Workspace(id=workspace_id, name=name, enabled=False)
-    finally:
-        get_or_create_disabled_workspace(connection, workspace)
+    return Workspace(id=workspace_id, name=workspace.value, enabled=False)
 
 
 def _migrate(endpoints: MigrationEndpoints, mapping: str, prefect_api_url: str) -> Result:
