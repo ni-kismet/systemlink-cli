@@ -122,7 +122,7 @@ def test_discovery_persists_typed_task_result(
     """The flow returns typed results and persists them in the run's storage."""
     run = create_migration_run("source", "destination", {"Lab": "Lab"}, tmp_path, **SERVERS)
 
-    discovery = run_discovery(run, "source", "destination", ["Lab"], test_prefect_server)
+    discovery = run_discovery(run, "source", "destination", {"Lab": "Lab"}, test_prefect_server)
 
     assert discovery.test_monitor == DISCOVERY
     assert discovery.files == FILES_DISCOVERY
@@ -130,7 +130,7 @@ def test_discovery_persists_typed_task_result(
     assert fake_source.calls == [
         {"migration_id": run.migration_id, "profile": "source", "workspaces": ["Lab"]}
     ]
-    assert len(list(run.results_path.iterdir())) == 5
+    assert len(list(run.results_path.iterdir())) == 6
     assert not run.server_home.exists()
 
 
@@ -140,9 +140,9 @@ def test_discovery_is_cached_per_input(
     """Repeating the same inputs reuses the persisted task; new inputs recompute."""
     run = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
 
-    first = run_discovery(run, "source", "destination", ["Lab"], test_prefect_server)
-    second = run_discovery(run, "source", "destination", ["Lab"], test_prefect_server)
-    run_discovery(run, "source", "destination", ["Other"], test_prefect_server)
+    first = run_discovery(run, "source", "destination", {"Lab": "Lab"}, test_prefect_server)
+    second = run_discovery(run, "source", "destination", {"Lab": "Lab"}, test_prefect_server)
+    run_discovery(run, "source", "destination", {"Other": "Other"}, test_prefect_server)
 
     assert second == first
     assert [call["workspaces"] for call in fake_source.calls] == [["Lab"], ["Other"]]

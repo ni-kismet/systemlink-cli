@@ -34,6 +34,7 @@ from slcli.migration.state import (
 )
 from slcli.migration.summary import (
     failed_items,
+    format_asset_plan,
     format_migration_summary,
     format_summary,
     format_workspace_mapping,
@@ -134,14 +135,16 @@ def _plan(
         discovery = plan.discovery
         status = "Plan reused" if reused else "Plan saved"
         _logger.info(
-            "%s: products=%d results=%d files=%d",
+            "%s: products=%d results=%d files=%d assets=%d",
             status,
             len(discovery.test_monitor.products),
             len(discovery.test_monitor.results),
             len(discovery.files.files),
+            len(discovery.assets.assets),
         )
     click.echo(f"{status}.")
     click.echo(format_summary(discovery.test_monitor, discovery.files))
+    click.echo(format_asset_plan(discovery.assets))
     click.echo(f"Log: {log_path}")
     click.echo(f"Apply the plan with: slcli migrate apply --migration-id {run.migration_id}")
 

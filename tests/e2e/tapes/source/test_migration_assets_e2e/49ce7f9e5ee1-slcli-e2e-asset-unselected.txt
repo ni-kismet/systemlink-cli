@@ -1,0 +1,1 @@
+slcli-e2e-asset-unselected.txt

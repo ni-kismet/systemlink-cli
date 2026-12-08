@@ -2,8 +2,14 @@
 
 from datetime import datetime, timezone
 
+from slcli.migration.assets.models import (
+    AssetDiscovery,
+    AssetLocation,
+    DiscoveredAsset,
+    UnmappedFileLink,
+)
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery
-from slcli.migration.summary import format_migration_summary, format_summary
+from slcli.migration.summary import format_asset_plan, format_migration_summary, format_summary
 from slcli.migration.testmonitor.models import (
     BatchResult,
     DiscoveredProduct,
@@ -117,3 +123,85 @@ def test_migration_summary_truncates_long_failure_lists() -> None:
     assert "Failed result r9:" in summary
     assert "Failed result r10:" not in summary
     assert "+2 more failures (see log)" in summary
+
+
+def test_asset_plan_lists_exclusions_and_warnings_with_guidance() -> None:
+    """Counts precede each exclusion and warning, followed by what the administrator can do."""
+    plan = AssetDiscovery(
+        assets=(
+            DiscoveredAsset(
+                id="a1",
+                workspace="Lab",
+                name="DAQ",
+                decision="include",
+                location=AssetLocation(minion_id="minion-1"),
+                missing_destination_system=True,
+                unmapped_file_links=(
+                    UnmappedFileLink(file_id="f1", cause="workspace-not-selected"),
+                    UnmappedFileLink(file_id="f2", cause="source-file-missing"),
+                ),
+            ),
+            DiscoveredAsset(
+                id="a2",
+                workspace="Lab",
+                decision="exclude",
+                exclusion_reason="no destination workspace mapping",
+            ),
+        ),
+        out_of_scope_count=3,
+    )
+
+    assert format_asset_plan(plan) == (
+        "Asset plan:\n"
+        "  Assets are not migrated yet; this shows how they will be migrated.\n"
+        "  Included: 1\n"
+        "  Excluded: 1\n"
+        "    a2: no destination workspace mapping\n"
+        "  Outside selected workspaces: 3\n"
+        "  Assets without a destination system: 1\n"
+        "    DAQ (a1): minion minion-1\n"
+        "  These assets will still be migrated and connect when their system moves to the "
+        "destination.\n"
+        "  Unmapped file links: 2\n"
+        "    DAQ (a1): file f1 (workspace not selected)\n"
+        "    DAQ (a1): file f2 (missing or inaccessible on the source)\n"
+        "  These assets will be migrated without their unmapped file links. To keep a link, "
+        "select its file's workspace or fix the link on the source, then create a new plan."
+    )
+
+
+def test_asset_plan_lists_only_counts_for_clean_assets() -> None:
+    """An asset plan without warnings shows only counts."""
+    plan = AssetDiscovery(
+        assets=(DiscoveredAsset(id="a1", workspace="Lab", decision="include"),),
+    )
+
+    assert format_asset_plan(plan) == (
+        "Asset plan:\n"
+        "  Assets are not migrated yet; this shows how they will be migrated.\n"
+        "  Included: 1\n"
+        "  Excluded: 0\n"
+        "  Outside selected workspaces: 0\n"
+        "  Assets without a destination system: 0\n"
+        "  Unmapped file links: 0"
+    )
+
+
+def test_asset_plan_truncates_long_warning_lists() -> None:
+    """Only the first links are listed; the remainder points at the saved plan."""
+    plan = AssetDiscovery(
+        assets=(
+            DiscoveredAsset(
+                id="a1",
+                workspace="Lab",
+                decision="include",
+                unmapped_file_links=tuple(UnmappedFileLink(file_id=f"f{i}") for i in range(12)),
+            ),
+        ),
+    )
+
+    summary = format_asset_plan(plan)
+
+    assert "a1: file f9 (cause unknown)" in summary
+    assert "a1: file f10" not in summary
+    assert "+2 more in the saved plan" in summary
