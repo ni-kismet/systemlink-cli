@@ -9,7 +9,7 @@ import pytest
 import requests
 
 from slcli.migration.connection import MigrationConnection
-from slcli.migration.feeds.client import REQUEST_ID_HEADER, SourceFeedClient
+from slcli.migration.feeds.client import REQUEST_ID_HEADER, SourceFeed, SourceFeedClient
 
 CONNECTION = MigrationConnection("source", "https://source", {"x-ni-api-key": "secret-key"})
 
@@ -68,14 +68,18 @@ def test_list_feeds_omits_package_references_and_parses_fields() -> None:
 
     assert session.calls[0]["url"] == "https://source/nirepo/v1/feeds"
     assert session.calls[0]["params"] == {"omitPackageReferences": "true"}
-    assert [(f.id, f.name, f.platform) for f in feeds] == [
-        ("f1", "Drivers", "ni-linux-rt"),
-        ("f2", "Tools", "windows"),
+    assert feeds == [
+        SourceFeed(
+            id="f1",
+            name="Drivers",
+            description=None,
+            platform="ni-linux-rt",
+            workspace="ws",
+            package_sources=["http://upstream"],
+            ready=False,
+        ),
+        SourceFeed(id="f2", name="Tools", platform="windows"),
     ]
-    assert feeds[0].description is None
-    assert feeds[0].package_sources == ["http://upstream"]
-    assert feeds[0].ready is False
-    assert feeds[1].workspace is None
 
 
 def test_list_packages_quotes_feed_id_and_reads_metadata() -> None:
