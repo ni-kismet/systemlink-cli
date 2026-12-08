@@ -28,20 +28,23 @@ def format_summary(discovery: TestMonitorDiscovery, files: FileDiscovery) -> str
     lines = [
         "Test Monitor discovery:",
         f"  Products: {len(discovery.products)}",
-        f"  Terminal results: {len(discovery.results)}",
-        f"  Failed workspaces: {len(discovery.failures)}",
-        *(f"    {failure.workspace}: {failure.error_type}" for failure in discovery.failures),
+        f"  Results: {len(discovery.results)}",
     ]
     if discovery.failures:
+        lines.append(f"  Failed workspaces: {len(discovery.failures)}")
+        lines.extend(
+            f"    {failure.workspace}: {failure.error_type}" for failure in discovery.failures
+        )
         lines.append("  Product workspaces were inferred without the failed workspaces.")
     lines.extend(
         [
             "File discovery:",
             f"  Files: {len(files.files)}",
-            f"  Failed workspaces: {len(files.failures)}",
-            *(f"    {failure.workspace}: {failure.error_type}" for failure in files.failures),
         ]
     )
+    if files.failures:
+        lines.append(f"  Failed workspaces: {len(files.failures)}")
+        lines.extend(f"    {failure.workspace}: {failure.error_type}" for failure in files.failures)
     return "\n".join(lines)
 
 

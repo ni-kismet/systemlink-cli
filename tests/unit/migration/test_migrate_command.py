@@ -418,6 +418,9 @@ def test_insecure_source_is_warned(fake_discovery: FakeDiscovery) -> None:
 
     assert "does not use HTTPS" in result.output
     assert "verification is disabled" in result.output
+    assert "independently verify" in result.output
+    assert "slcli config trust add" in result.output
+    assert "profile 'insecure' with --ssl-verify" in result.output
 
 
 def test_destination_profile_is_reused_by_migration_id(fake_discovery: FakeDiscovery) -> None:
