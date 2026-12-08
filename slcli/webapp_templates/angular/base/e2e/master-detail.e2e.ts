@@ -1,12 +1,14 @@
 import { expect, test } from '@playwright/test';
 
+const useHash: boolean = {{ROUTER_USE_HASH}};
+
 test('master detail', async ({ page }) => {
   const errors: string[] = [];
   const onError = (error: Error) => errors.push(error.message);
   page.on('pageerror', onError);
   const assert = (condition: unknown, message: string) => expect(condition, message).toBeTruthy();
   try {
-    await page.goto('/#/master-detail');
+    await page.goto(useHash ? '/#/master-detail' : '/master-detail');
     const filter = page.getByRole('combobox', { name: 'Filter devices...' });
     await filter.waitFor();
     assert(await page.locator('.master-detail__master input').count() === 1,

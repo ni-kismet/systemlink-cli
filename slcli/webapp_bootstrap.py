@@ -238,12 +238,11 @@ def _build_master_detail_page_template(enable_ok_feature: bool) -> str:
         list_markup = """
             <nimble-select
                 class=\"master-detail__list\"
-                aria-label=\"Devices\"
-                i18n-aria-label
                 filter-mode=\"standard\"
                 [(ngModel)]=\"selectedDeviceId\"
                 (ngModelChange)=\"onSelectedDeviceIdChange()\"
             >
+                <ng-container i18n>Devices</ng-container>
                 <nimble-list-option *ngFor=\"let device of devices\" [value]=\"device.id\">
                     {{ device.name }} · {{ device.model }} · {{ device.location }}
                 </nimble-list-option>
@@ -830,6 +829,8 @@ def _generate_new_webapp(
         if framework == "angular":
             _write_rendered_template_tree(template_dir.parent / "ok", target_dir, replacements)
     _write_rendered_template_tree(template_dir, target_dir, replacements)
+    if framework == "angular" and not include_bulk_edit:
+        _write_rendered_template_tree(template_dir.parent / "nimble", target_dir, replacements)
     if framework == "react":
         save_json_file(package_json_preview, str(target_dir / "package.json"))
         with (target_dir / "package.json").open("a", encoding="utf-8") as package_file:

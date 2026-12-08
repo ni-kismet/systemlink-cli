@@ -489,6 +489,8 @@ def test_webapp_new_with_nimble_only_keeps_template_base_dependencies(
             "--skip-install",
             "--with",
             "nimble",
+            "--routing",
+            "path",
         ],
     )
 
@@ -521,6 +523,11 @@ def test_webapp_new_with_nimble_only_keeps_template_base_dependencies(
     assert "nimble-list-option" in master_detail_html
     assert 'class="master-detail__filter"' not in master_detail_html
     assert 'filter-mode="standard"' in master_detail_html
+    assert "<ng-container i18n>Devices</ng-container>" in master_detail_html
+    master_detail_spec = (target / "e2e/master-detail.e2e.ts").read_text(encoding="utf-8")
+    assert "const useHash: boolean = false;" in master_detail_spec
+    assert "name: 'Devices'" in master_detail_spec
+    assert "Filter devices" not in master_detail_spec
 
 
 def test_webapp_new_accepts_ok_feature_pack(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:

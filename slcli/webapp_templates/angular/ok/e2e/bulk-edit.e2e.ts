@@ -1,5 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+const useHash: boolean = {{ROUTER_USE_HASH}};
+
 test("bulk edit", async ({ page }) => {
   const assert = (condition: unknown, message: string) => expect(condition, message).toBeTruthy();
   const issues: string[] = [];
@@ -13,7 +15,7 @@ test("bulk edit", async ({ page }) => {
     if (message.type() === "error") issues.push(message.text());
   });
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto("/#/bulk-edit");
+  await page.goto(useHash ? "/#/bulk-edit" : "/bulk-edit");
   const table = page.getByRole("treegrid", { name: "Demo records", exact: true });
   const row = (name: string) => table.getByRole("row").filter({ hasText: name });
   const actions = page.getByRole("toolbar", { name: "Bulk edit actions" });

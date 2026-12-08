@@ -1,5 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+const useHash: boolean = {{ROUTER_USE_HASH}};
+
 test("detail page", async ({ page }) => {
   const assert = (condition: unknown, message: string) => expect(condition, message).toBeTruthy();
   const issues: string[] = [];
@@ -12,7 +14,7 @@ test("detail page", async ({ page }) => {
   page.on("console", (message) => {
     if (message.type() === "error") issues.push(message.text());
   });
-  await page.goto("/#/detail");
+  await page.goto(useHash ? "/#/detail" : "/detail");
   await page.getByRole("heading", { name: "Calibration overview", level: 1 }).waitFor();
   await page.getByRole("region", { name: "Calibration overview" }).waitFor();
   await page.locator(".detail__hero dl").getByText("Alex Morgan").waitFor();

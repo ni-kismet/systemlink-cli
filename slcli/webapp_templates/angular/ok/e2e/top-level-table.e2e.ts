@@ -1,5 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 
+const useHash: boolean = {{ROUTER_USE_HASH}};
+
 test("top-level table", async ({ page }) => {
   const assert = (condition: unknown, message: string) => expect(condition, message).toBeTruthy();
   const issues: string[] = [];
@@ -12,7 +14,7 @@ test("top-level table", async ({ page }) => {
   page.on("console", (message) => {
     if (message.type() === "error") issues.push(message.text());
   });
-  await page.goto("/#/top-level-table");
+  await page.goto(useHash ? "/#/top-level-table" : "/top-level-table");
   const table = page.getByRole("treegrid", { name: "Demo records" });
   const sticky = page.locator("ok-fv-sticky-header");
   const stickyShown = () =>
