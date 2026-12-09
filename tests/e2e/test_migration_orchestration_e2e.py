@@ -134,9 +134,7 @@ def test_discovery_persists_typed_task_result(
     """The flow returns typed results and persists them in the run's storage."""
     run = create_migration_run("source", "destination", {"Lab": "Lab"}, tmp_path, **SERVERS)
 
-    discovery = run_discovery(
-        run, "source", "destination", ["Lab"], {"Lab": "Lab"}, test_prefect_server
-    )
+    discovery = run_discovery(run, "source", "destination", {"Lab": "Lab"}, test_prefect_server)
 
     assert discovery.test_monitor == DISCOVERY
     assert discovery.files == FILES_DISCOVERY
@@ -145,7 +143,7 @@ def test_discovery_persists_typed_task_result(
     assert fake_source.calls == [
         {"migration_id": run.migration_id, "profile": "source", "workspaces": ["Lab"]}
     ]
-    assert len(list(run.results_path.iterdir())) == 7
+    assert len(list(run.results_path.iterdir())) == 8
     assert not run.server_home.exists()
 
 
@@ -155,9 +153,9 @@ def test_discovery_is_cached_per_input(
     """Repeating the same inputs reuses the persisted task; new inputs recompute."""
     run = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
 
-    first = run_discovery(run, "source", "destination", ["Lab"], None, test_prefect_server)
-    second = run_discovery(run, "source", "destination", ["Lab"], None, test_prefect_server)
-    run_discovery(run, "source", "destination", ["Other"], None, test_prefect_server)
+    first = run_discovery(run, "source", "destination", {"Lab": "Lab"}, test_prefect_server)
+    second = run_discovery(run, "source", "destination", {"Lab": "Lab"}, test_prefect_server)
+    run_discovery(run, "source", "destination", {"Other": "Other"}, test_prefect_server)
 
     assert second == first
     assert [call["workspaces"] for call in fake_source.calls] == [["Lab"], ["Other"]]
@@ -174,7 +172,6 @@ def test_failed_run_does_not_affect_later_runs(
             "source",
             "destination",
             None,
-            None,
             test_prefect_server,
         )
 
@@ -182,7 +179,7 @@ def test_failed_run_does_not_affect_later_runs(
     run = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
 
     assert (
-        run_discovery(run, "source", "destination", None, None, test_prefect_server).test_monitor
+        run_discovery(run, "source", "destination", None, test_prefect_server).test_monitor
         == DISCOVERY
     )
 
@@ -196,9 +193,9 @@ def test_managed_server_restart_reuses_persisted_discovery(
     run = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
 
     with prefect_server(run) as api_url:
-        first = run_discovery(run, "source", "destination", None, None, api_url)
+        first = run_discovery(run, "source", "destination", None, api_url)
     with prefect_server(run) as api_url:
-        second = run_discovery(run, "source", "destination", None, None, api_url)
+        second = run_discovery(run, "source", "destination", None, api_url)
 
     assert second == first
     assert len(fake_source.calls) == 1
@@ -210,10 +207,10 @@ def test_cached_discovery_does_not_depend_on_server_history(
 ) -> None:
     """Result storage alone restores a run; any server can serve the next flow."""
     run = create_migration_run("source", "destination", None, tmp_path, **SERVERS)
-    first = run_discovery(run, "source", "destination", None, None, test_prefect_server)
+    first = run_discovery(run, "source", "destination", None, test_prefect_server)
 
     with prefect_server(run) as fresh_server_url:
-        second = run_discovery(run, "source", "destination", None, None, fresh_server_url)
+        second = run_discovery(run, "source", "destination", None, fresh_server_url)
 
     assert second == first
     assert len(fake_source.calls) == 1

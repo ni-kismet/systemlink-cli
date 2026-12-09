@@ -3,7 +3,7 @@
 import logging
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 
 import click
 from prefect.events.worker import EventsWorker
@@ -61,7 +61,6 @@ def run_discovery(
     run: MigrationRun,
     source_profile: str,
     destination_profile: str,
-    workspaces: Optional[List[str]],
     workspace_mappings: Optional[Dict[str, str]],
     api_url: str,
 ) -> MigrationDiscovery:
@@ -71,14 +70,13 @@ def run_discovery(
         run: Migration run that provides the client home and result storage.
         source_profile: Name of the source profile.
         destination_profile: Name of the destination profile.
-        workspaces: Source workspace names to discover; all workspaces when None.
-        workspace_mappings: Destination workspace name by source workspace name;
-            each workspace maps to the same name when None.
+        workspace_mappings: Source to destination names of the workspaces to discover; all
+            workspaces, by name, when None.
         api_url: Prefect API URL from :func:`prefect_server`.
     """
     with _run_settings(run, api_url):
         return discover_flow(
-            run.migration_id, source_profile, destination_profile, workspaces, workspace_mappings
+            run.migration_id, source_profile, destination_profile, workspace_mappings
         )
 
 
@@ -149,15 +147,8 @@ def finish_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
 def run_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
     """Discover all selected resources and atomically save the completed plan."""
     inputs = run.inputs
-    mappings = inputs.workspace_mappings
-    workspaces = list(mappings) if mappings is not None else None
     discovery = run_discovery(
-        run,
-        inputs.source_profile,
-        inputs.destination_profile,
-        workspaces,
-        mappings,
-        api_url,
+        run, inputs.source_profile, inputs.destination_profile, inputs.workspace_mappings, api_url
     )
     try:
         plan = MigrationPlan(migration_id=run.migration_id, discovery=discovery)

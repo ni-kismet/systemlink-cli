@@ -1,8 +1,9 @@
 """Human-readable summaries of migration discovery, mapping, and outcomes."""
 
 from collections import Counter
-from typing import List, Sequence
+from typing import List, Optional, Sequence
 
+from slcli.migration.assets.models import AssetDiscovery, DiscoveredAsset, UnmappedFileLinkCause
 from slcli.migration.feeds.models import FeedDiscovery, FeedWarning
 from slcli.migration.feeds.validation import MAX_DESCRIPTION_UTF16_UNITS
 from slcli.migration.files.models import FileDiscovery
@@ -11,6 +12,10 @@ from slcli.migration.testmonitor.models import TestMonitorMigration
 from slcli.migration.workspaces import WorkspaceMapping
 
 MAX_LISTED_ITEMS = 10
+_UNMAPPED_FILE_CAUSES = {
+    "workspace-not-selected": "workspace not selected",
+    "source-file-missing": "missing or inaccessible on the source",
+}
 
 
 def format_workspace_mapping(mapping: WorkspaceMapping) -> str:
@@ -114,6 +119,63 @@ def format_summary(
         ]
     )
     lines.append(format_feed_summary(feeds))
+    return "\n".join(lines)
+
+
+def _asset_label(asset: DiscoveredAsset) -> str:
+    return f"{asset.name} ({asset.id})" if asset.name else asset.id
+
+
+def _cause(cause: Optional[UnmappedFileLinkCause]) -> str:
+    return _UNMAPPED_FILE_CAUSES[cause] if cause else "cause unknown"
+
+
+def _limited(items: Sequence[str]) -> List[str]:
+    lines = [f"    {item}" for item in items[:MAX_LISTED_ITEMS]]
+    if len(items) > MAX_LISTED_ITEMS:
+        lines.append(f"    +{len(items) - MAX_LISTED_ITEMS} more in the saved plan")
+    return lines
+
+
+def format_asset_plan(plan: AssetDiscovery) -> str:
+    """Return asset plan counts and the first exclusions and warnings of each kind."""
+    included = [asset for asset in plan.assets if asset.decision == "include"]
+    excluded = [
+        f"{_asset_label(asset)}: {asset.exclusion_reason}"
+        for asset in plan.assets
+        if asset.decision == "exclude"
+    ]
+    missing_systems = [
+        f"{_asset_label(asset)}: minion {asset.location.minion_id}"
+        for asset in included
+        if asset.missing_destination_system
+    ]
+    unmapped_links = [
+        f"{_asset_label(asset)}: file {link.file_id} ({_cause(link.cause)})"
+        for asset in included
+        for link in asset.unmapped_file_links
+    ]
+    lines = [
+        "Asset plan:",
+        "  Assets are not migrated yet; this shows how they will be migrated.",
+        f"  Included: {len(included)}",
+        f"  Excluded: {len(excluded)}",
+        *_limited(excluded),
+        f"  Outside selected workspaces: {plan.out_of_scope_count}",
+        f"  Assets without a destination system: {len(missing_systems)}",
+        *_limited(missing_systems),
+    ]
+    if missing_systems:
+        lines.append(
+            "  These assets will still be migrated and connect when their system moves to the "
+            "destination."
+        )
+    lines.extend([f"  Unmapped file links: {len(unmapped_links)}", *_limited(unmapped_links)])
+    if unmapped_links:
+        lines.append(
+            "  These assets will be migrated without their unmapped file links. To keep a link, "
+            "select its file's workspace or fix the link on the source, then create a new plan."
+        )
     return "\n".join(lines)
 
 

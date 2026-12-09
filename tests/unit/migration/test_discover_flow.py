@@ -47,6 +47,7 @@ def test_discover_flow_plans_discovered_feeds(monkeypatch: pytest.MonkeyPatch) -
         discover, "discover_test_monitor_task", lambda *args: TestMonitorDiscovery()
     )
     monkeypatch.setattr(discover, "discover_assets_task", lambda *args: AssetDiscovery())
+    monkeypatch.setattr(discover, "plan_assets_task", lambda *args: AssetDiscovery())
 
     def discover_feeds(*args: Any) -> FeedDiscovery:
         calls.append(("discover", *args))
@@ -59,7 +60,7 @@ def test_discover_flow_plans_discovered_feeds(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(discover, "discover_feeds_task", discover_feeds)
     monkeypatch.setattr(discover, "plan_feeds_task", plan_feeds_task)
 
-    result = discover.discover_flow.fn("m", "source", "destination", ["Lab"], {"Lab": "Dest"})
+    result = discover.discover_flow.fn("m", "source", "destination", {"Lab": "Dest"})
 
     assert result.feeds == PLANNED
     assert calls == [
@@ -84,10 +85,9 @@ def test_run_migration_saves_feed_plan_before_migrating(
         migration_id: str,
         source_profile: str,
         destination_profile: str,
-        workspaces: Optional[List[str]],
         workspace_mappings: Optional[Dict[str, str]],
     ) -> MigrationDiscovery:
-        discover_calls.append({"workspaces": workspaces, "mappings": workspace_mappings})
+        discover_calls.append({"mappings": workspace_mappings})
         return MigrationDiscovery(
             workspaces=WORKSPACES,
             files=FileDiscovery(),
@@ -108,6 +108,6 @@ def test_run_migration_saves_feed_plan_before_migrating(
         orchestration.run_migration(run, "http://prefect")
 
     assert migrated == [PLANNED]
-    assert discover_calls == [{"workspaces": ["Lab"], "mappings": {"Lab": "Dest"}}]
+    assert discover_calls == [{"mappings": {"Lab": "Dest"}}]
     assert "Feed plan saved:\nFeeds:\n  Included: 1" in caplog.text
     assert "Lab/.NET -> NET" in caplog.text

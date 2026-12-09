@@ -166,7 +166,6 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
             ),
             test_monitor=fake.migration,
             files=FileTransfer(),
-            assets=AssetDiscovery(),
         )
 
     monkeypatch.setattr(command, "prefect_server", prefect_server)
@@ -517,7 +516,6 @@ def test_destination_readonly_applies_to_workspace_creation(
             mapping=mapping,
             test_monitor=fake_discovery.migration,
             files=FileTransfer(),
-            assets=AssetDiscovery(),
         )
 
     monkeypatch.setattr(command, "run_migration", run_migration)
@@ -720,7 +718,6 @@ def fake_plan(fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch) ->
             discovery=run.read_plan().discovery,
             test_monitor=TestMonitorMigration(),
             files=FileTransfer(),
-            assets=AssetDiscovery(),
         )
 
     def run_migration(run: MigrationRun, api_url: str) -> MigrationOutcome:

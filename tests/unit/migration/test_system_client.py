@@ -4,6 +4,7 @@ from typing import Any, Dict, List
 
 import pytest
 from pydantic import ValidationError
+from requests.adapters import HTTPAdapter
 
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.system_client import PAGE_SIZE, SystemClient
@@ -68,3 +69,13 @@ def test_query_systems_rejects_malformed_response() -> None:
 
     with pytest.raises(ValidationError):
         list(client.query_systems())
+
+
+def test_retries_query_systems_posts() -> None:
+    """The default session retries the read-only query POST on transient failures."""
+    adapter = SystemClient(CONNECTION)._session.get_adapter(
+        "https://source/nisysmgmt/v1/query-systems"
+    )
+
+    assert isinstance(adapter, HTTPAdapter)
+    assert "POST" in (adapter.max_retries.allowed_methods or ())
