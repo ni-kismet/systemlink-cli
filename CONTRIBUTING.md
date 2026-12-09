@@ -65,6 +65,30 @@ poetry run pytest --cov
 poetry run pytest tests/e2e/ -n auto
 ```
 
+For longer coverage-guided runs of the Hypothesis tests, start HypoFuzz locally:
+
+```bash
+HYPOTHESIS_STORAGE_DIRECTORY="$PWD/build/ai/hypofuzz-trial/full-storage" \
+  poetry run -- hypothesis fuzz -n 2 --host 127.0.0.1 --port 9999 -- \
+  -o addopts=--strict-markers tests/unit
+```
+
+Open `http://127.0.0.1:9999/` for the dashboard. Stop the run with Ctrl-C.
+The pytest options disable the default coverage collection for parallel workers.
+HypoFuzz currently cannot reliably run tests that request pytest's `tmp_path` fixture.
+
+Stop fuzzing before updating the branch or changing code, then restart with the same
+storage directory to reuse the local corpus. Check the dashboard for failures; stopping
+does not print a final findings report. Replay saved examples through pytest with:
+
+```bash
+HYPOTHESIS_STORAGE_DIRECTORY="$PWD/build/ai/hypofuzz-trial/full-storage" \
+  poetry run pytest tests/unit -q
+```
+
+The corpus is git-ignored and stays on this machine. When a failure is reproducible,
+add its minimized example as a regression test before fixing the behavior.
+
 ### Changelog Fragments
 
 - Every pull request must include at least one Towncrier change fragment in `newsfragments/`
@@ -132,6 +156,7 @@ Based on [CLI Guidelines](https://clig.dev), SystemLink CLI follows these patter
   - `PERMISSION_DENIED = 4`: Permission/authorization error
   - `NETWORK_ERROR = 5`: Network connectivity error
 - Use `handle_api_error(exc)` function for consistent API error handling
+- `handle_api_error(exc)` maps HTTP 401/403 to `PERMISSION_DENIED`, 404 to `NOT_FOUND`, and 400/429/500 to `GENERAL_ERROR` before message-based fallback. Timeouts and connection failures use `NETWORK_ERROR`.
 - Use `format_success(message, data)` function for consistent success messages
 - Always exit with appropriate codes using `sys.exit(ExitCodes.*)` rather than raising ClickException
 

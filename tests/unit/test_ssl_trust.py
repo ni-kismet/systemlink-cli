@@ -16,6 +16,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
+from hypothesis import given, strategies as st
 
 
 def _make_ca(
@@ -572,6 +573,42 @@ def test_server_origin_normalization() -> None:
     assert get_ssl_server_origin("https://[::1]:8443") == "https://[::1]:8443"
     with pytest.raises(ValueError, match="HTTPS"):
         get_ssl_server_origin("http://example.com")
+
+
+@given(
+    hostname=st.text(
+        alphabet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+        min_size=1,
+        max_size=30,
+    ),
+    port=st.one_of(st.none(), st.integers(min_value=1, max_value=65535)),
+    path=st.text(
+        alphabet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~", max_size=30
+    ),
+    query=st.text(
+        alphabet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~", max_size=30
+    ),
+    fragment=st.text(
+        alphabet="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~", max_size=30
+    ),
+)
+def test_server_origin_is_idempotent_and_ignores_url_suffixes(
+    hostname: str, port: int | None, path: str, query: str, fragment: str
+) -> None:
+    """URL paths and suffixes do not change the normalized HTTPS origin."""
+    from slcli.ssl_trust import get_ssl_server_origin
+
+    host = f"{hostname.upper()}.example"
+    port_suffix = f":{port}" if port is not None else ""
+    authority_url = f"https://{host}{port_suffix}"
+    url = f"{authority_url}/{path}?query={query}#{fragment}"
+    expected_origin = f"https://{host.lower()}:{port or 443}"
+
+    origin = get_ssl_server_origin(url)
+
+    assert origin == expected_origin
+    assert get_ssl_server_origin(origin) == origin
+    assert get_ssl_server_origin(authority_url) == origin
 
 
 @pytest.mark.parametrize(

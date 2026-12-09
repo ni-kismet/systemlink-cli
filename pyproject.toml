@@ -78,6 +78,8 @@ mypy = ">=1.0"
 
 # Test
 pytest = ">=7.0"
+hypothesis = "^6.170.33"
+hypofuzz = "^25.11.1"
 pytest-cov = ">=3.0"
 pytest-timeout = ">=2.1.0"
 pyinstaller = "^6.14.2"

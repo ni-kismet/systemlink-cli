@@ -1,14 +1,18 @@
 """Tests for shared CLI utility behavior."""
 
-from typing import Any, List
+from string import ascii_letters, digits
+from typing import Any, Dict, List
 from unittest.mock import Mock
 
 import click
 import pytest
+from hypothesis import given, strategies as st
 
 from slcli.cli_utils import (
+    build_query_params,
     confirm_bulk_operation,
     confirmation_option,
+    handle_pagination,
     is_interactive_environment,
     paginate_list_output,
 )
@@ -69,6 +73,83 @@ def test_noninteractive_table_stops_after_one_page(monkeypatch: Any, capsys: Any
     output = capsys.readouterr()
     assert output.out.strip() == "{'id': '0'}"
     assert "Showing 1 of 3" in output.err
+
+
+@given(
+    raw_filters=st.dictionaries(
+        keys=st.text(alphabet=ascii_letters + digits + "_", min_size=1, max_size=10),
+        values=st.one_of(
+            st.none(),
+            st.booleans(),
+            st.integers(min_value=-100, max_value=100),
+            st.text(max_size=20),
+        ),
+        max_size=10,
+    ),
+    sort_by=st.one_of(st.none(), st.text(max_size=20)),
+    sort_order=st.sampled_from(("asc", "desc")),
+    page_size=st.one_of(st.none(), st.integers(min_value=1, max_value=100)),
+    page=st.one_of(st.none(), st.integers(min_value=0, max_value=100)),
+)
+def test_build_query_params_preserves_generated_options(
+    raw_filters: Dict[str, Any],
+    sort_by: str | None,
+    sort_order: str,
+    page_size: int | None,
+    page: int | None,
+) -> None:
+    """Query parameters preserve falsy filters and compute zero-based offsets."""
+    filters = {f"filter_{key}": value for key, value in raw_filters.items()}
+
+    params = build_query_params(filters, sort_by, sort_order, page_size, page)
+
+    expected_params = {key: value for key, value in filters.items() if value is not None}
+    if sort_by:
+        expected_params["sortBy"] = sort_by
+        expected_params["sortOrder"] = sort_order
+    if page_size is not None:
+        expected_params["take"] = page_size
+    if page is not None:
+        expected_params["skip"] = page * (page_size or 100)
+    assert params == expected_params
+
+
+@given(
+    item_ids=st.lists(st.integers(min_value=-100, max_value=100), max_size=40),
+    page_size=st.integers(min_value=1, max_value=10),
+    max_items=st.one_of(st.none(), st.integers(min_value=1, max_value=50)),
+)
+def test_handle_pagination_preserves_items_and_respects_limit(
+    item_ids: List[int], page_size: int, max_items: int | None
+) -> None:
+    """Pagination returns records in order, honors limits, and advances offsets."""
+    items = [{"id": item_id} for item_id in item_ids]
+    request_params: List[Dict[str, int]] = []
+
+    def get_page(url: str, params: Dict[str, int]) -> Mock:
+        assert url == "https://example.test/resources"
+        request_params.append(dict(params))
+        response = Mock()
+        start = params["skip"]
+        response.json.return_value = {"items": items[start : start + page_size]}
+        return response
+
+    session: Any = Mock()
+    session.get.side_effect = get_page
+    expected_items = items if max_items is None else items[:max_items]
+
+    result = handle_pagination(
+        session,
+        "https://example.test/resources",
+        page_size=page_size,
+        max_items=max_items,
+    )
+
+    assert result == expected_items
+    assert request_params
+    assert request_params == [
+        {"take": page_size, "skip": index * page_size} for index in range(len(request_params))
+    ]
 
 
 @pytest.mark.parametrize("items", [[], [{"id": "1"}, {"id": "2"}]])

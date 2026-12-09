@@ -4,6 +4,7 @@ import hashlib
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey
+from hypothesis import given, strategies as st
 
 import slcli.managed_client.crypto as crypto_module
 from slcli.managed_client.crypto import (
@@ -72,6 +73,61 @@ def test_aes_192_cbc_hmac_rejects_tampering() -> None:
 
     with pytest.raises(CryptoError, match="integrity verification"):
         decrypt_aes_192_cbc_hmac(bytes(serialized), key)
+
+
+@given(
+    plaintext=st.one_of(
+        st.binary(max_size=512),
+        st.sampled_from(
+            tuple(b"x" * size for size in (0, 1, 3, 4, 5, 7, 8, 9, 15, 16, 17, 31, 32, 33))
+        ),
+    ),
+    secret=st.binary(min_size=56, max_size=56),
+    iv=st.binary(min_size=16, max_size=16),
+    nonce=st.one_of(st.none(), st.binary(min_size=36, max_size=36)),
+)
+def test_generated_aes_envelopes_preserve_plaintext_at_padding_boundaries(
+    plaintext: bytes, secret: bytes, iv: bytes, nonce: bytes | None
+) -> None:
+    """Salt framing round-trips arbitrary bytes with and without its nonce prefix."""
+    envelope = encrypt_aes_192_cbc_hmac(plaintext, secret, iv=iv, nonce=nonce)
+
+    assert envelope.iv == iv
+    assert len(envelope.ciphertext) % 16 == 0
+    assert (
+        decrypt_aes_192_cbc_hmac(envelope.to_bytes(), secret, has_nonce=nonce is not None)
+        == plaintext
+    )
+
+
+@given(
+    plaintext=st.binary(max_size=512),
+    secret=st.binary(min_size=56, max_size=56),
+    iv=st.binary(min_size=16, max_size=16),
+    section=st.sampled_from(("iv", "ciphertext", "tag")),
+    offset=st.integers(min_value=0, max_value=1024),
+    bit=st.integers(min_value=0, max_value=7),
+)
+def test_generated_aes_envelopes_reject_tampering_in_every_authenticated_section(
+    plaintext: bytes, secret: bytes, iv: bytes, section: str, offset: int, bit: int
+) -> None:
+    """Changing any authenticated envelope section prevents plaintext recovery."""
+    envelope = encrypt_aes_192_cbc_hmac(plaintext, secret, iv=iv)
+    starts = {
+        "iv": 0,
+        "ciphertext": len(envelope.iv),
+        "tag": len(envelope.iv) + len(envelope.ciphertext),
+    }
+    sizes = {
+        "iv": len(envelope.iv),
+        "ciphertext": len(envelope.ciphertext),
+        "tag": len(envelope.tag),
+    }
+    serialized = bytearray(envelope.to_bytes())
+    serialized[starts[section] + offset % sizes[section]] ^= 1 << bit
+
+    with pytest.raises(CryptoError, match="integrity verification"):
+        decrypt_aes_192_cbc_hmac(bytes(serialized), secret)
 
 
 def test_rsa_oaep_round_trip_and_key_loading() -> None:

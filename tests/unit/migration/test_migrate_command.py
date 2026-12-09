@@ -13,6 +13,7 @@ import click
 import pytest
 import requests
 from click.testing import CliRunner, Result
+from hypothesis import given, strategies as st
 
 from slcli import migrate_click
 from slcli.migrate_click import register_migrate_command
@@ -206,6 +207,49 @@ def test_unknown_mapped_workspace_fails_discovery(fake_discovery: FakeDiscovery)
 def test_workspace_mappings_support_escaping(value: str, expected: Dict[str, str]) -> None:
     """Escaped delimiters are part of names; quotes and slashes are literal."""
     assert migrate_click._parse_workspace_mappings(None, None, value) == expected  # type: ignore[arg-type]
+
+
+@given(
+    entries=st.lists(
+        st.tuples(
+            st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789 ,:-_.", max_size=12),
+            st.booleans(),
+        ),
+        min_size=1,
+        max_size=5,
+    )
+)
+def test_workspace_mapping_parser_round_trips_escaped_names(
+    entries: List[Tuple[str, bool]],
+) -> None:
+    """Escaped delimiters and implicit same-name mappings survive parsing."""
+    mappings = {
+        f"Source-{index}-{suffix}-end": (
+            f"Source-{index}-{suffix}-end" if same_name else f"Destination-{index}-{suffix}-end"
+        )
+        for index, (suffix, same_name) in enumerate(entries)
+    }
+
+    def escape(name: str) -> str:
+        return "".join(f"\\{character}" if character in ",:" else character for character in name)
+
+    encoded = ",".join(
+        escape(source) if source == destination else f"{escape(source)}:{escape(destination)}"
+        for source, destination in mappings.items()
+    )
+
+    assert (
+        migrate_click._parse_workspace_mappings(None, None, encoded) == mappings  # type: ignore[arg-type]
+    )
+
+
+@given(suffix=st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789 ,:-_.", max_size=20))
+def test_workspace_mapping_parser_rejects_trailing_escape(suffix: str) -> None:
+    """A dangling escape is rejected regardless of the preceding mapping text."""
+    with pytest.raises(click.BadParameter, match="cannot end with an escape"):
+        migrate_click._parse_workspace_mappings(
+            None, None, f"Source-{suffix}\\"  # type: ignore[arg-type]
+        )
 
 
 def test_mapping_name_with_colon_reaches_discovery(fake_discovery: FakeDiscovery) -> None:

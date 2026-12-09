@@ -1,12 +1,13 @@
 """Tests for user migration and review."""
 
-from typing import List, Optional
+from typing import List, Optional, Set
 from unittest.mock import MagicMock
 
 import click
 import pytest
 import requests
 from click.testing import CliRunner
+from hypothesis import given, strategies as st
 
 from slcli.migration.users.client import (
     AuthMapping,
@@ -14,9 +15,10 @@ from slcli.migration.users.client import (
     Policy,
     User,
 )
-from slcli.migration.users.migration import apply_user_migrations
+from slcli.migration.users.migration import _plan_user_migrations, apply_user_migrations
 from slcli.migration.users.models import UserMigrationSelections, UserToMigrate
 from slcli.migration.users.select_task import select_users_task
+from slcli.migration.workspaces import MappedWorkspace
 from tests.unit.migration.users_test_helpers import (
     FakeClient,
     make_mapping,
@@ -29,6 +31,82 @@ from tests.unit.migration.users_test_helpers import (
 )
 
 prefect_results = _prefect_results
+
+
+@given(
+    requested=st.lists(st.integers(min_value=0, max_value=5), max_size=20),
+    granted=st.sets(st.integers(min_value=0, max_value=7)),
+    policy_granted=st.sets(st.integers(min_value=0, max_value=7)),
+    superuser=st.booleans(),
+)
+def test_generated_user_access_plan_adds_only_missing_unique_grants(
+    requested: List[int], granted: Set[int], policy_granted: Set[int], superuser: bool
+) -> None:
+    """Overlapping grants and many-to-one mappings never duplicate or broaden access."""
+    selection = UserToMigrate(
+        user=User(id="source-user", email=" Alex@example.com "),
+        workspaces=tuple(
+            MappedWorkspace(
+                source_name=f"Source-{index}",
+                source_id=f"source-{index}",
+                destination_name=f"Destination-{workspace}",
+                destination_id=f"destination-{workspace}",
+            )
+            for index, workspace in enumerate(requested)
+        ),
+    )
+    existing = User(
+        id="destination-user",
+        email="alex@EXAMPLE.COM",
+        policies=[
+            *(f"policy-{workspace}" for workspace in policy_granted),
+            *(["super"] if superuser else []),
+        ],
+    )
+    policies = [
+        Policy(
+            id=f"policy-{workspace}",
+            name="Restricted",
+            template_id="restricted-template",
+            workspace=f"destination-{workspace}",
+        )
+        for workspace in range(8)
+    ] + [Policy(id="super", name="Super User", built_in=True)]
+    grants = [
+        AuthMapping(
+            type="user-id",
+            selector=AuthMappingSelector(key="user-id", value=existing.id),
+            workspace=f"destination-{workspace}",
+        )
+        for workspace in granted
+    ] + [
+        AuthMapping(
+            type="user-id",
+            selector=AuthMappingSelector(key="user-id", value="unrelated-user"),
+            workspace=f"destination-{workspace}",
+        )
+        for workspace in set(requested)
+    ]
+
+    [task] = _plan_user_migrations([selection], [existing], grants, policies)
+
+    expected = (
+        [] if superuser else sorted(set(requested) - granted - policy_granted, key=requested.index)
+    )
+    assert task.existing_user_id == existing.id
+    assert [workspace.destination_id for workspace in task.workspaces] == [
+        f"destination-{workspace}" for workspace in expected
+    ]
+    grants.extend(
+        AuthMapping(
+            type="user-id",
+            selector=AuthMappingSelector(key="user-id", value=existing.id),
+            workspace=workspace.destination_id,
+        )
+        for workspace in task.workspaces
+    )
+    [retried] = _plan_user_migrations([selection], [existing], grants, policies)
+    assert retried.workspaces == ()
 
 
 def test_existing_destination_user_is_reused_and_only_missing_mappings_added(

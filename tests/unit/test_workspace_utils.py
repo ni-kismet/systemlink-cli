@@ -1,12 +1,16 @@
 """Unit tests for workspace_utils.py — including profile default workspace fallback."""
 
+from string import ascii_letters, digits
 from typing import Any, Dict, List
 from unittest.mock import patch
+
+from hypothesis import given, strategies as st
 
 from slcli.workspace_utils import (
     WORKSPACE_ALL,
     filter_by_workspace,
     get_effective_workspace,
+    resolve_workspace_filter,
     resolve_workspace_id,
 )
 
@@ -38,6 +42,51 @@ def test_filter_by_workspace_explicit_id() -> None:
     result = filter_by_workspace(ITEMS, "ws-2", WORKSPACE_MAP)
     assert len(result) == 1
     assert result[0]["id"] == "b"
+
+
+@given(
+    suffix=st.text(alphabet=ascii_letters + digits + "-_", max_size=20),
+    by_name=st.booleans(),
+    item_types=st.lists(
+        st.sampled_from(("target_id", "other_id", "target_name", "other_name", "unknown")),
+        max_size=30,
+    ),
+)
+def test_filter_by_workspace_returns_matching_records_in_order(
+    suffix: str, by_name: bool, item_types: List[str]
+) -> None:
+    """Filtering by ID or name preserves order and excludes other workspaces."""
+    target_name = f"Target-{suffix}"
+    other_name = f"Other-{suffix}"
+    workspace_map = {"ws-target": target_name, "ws-other": other_name}
+    item_workspaces = {
+        "target_id": "ws-target",
+        "other_id": "ws-other",
+        "target_name": target_name,
+        "other_name": other_name,
+        "unknown": "ws-unmapped",
+    }
+    items = [
+        {"id": index, "workspace": item_workspaces[item_type]}
+        for index, item_type in enumerate(item_types)
+    ]
+    selected_workspace = target_name.swapcase() if by_name else "ws-target"
+    expected_types = {"target_id", "target_name"} if by_name else {"target_id"}
+
+    result = filter_by_workspace(items, selected_workspace, workspace_map)
+
+    assert result == [
+        item for item, item_type in zip(items, item_types) if item_type in expected_types
+    ]
+
+
+@given(suffix=st.text(alphabet=ascii_letters + digits + "-_", max_size=20))
+def test_resolve_workspace_filter_matches_names_case_insensitively(suffix: str) -> None:
+    """Workspace names resolve case-insensitively while IDs pass through."""
+    workspace_map = {"ws-target": f"Target-{suffix}"}
+
+    assert resolve_workspace_filter(f"target-{suffix}".swapcase(), workspace_map) == "ws-target"
+    assert resolve_workspace_filter("ws-target", workspace_map) == "ws-target"
 
 
 def test_filter_by_workspace_no_match_returns_empty() -> None:

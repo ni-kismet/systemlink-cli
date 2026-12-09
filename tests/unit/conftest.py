@@ -8,6 +8,9 @@ Also patches network utilities to prevent real HTTP calls during tests.
 
 import os
 import sys
+from collections.abc import Iterator
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any, Callable, Dict, Optional
 
 import keyring
@@ -45,12 +48,14 @@ def prevent_macos_keychain_access(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(autouse=True)
-def isolate_user_config(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
+def isolate_user_config(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Keep the developer's slcli config and SLCLI_* environment out of unit tests."""
     for name in list(os.environ):
         if name.upper().startswith("SLCLI_"):
             monkeypatch.delenv(name)
-    monkeypatch.setenv("SLCLI_CONFIG", str(tmp_path / "slcli-config.json"))
+    with TemporaryDirectory() as directory:
+        monkeypatch.setenv("SLCLI_CONFIG", str(Path(directory) / "slcli-config.json"))
+        yield
 
 
 class MockResponse:

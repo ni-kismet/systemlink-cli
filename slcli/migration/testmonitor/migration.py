@@ -109,7 +109,7 @@ def literal_id_filter(ids: Sequence[str]) -> str:
         ValueError: If an ID is not a server-generated identifier.
     """
     for item in ids:
-        if not _SERVER_ID.match(item):
+        if not _SERVER_ID.fullmatch(item):
             raise ValueError(f"Unexpected resource ID format: {item!r}")
     return " || ".join(f'id == "{item}"' for item in ids)
 

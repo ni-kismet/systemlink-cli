@@ -5,6 +5,7 @@ from contextlib import contextmanager
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
 
 import pytest
+from hypothesis import given, strategies as st
 
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.files.client import FileContent
@@ -169,6 +170,27 @@ def test_oversized_file_forms_its_own_batch() -> None:
     batches = split_into_batches(discovery, max_bytes=100)
 
     assert [[file.id for file in batch] for batch in batches] == [["big"], ["small"]]
+
+
+@given(
+    sizes=st.lists(st.one_of(st.none(), st.integers(min_value=0, max_value=500)), max_size=30),
+    max_bytes=st.integers(min_value=1, max_value=500),
+)
+def test_generated_file_batches_preserve_order_and_weight_limits(
+    sizes: List[Optional[int]], max_bytes: int
+) -> None:
+    """Batching preserves every file and isolates any file over the byte limit."""
+    files = [
+        DiscoveredFile(id=f"file-{index}", workspace="Lab", size_bytes=size)
+        for index, size in enumerate(sizes)
+    ]
+    batches = split_into_batches(_discovery(*files), max_bytes=max_bytes)
+
+    assert [file for batch in batches for file in batch] == files
+    for batch in batches:
+        weight = sum(file.size_bytes or 0 for file in batch)
+        assert weight <= max_bytes or len(batch) == 1
+        assert not any((file.size_bytes or 0) > max_bytes for file in batch) or len(batch) == 1
 
 
 def test_failed_transfer_is_retried_once() -> None:

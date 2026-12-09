@@ -1,10 +1,14 @@
 """Tests for refactored utility functions."""
 
+import unicodedata
+from contextlib import redirect_stderr
+from io import StringIO
 from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
 import requests
+from hypothesis import given, strategies as st
 
 from slcli.utils import (
     ExitCodes,
@@ -39,6 +43,25 @@ def test_sanitize_filename() -> None:
 
     # Apostrophes and quotes
     assert sanitize_filename("Darren's Test Template") == "darrens-test-template"
+
+
+@given(name=st.text(max_size=200))
+def test_sanitize_filename_generated_values_are_safe_and_nonempty(name: str) -> None:
+    """Arbitrary input cannot produce path separators, controls, or an empty name."""
+    sanitized = sanitize_filename(name)
+
+    assert sanitized
+    assert "/" not in sanitized
+    assert "\\" not in sanitized
+    assert "." not in sanitized
+    assert all(unicodedata.category(character) != "Cc" for character in sanitized)
+    assert sanitized == sanitized.lower()
+
+
+@given(name=st.text(alphabet="!@#$%^&*()+=[]{};:',.?/\\", max_size=100))
+def test_sanitize_filename_uses_fallback_for_generated_unsafe_names(name: str) -> None:
+    """Names with no supported characters resolve to the caller's fallback."""
+    assert sanitize_filename(name, "custom-fallback") == "custom-fallback"
 
 
 def test_extract_error_type() -> None:
@@ -120,7 +143,7 @@ def test_handle_api_error_extracts_error_message(capsys: Any) -> None:
         handle_api_error(exc)
 
     captured = capsys.readouterr()
-    assert exc_info.value.code == ExitCodes.NOT_FOUND
+    assert exc_info.value.code == ExitCodes.GENERAL_ERROR
     assert "Workspace 'Fred' was not found." in captured.err
 
 
@@ -202,6 +225,36 @@ def test_handle_api_error_classifies_transport_types(exc: Exception, capsys: Any
         handle_api_error(exc)
     assert result.value.code == ExitCodes.NETWORK_ERROR
     assert "Network error" in capsys.readouterr().err
+
+
+@given(
+    status_code=st.sampled_from((400, 429, 500)),
+    message=st.sampled_from(
+        ("resource not found", "permission denied", "connection dropped", "request failed")
+    ),
+    nested_message=st.booleans(),
+)
+def test_http_error_statuses_use_general_error_regardless_of_message(
+    status_code: int, message: str, nested_message: bool
+) -> None:
+    """Selected client/server error statuses do not infer an exit code from body text."""
+    body = {"error": {"message": message}} if nested_message else {"message": message}
+    with redirect_stderr(StringIO()), pytest.raises(SystemExit) as result:
+        handle_api_error(_make_http_error(status_code, body))
+    assert result.value.code == ExitCodes.GENERAL_ERROR
+
+
+@given(
+    exception_type=st.sampled_from((requests.Timeout, requests.ConnectionError)),
+    message=st.text(max_size=100),
+)
+def test_transport_errors_use_network_code_for_any_message(
+    exception_type: type[requests.RequestException], message: str
+) -> None:
+    """Transport exception types use the network exit code regardless of their wording."""
+    with redirect_stderr(StringIO()), pytest.raises(SystemExit) as result:
+        handle_api_error(exception_type(message))
+    assert result.value.code == ExitCodes.NETWORK_ERROR
 
 
 def test_handle_api_error_status_precedes_message(capsys: Any) -> None:

@@ -7,8 +7,10 @@ from urllib.parse import parse_qs, urlparse
 
 import click
 import pytest
+import requests
 from click.testing import CliRunner
 
+from slcli.utils import ExitCodes
 from slcli.workspace_click import register_workspace_commands
 
 pytestmark = pytest.mark.usefixtures("interactive_environment")
@@ -132,6 +134,23 @@ def mock_requests(
                 raise Exception("HTTP error")
 
     monkeypatch.setattr("requests." + method, lambda *a, **kw: MockResponse())
+
+
+def test_list_workspaces_http_429_uses_general_error(monkeypatch: Any) -> None:
+    """Workspace CLI reports a general error for a 429 despite network-like body text."""
+    patch_keyring(monkeypatch)
+    response = requests.Response()
+    response.status_code = 429
+    response.reason = "Too Many Requests"
+    response.url = "https://test.com/niuser/v1/workspaces"
+    response.encoding = "utf-8"
+    response._content = json.dumps({"message": "connection dropped"}).encode("utf-8")
+    monkeypatch.setattr("requests.get", lambda *args, **kwargs: response)
+
+    result = CliRunner().invoke(make_cli(), ["workspace", "list"])
+
+    assert result.exit_code == ExitCodes.GENERAL_ERROR
+    assert "Error: connection dropped" in result.output
 
 
 def test_list_workspaces_success(monkeypatch: Any, runner: CliRunner) -> None:

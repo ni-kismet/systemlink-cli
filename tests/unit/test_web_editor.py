@@ -2,8 +2,11 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from string import ascii_letters, digits
+from urllib.parse import quote, urlencode, urlsplit
 
 import pytest
+from hypothesis import example, given, strategies as st
 
 from slcli.web_editor import (
     DFFWebEditor,
@@ -179,3 +182,112 @@ def test_resolve_proxy_target_rejects_unsupported_workspace_query_param() -> Non
     """Workspace proxying should reject unexpected query parameters."""
     with pytest.raises(ValueError, match="unsupported workspace query parameters"):
         _resolve_proxy_target("GET", "/niuser/v1/workspaces", "admin=true")
+
+
+@given(
+    route=st.one_of(
+        st.sampled_from(
+            (
+                "/api/dff/configurations",
+                "/api/dff/update-configurations",
+                "/nidynamicformfields/v1/update-configurations",
+                "/niuser/v1/workspaces",
+            )
+        ),
+        st.text(alphabet=ascii_letters + digits + "/-_:.", max_size=100).map(
+            lambda value: "/" + value
+        ),
+    ),
+    method=st.sampled_from(("GET", "POST", "PUT", "DELETE")),
+    encoded=st.booleans(),
+)
+def test_generated_proxy_paths_resolve_only_to_fixed_upstream_routes(
+    route: str, method: str, encoded: bool
+) -> None:
+    """Encoded paths cannot broaden the method-specific route allowlist or origin."""
+    request_path = quote(route, safe="") if encoded else route
+    if any(segment in {".", ".."} for segment in route.split("/")):
+        with pytest.raises(ValueError, match="dot-segments"):
+            _validated_proxy_path(request_path)
+        return
+    allowed = {
+        ("POST", "/api/dff/configurations"): "/nidynamicformfields/v1/configurations",
+        ("POST", "/api/dff/update-configurations"): "/nidynamicformfields/v1/update-configurations",
+        (
+            "POST",
+            "/nidynamicformfields/v1/update-configurations",
+        ): "/nidynamicformfields/v1/update-configurations",
+        ("GET", "/niuser/v1/workspaces"): "/niuser/v1/workspaces",
+    }
+
+    resolved = _resolve_proxy_target(method, _validated_proxy_path(request_path), "")
+
+    expected = allowed.get((method, route))
+    assert resolved == ((expected, {}) if expected else None)
+    if resolved:
+        url = urlsplit(_build_proxy_url("https", "systemlink.example.test", resolved[0]))
+        assert (url.scheme, url.netloc, url.path) == ("https", "systemlink.example.test", expected)
+
+
+@given(
+    prefix=st.text(alphabet=ascii_letters + digits + "-_", max_size=30),
+    suffix=st.text(alphabet=ascii_letters + digits + "-_", max_size=30),
+    dot=st.sampled_from((".", "..", "%2e", "%2E", "%2e.", ".%2E", "%2e%2E")),
+    separator=st.sampled_from(("/", "%2f", "%2F")),
+)
+def test_generated_proxy_dot_segments_are_rejected(
+    prefix: str, suffix: str, dot: str, separator: str
+) -> None:
+    """A dot-segment stays forbidden when its dots or surrounding slashes are encoded."""
+    with pytest.raises(ValueError, match="dot-segments"):
+        _validated_proxy_path(f"/{prefix}{separator}{dot}{separator}{suffix}")
+
+
+@given(
+    take=st.integers(min_value=-1, max_value=1001),
+    skip=st.integers(min_value=-1, max_value=1000),
+    duplicate=st.booleans(),
+    extra=st.booleans(),
+)
+@example(take=1000, skip=0, duplicate=False, extra=False)
+@example(take=1001, skip=0, duplicate=False, extra=False)
+@example(take=0, skip=0, duplicate=False, extra=False)
+@example(take=1, skip=-1, duplicate=False, extra=False)
+def test_generated_proxy_pagination_rejects_ambiguous_or_out_of_range_queries(
+    take: int, skip: int, duplicate: bool, extra: bool
+) -> None:
+    """Workspace queries forward only a single bounded take and nonnegative skip."""
+    pairs = [("take", str(take)), ("skip", str(skip))]
+    if duplicate:
+        pairs.append(("take", str(take)))
+    if extra:
+        pairs.append(("unexpected", "value"))
+    query = urlencode(pairs)
+
+    if duplicate or extra or not 1 <= take <= 1000 or skip < 0:
+        with pytest.raises(ValueError):
+            _resolve_proxy_target("GET", "/niuser/v1/workspaces", query)
+    else:
+        assert _resolve_proxy_target("GET", "/niuser/v1/workspaces", query) == (
+            "/niuser/v1/workspaces",
+            {"take": str(take), "skip": str(skip)},
+        )
+
+
+@given(identifier=st.text(max_size=260))
+@example(identifier="a" * 256)
+@example(identifier="a" * 257)
+def test_generated_proxy_configuration_ids_preserve_only_valid_identifiers(identifier: str) -> None:
+    """URL encoding preserves valid IDs but cannot hide forbidden identifier characters."""
+    query = urlencode({"configurationId": identifier})
+    path = "/nidynamicformfields/v1/resolved-configuration"
+    invalid = (
+        not identifier.strip()
+        or len(identifier) > 256
+        or any(ord(char) < 32 or char in "/\\?#" for char in identifier)
+    )
+    if invalid:
+        with pytest.raises(ValueError):
+            _resolve_proxy_target("GET", path, query)
+    else:
+        assert _resolve_proxy_target("GET", path, query) == (path, {"configurationId": identifier})

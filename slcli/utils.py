@@ -160,6 +160,8 @@ def handle_api_error(exc: Exception) -> None:
         label, code = "Permission denied", ExitCodes.PERMISSION_DENIED
     elif isinstance(exc, (requests.Timeout, requests.ConnectionError)):
         label, code = "Network error", ExitCodes.NETWORK_ERROR
+    elif status_code in (400, 429, 500):
+        label, code = "Error", ExitCodes.GENERAL_ERROR
     elif "not found" in error_msg:
         label, code = "Resource not found", ExitCodes.NOT_FOUND
     elif any(word in error_msg for word in ("permission", "unauthorized", "forbidden")):

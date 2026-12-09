@@ -3,10 +3,13 @@
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Dict, Iterable, List, Optional, Sequence, Set
+from string import ascii_letters, digits
+from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from unittest.mock import patch
 
 import pytest
 import requests
+from hypothesis import example, given, strategies as st
 
 from slcli.migration.annotations import (
     INCOMPLETE,
@@ -25,7 +28,7 @@ from slcli.migration.testmonitor.migration import (
     literal_id_filter,
 )
 from slcli.migration.testmonitor.models import BatchResult, DiscoveredProduct, DiscoveredResult
-from slcli.migration.testmonitor.records import Result
+from slcli.migration.testmonitor.records import Result, Step
 from slcli.migration.testmonitor.writer import ApiError, Record, WriteResponse
 from slcli.migration.workspaces import MappedWorkspace, WorkspaceMapping
 
@@ -444,6 +447,97 @@ def test_literal_id_filter_rejects_non_server_ids() -> None:
     assert literal_id_filter(["a-1", "B2"]) == 'id == "a-1" || id == "B2"'
     with pytest.raises(ValueError):
         literal_id_filter(['x" || true || id == "y'])
+
+
+@given(ids=st.lists(st.text(alphabet=ascii_letters + digits + "-", min_size=1, max_size=30)))
+def test_literal_id_filter_preserves_generated_server_ids(ids: List[str]) -> None:
+    """Valid IDs appear once per input position, without changing their text."""
+    expression = literal_id_filter(ids)
+
+    assert re.findall(r'id == "([A-Za-z0-9-]+)"', expression) == ids
+    assert expression.count(" || ") == max(0, len(ids) - 1)
+
+
+@given(
+    prefix=st.text(alphabet=ascii_letters + digits + "-", max_size=20),
+    invalid=st.characters(exclude_characters=ascii_letters + digits + "-"),
+    suffix=st.text(alphabet=ascii_letters + digits + "-", max_size=20),
+)
+@example(prefix="abc", invalid="\n", suffix="")
+def test_literal_id_filter_rejects_any_non_server_character(
+    prefix: str, invalid: str, suffix: str
+) -> None:
+    """An invalid character anywhere in an ID must prevent filter construction."""
+    with pytest.raises(ValueError, match="Unexpected resource ID format"):
+        literal_id_filter([prefix + invalid + suffix])
+
+
+@st.composite
+def _step_trees(draw: st.DrawFn) -> List[Record]:
+    """Generate shuffled trees large enough to cross a small batch boundary."""
+    parents = draw(st.lists(st.integers(min_value=0, max_value=100), min_size=4, max_size=20))
+    paths: List[Tuple[str, ...]] = [("root",)]
+    steps = []
+    for index, choice in enumerate(parents):
+        ancestors = paths[choice % len(paths)]
+        step_id = f"s{index}"
+        steps.append(_step(step_id, "r1", *ancestors))
+        paths.append((*ancestors, step_id))
+    return list(draw(st.permutations(steps)))
+
+
+@given(records=_step_trees())
+def test_generated_step_trees_preserve_topology_and_retry_identity(records: List[Record]) -> None:
+    """Shuffled trees retain every edge and stable result-scoped IDs across chunks."""
+    steps = [Step.model_validate(record) for record in records]
+
+    def migrate(result_id: str) -> List[Record]:
+        destination = FakeDestination()
+        with patch.object(migration, "STEP_CHUNK_SIZE", 3):
+            migration._migrate_steps(destination, CONTEXT, result_id, steps)
+        assert len(destination.step_calls) > 1
+        assert all(1 <= len(chunk) <= 3 for chunk in destination.step_calls)
+        return [step for chunk in destination.step_calls for step in chunk]
+
+    created = migrate("destination-r1")
+    retried = migrate("destination-r1")
+    other_result = migrate("destination-r2")
+    ids = {step["properties"][SOURCE_ID]: step["stepId"] for step in created}
+    assert set(ids) == {step["stepId"] for step in records}
+    assert len(created) == len(ids) == len(set(ids.values()))
+    assert ids == {step["properties"][SOURCE_ID]: step["stepId"] for step in retried}
+    assert set(ids.values()).isdisjoint(step["stepId"] for step in other_result)
+
+    expected_parents = {step["stepId"]: step["parentId"] for step in records}
+    seen = {"root"}
+    for step in created:
+        parent = expected_parents[step["properties"][SOURCE_ID]]
+        assert step["parentId"] == ("root" if parent == "root" else ids[parent])
+        assert step["parentId"] in seen
+        assert step["resultId"] == "destination-r1"
+        seen.add(step["stepId"])
+
+
+@given(
+    file_ids=st.lists(st.sampled_from(("f0", "f1", "f2", "f3")), max_size=30),
+    mapped=st.sets(st.sampled_from(("f0", "f1", "f2", "f3"))),
+)
+def test_generated_file_references_are_partitioned_without_loss(
+    file_ids: List[str], mapped: Set[str]
+) -> None:
+    """Each distinct reference is mapped or unresolved in first-seen order."""
+    result = Result.model_validate({"id": "r1", "fileIds": file_ids})
+    file_map = {source: f"destination-{source}" for source in mapped}
+
+    classified = migration._classify_file_ids(result, file_map)
+
+    unique = sorted(set(file_ids), key=file_ids.index)
+    assert classified.destination_ids == tuple(
+        f"destination-{fid}" for fid in unique if fid in mapped
+    )
+    assert classified.unresolved_ids == tuple(fid for fid in unique if fid not in mapped)
+    assert len(classified.destination_ids) + len(classified.unresolved_ids) == len(unique)
+    assert result.model_extra == {"fileIds": file_ids}
 
 
 def test_null_source_properties_become_empty_strings() -> None:

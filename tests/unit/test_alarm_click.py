@@ -1,11 +1,15 @@
 """Unit tests for alarm CLI commands."""
 
 import json
+import re
+from string import ascii_letters, digits
 from typing import Any, Dict, List
+from unittest.mock import patch
 
 import click
 import pytest
 from click.testing import CliRunner
+from hypothesis import example, given, strategies as st
 
 from slcli.alarm_click import (
     _build_alarm_filter,
@@ -73,6 +77,109 @@ def test_build_alarm_filter_offsets_user_substitutions() -> None:
 
     assert expression == "active == true && alarmId == @0 && (channel == @1)"
     assert substitutions == ["alarm-1", "tag-channel"]
+
+
+@given(
+    state=st.sampled_from(("", "active", "inactive")),
+    alarm_id=st.one_of(st.none(), st.just(""), st.text(max_size=12)),
+    display_name=st.one_of(st.none(), st.just(""), st.text(max_size=12)),
+    channel=st.one_of(st.none(), st.just(""), st.text(max_size=12)),
+    resource_type=st.one_of(st.none(), st.just(""), st.text(max_size=12)),
+    min_severity=st.one_of(st.none(), st.integers(min_value=0, max_value=10)),
+    max_severity=st.one_of(st.none(), st.integers(min_value=0, max_value=10)),
+    workspace=st.one_of(
+        st.none(),
+        st.just(""),
+        st.text(alphabet=ascii_letters + digits + "-_", max_size=12).map(
+            lambda value: f"ws-{value}"
+        ),
+    ),
+    include_user_filter=st.booleans(),
+    user_values=st.lists(
+        st.text(alphabet=ascii_letters + digits, min_size=1, max_size=10),
+        min_size=1,
+        max_size=3,
+    ),
+)
+@example(
+    state="",
+    alarm_id=None,
+    display_name=None,
+    channel=None,
+    resource_type=None,
+    min_severity=0,
+    max_severity=None,
+    workspace=None,
+    include_user_filter=True,
+    user_values=["example"],
+)
+def test_build_alarm_filter_keeps_substitutions_aligned(
+    state: str,
+    alarm_id: str | None,
+    display_name: str | None,
+    channel: str | None,
+    resource_type: str | None,
+    min_severity: int | None,
+    max_severity: int | None,
+    workspace: str | None,
+    include_user_filter: bool,
+    user_values: List[str],
+) -> None:
+    """Optional filters and user filters retain contiguous substitution indexes."""
+    convenience_values: List[Any] = [
+        value
+        for value in (alarm_id, display_name, channel, resource_type)
+        if value is not None and value != ""
+    ]
+    if min_severity is not None:
+        convenience_values.append(min_severity)
+    if max_severity is not None:
+        convenience_values.append(max_severity)
+    if workspace:
+        convenience_values.append(workspace)
+
+    user_substitutions = (
+        tuple(f"user-{value}" for value in user_values) if include_user_filter else ()
+    )
+    user_filter = (
+        " && ".join(f"user_{index} == @{index}" for index in range(len(user_substitutions)))
+        if include_user_filter
+        else None
+    )
+
+    with (
+        patch("slcli.alarm_click.get_effective_workspace", side_effect=lambda value: value),
+        patch("slcli.alarm_click.get_workspace_map", return_value={}),
+    ):
+        expression, substitutions, _ = _build_alarm_filter(
+            state=state,
+            alarm_id=alarm_id,
+            display_name=display_name,
+            channel=channel,
+            resource_type=resource_type,
+            min_severity=min_severity,
+            max_severity=max_severity,
+            workspace=workspace,
+            filter_query=user_filter,
+            substitutions=user_substitutions,
+        )
+
+    expected_substitutions = convenience_values + list(user_substitutions)
+    indexes = [int(index) for index in re.findall(r"@(\d+)", expression or "")]
+    assert substitutions == expected_substitutions
+    assert indexes == list(range(len(expected_substitutions)))
+
+    if include_user_filter:
+        offset = len(convenience_values)
+        expected_user_filter = " && ".join(
+            f"user_{index} == @{index + offset}" for index in range(len(user_substitutions))
+        )
+        has_convenience_filter = state in ("active", "inactive") or bool(convenience_values)
+        if has_convenience_filter:
+            assert expression is not None
+            assert expression.endswith(f"({expected_user_filter})")
+        else:
+            assert expression == expected_user_filter
 
 
 def test_build_alarm_filter_resolves_workspace(monkeypatch: Any) -> None:

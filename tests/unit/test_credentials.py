@@ -7,9 +7,50 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from hypothesis import given, strategies as st
 
 from slcli import credentials
 from slcli.profiles import Profile, ProfileConfig
+
+
+@given(
+    active=st.one_of(st.none(), st.text(max_size=40)),
+    pending=st.lists(st.text(max_size=40), max_size=30),
+)
+def test_windows_pkce_state_round_trip_deduplicates_pending_entries(
+    active: Any, pending: list[str]
+) -> None:
+    """The persisted pointer retains its active generation and ordered pending IDs."""
+    serialized = credentials._windows_pkce_state_value(active, pending)
+
+    assert credentials._parse_windows_pkce_state(serialized) == (
+        active,
+        list(dict.fromkeys(pending)),
+    )
+
+
+@given(
+    invalid=st.one_of(st.booleans(), st.integers()),
+    field=st.sampled_from(("active", "pending", "pending_item")),
+)
+def test_windows_pkce_state_rejects_generated_invalid_fields(invalid: Any, field: str) -> None:
+    """Invalid pointer fields and non-string cleanup entries fail explicitly."""
+    if field == "active":
+        state = {"active": invalid}
+    elif field == "pending":
+        state = {"pending": invalid}
+    else:
+        state = {"pending": [invalid]}
+
+    with pytest.raises(credentials.CredentialStoreError):
+        credentials._parse_windows_pkce_state(json.dumps(state))
+
+
+@given(state=st.one_of(st.none(), st.booleans(), st.integers(), st.text(), st.lists(st.text())))
+def test_windows_pkce_state_rejects_non_object_roots(state: Any) -> None:
+    """JSON values other than an object are not valid credential pointers."""
+    with pytest.raises(credentials.CredentialStoreError):
+        credentials._parse_windows_pkce_state(json.dumps(state))
 
 
 @pytest.fixture

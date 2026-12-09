@@ -220,7 +220,7 @@ def test_file_test_contexts_attempt_all_cleanup(
 ) -> None:
     """Source and file cleanup still run after setup, test, or cleanup failures."""
     context = Mock()
-    source = Mock(spec=OwnedTestMonitorResources)
+    source = Mock(spec=OwnedTestMonitorResources, unsafe=True)
     destination = Mock(spec=OwnedTestMonitorResources)
     cleanup_order = Mock()
     cleanup_order.attach_mock(source.clean, "source")

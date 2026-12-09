@@ -2,10 +2,12 @@
 
 import base64
 import hashlib
+from typing import Any
 
 import msgpack  # type: ignore[import-untyped]
 import pytest
 from cryptography.hazmat.primitives.asymmetric.rsa import generate_private_key
+from hypothesis import given, strategies as st
 
 from slcli.managed_client.crypto import encrypt_rsa_oaep, sign_rsa_pkcs1_sha1, serialize_public_key
 from slcli.managed_client.models import ProtocolError
@@ -24,11 +26,66 @@ from slcli.managed_client.protocol import (
 )
 
 
+def _messagepack_value() -> Any:
+    """Generate bounded nested values supported by the protocol encoder."""
+    scalar = st.one_of(
+        st.none(),
+        st.booleans(),
+        st.integers(min_value=-(2**63), max_value=2**64 - 1),
+        st.floats(allow_nan=False, allow_infinity=False),
+        st.text(max_size=20),
+        st.binary(max_size=20),
+    )
+    return st.recursive(
+        scalar,
+        lambda children: st.one_of(
+            st.lists(children, max_size=5),
+            st.dictionaries(st.text(max_size=10), children, max_size=5),
+        ),
+        max_leaves=20,
+    )
+
+
 def test_messagepack_frame_round_trip() -> None:
     """A string-keyed frame preserves binary nonce and nested values."""
     payload = {"nonce": b"nonce", "payload": {"count": 2}}
 
     assert unpack_frame(pack_frame(payload)) == payload
+
+
+@given(value=_messagepack_value())
+def test_messagepack_frame_round_trips_generated_nested_values(value: Any) -> None:
+    """Nested supported values survive frame encoding and decoding."""
+    payload = {"payload": value}
+
+    assert unpack_frame(pack_frame(payload)) == payload
+
+
+@given(
+    values=st.lists(_messagepack_value(), min_size=1, max_size=5),
+    chunk_sizes=st.lists(st.integers(min_value=1, max_value=16), min_size=1, max_size=20),
+)
+def test_messagepack_stream_decodes_generated_frames_across_chunks(
+    values: list[Any], chunk_sizes: list[int]
+) -> None:
+    """Arbitrary positive TCP chunk boundaries preserve all complete frames."""
+    expected = [{"payload": value} for value in values]
+    encoded = b"".join(pack_frame(frame) for frame in expected)
+
+    chunks = []
+    offset = 0
+    for size in chunk_sizes:
+        if offset >= len(encoded):
+            break
+        chunks.append(encoded[offset : offset + size])
+        offset += size
+    if offset < len(encoded):
+        chunks.append(encoded[offset:])
+
+    stream = MessagePackStream()
+    actual = [frame for chunk in chunks for frame in stream.feed(chunk)]
+
+    assert actual == expected
 
 
 def test_messagepack_frame_accepts_salt_raw_strings_and_binary_fields() -> None:
