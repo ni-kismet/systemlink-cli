@@ -1,12 +1,15 @@
 """Generate and build a temporary hosted webapp as a smoke test."""
 
 import argparse
+import functools
 import json
 import re
 import subprocess
 import sys
 import tempfile
+import threading
 from html.parser import HTMLParser
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Sequence
 
@@ -116,11 +119,32 @@ def _verify_react_build(workspace_dir: Path) -> None:
         raise RuntimeError("React build must not emit inline scripts")
 
 
+def _verify_production_browser(workspace_dir: Path, framework: str) -> None:
+    """Exercise a production build served below a non-root path."""
+    project_name = json.loads((workspace_dir / "package.json").read_text(encoding="utf-8"))["name"]
+    path = f"/{project_name}/browser/" if framework == "angular" else f"/{project_name}/"
+    handler = functools.partial(SimpleHTTPRequestHandler, directory=str(workspace_dir / "dist"))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever)
+    thread.start()
+    try:
+        script = Path(__file__).with_name("smoke_test_webapp_browser.cjs")
+        _run_command(
+            ["node", str(script), f"http://127.0.0.1:{server.server_port}{path}"], workspace_dir
+        )
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+
+
 def smoke_test_webapp(
     workspace_dir: Path,
     app_name: str,
     framework: str = "angular",
     toolchain: str | None = None,
+    browser: bool = False,
+    browser_system_deps: bool = False,
 ) -> None:
     """Generate a hosted webapp and verify tests, SBOM generation, and production builds."""
     command = [
@@ -151,6 +175,14 @@ def smoke_test_webapp(
         _verify_runtime_localized_build(workspace_dir, app_name)
     else:
         _verify_react_build(workspace_dir)
+    if browser:
+        install_command = ["npm", "exec", "--", "playwright", "install"]
+        if browser_system_deps:
+            install_command.append("--with-deps")
+        install_command.append("chromium")
+        _run_command(install_command, cwd=workspace_dir)
+        _run_command(["npm", "run", "test:e2e"], cwd=workspace_dir)
+        _verify_production_browser(workspace_dir, framework)
 
 
 def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -164,6 +196,12 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--framework", choices=["angular", "react"], default="angular")
     parser.add_argument("--toolchain", choices=["angular-cli", "vite", "vite-plus"], default=None)
     parser.add_argument(
+        "--browser", action="store_true", help="Run generated and production browser tests."
+    )
+    parser.add_argument(
+        "--browser-system-deps", action="store_true", help="Install Chromium system dependencies."
+    )
+    parser.add_argument(
         "--app-name",
         default="smoke-check",
         help="App name to pass to `slcli webapp new`.",
@@ -174,7 +212,10 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         default=None,
         help="Optional output directory to keep after the smoke test completes.",
     )
-    return parser.parse_args(list(argv) if argv is not None else None)
+    args = parser.parse_args(list(argv) if argv is not None else None)
+    if args.browser_system_deps and not args.browser:
+        parser.error("--browser-system-deps requires --browser")
+    return args
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -182,12 +223,24 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = _parse_args(argv)
 
     if args.directory is not None:
-        smoke_test_webapp(args.directory.resolve(), args.app_name, args.framework, args.toolchain)
+        smoke_test_webapp(
+            args.directory.resolve(),
+            args.app_name,
+            args.framework,
+            args.toolchain,
+            args.browser,
+            args.browser_system_deps,
+        )
         return
 
     with tempfile.TemporaryDirectory(prefix="slcli-webapp-smoke-") as temp_dir:
         smoke_test_webapp(
-            Path(temp_dir) / args.app_name, args.app_name, args.framework, args.toolchain
+            Path(temp_dir) / args.app_name,
+            args.app_name,
+            args.framework,
+            args.toolchain,
+            args.browser,
+            args.browser_system_deps,
         )
 
 

@@ -27,37 +27,65 @@ _WEBAPP_THEME_SYNC_CHOICES = ("auto", "off")
 _WEBAPP_DEFAULT_FEATURE_PACKS = "nimble,clients,ok"
 _WEBAPP_SUPPORTED_ANGULAR_MAJOR = "20"
 _WEBAPP_REACT_VERSIONS = {
+    # renovate: datasource=npm depName=react
     "react": "^19.3.1",
+    # renovate: datasource=npm depName=@tanstack/react-router
     "router": "^1.170.46",
+    # renovate: datasource=npm depName=@ni/nimble-react
     "nimbleReact": "~0.18.3",
+    # renovate: datasource=npm depName=@ni/nimble-components
     "nimbleComponents": "~35.17.3",
+    # renovate: datasource=npm depName=@lit/react
     "litReact": "^1.0.8",
+    # renovate: datasource=npm depName=@ni/ok-components
     "okComponents": "~1.20.0",
+    # renovate: datasource=npm depName=@tanstack/charts
     "charts": "^1.5.0",
+    # renovate: datasource=npm depName=vite
     "vite": "~8.3.8",
+    # renovate: datasource=npm depName=vite-plus
     "vitePlus": "1.6.0",
+    # renovate: datasource=npm depName=vitest
     "vitest": "5.1.0",
 }
 _WEBAPP_VERSION_MANIFEST: Dict[str, Dict[str, str]] = {
     "20": {
+        # renovate: datasource=npm depName=@angular/core
         "angular": "^20.3.29",
+        # renovate: datasource=npm depName=typescript
         "typescript": "~5.9.3",
+        # renovate: datasource=npm depName=zone.js
         "zoneJs": "~0.15.1",
+        # renovate: datasource=npm depName=rxjs
         "rxjs": "~7.8.2",
+        # renovate: datasource=npm depName=tslib
         "tslib": "^2.8.1",
+        # renovate: datasource=npm depName=@angular/build
         "angularBuild": "^20.3.34",
+        # renovate: datasource=npm depName=@cyclonedx/cyclonedx-npm
         "cyclonedxNpm": "~7.0.1",
+        # renovate: datasource=npm depName=ajv
         "ajv": "^8.20.0",
+        # renovate: datasource=npm depName=ajv-formats
         "ajvFormats": "^3.0.1",
+        # renovate: datasource=npm depName=ajv-formats-draft2019
         "ajvFormatsDraft2019": "^1.6.1",
+        # renovate: datasource=npm depName=@ni/nimble-angular
         "nimbleAngular": "~33.5.0",
+        # renovate: datasource=npm depName=@ni/nimble-components
         "nimbleComponents": "~35.17.3",
+        # renovate: datasource=npm depName=@ni/ok-components
         "okComponents": "~1.20.0",
+        # renovate: datasource=npm depName=@ni/ok-angular
         "okAngular": "2.5.4",
+        # renovate: datasource=npm depName=@ni/unit-format
         "unitFormat": "^1.0.5",
+        # renovate: datasource=npm depName=@ni/systemlink-clients-ts
         "systemlinkClients": "3.0.2",
+        # renovate: datasource=npm depName=@ni/spright-angular
         "sprightAngular": "9.5.9",
         "nodeEngine": ">=24",
+        # renovate: datasource=npm depName=@playwright/test
         "playwright": "~1.65.2",
     }
 }
@@ -650,14 +678,18 @@ def _react_package_json(
         },
         "devDependencies": {
             "@playwright/test": angular_versions["playwright"],
+            # renovate: datasource=npm depName=@types/react
             "@types/react": "^19.3.0",
+            # renovate: datasource=npm depName=@types/react-dom
             "@types/react-dom": "^19.3.0",
+            # renovate: datasource=npm depName=@vitejs/plugin-react
             "@vitejs/plugin-react": "~5.2.0",
             "typescript": angular_versions["typescript"],
             "@cyclonedx/cyclonedx-npm": angular_versions["cyclonedxNpm"],
             "ajv": angular_versions["ajv"],
             "ajv-formats": angular_versions["ajvFormats"],
             "ajv-formats-draft2019": angular_versions["ajvFormatsDraft2019"],
+            # renovate: datasource=npm depName=sass
             "sass": "~1.108.2",
             "vite": versions["vite"],
             "vitest": versions["vitest"],

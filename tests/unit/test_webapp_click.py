@@ -309,16 +309,19 @@ def test_webapp_new_creates_host_ready_workspace(tmp_path: Path, monkeypatch: Mo
     theme_styles = (target / "src" / "styles.scss").read_text(encoding="utf-8")
     readme = (target / "README.md").read_text(encoding="utf-8")
 
-    assert package_json["dependencies"]["@ni/nimble-angular"] == "~33.5.0"
-    assert package_json["dependencies"]["@ni/nimble-components"] == "~35.17.3"
-    assert package_json["dependencies"]["@ni/ok-angular"] == "2.5.4"
-    assert package_json["dependencies"]["@ni/systemlink-clients-ts"] == "3.0.2"
+    versions = webapp_bootstrap._WEBAPP_VERSION_MANIFEST["20"]
+    assert package_json["dependencies"]["@ni/nimble-angular"] == versions["nimbleAngular"]
+    assert package_json["dependencies"]["@ni/nimble-components"] == versions["nimbleComponents"]
+    assert package_json["dependencies"]["@ni/ok-angular"] == versions["okAngular"]
+    assert (
+        package_json["dependencies"]["@ni/systemlink-clients-ts"] == versions["systemlinkClients"]
+    )
     assert "@angular/platform-browser-dynamic" not in package_json["dependencies"]
     assert "@angular/animations" not in package_json["dependencies"]
     assert package_json["engines"]["node"] == ">=24"
-    assert package_json["devDependencies"]["@angular/localize"] == "^20.3.29"
-    assert package_json["devDependencies"]["@angular/build"] == "^20.3.34"
-    assert package_json["devDependencies"]["@cyclonedx/cyclonedx-npm"] == "~7.0.1"
+    assert package_json["devDependencies"]["@angular/localize"] == versions["angular"]
+    assert package_json["devDependencies"]["@angular/build"] == versions["angularBuild"]
+    assert package_json["devDependencies"]["@cyclonedx/cyclonedx-npm"] == versions["cyclonedxNpm"]
     assert "@angular-devkit/build-angular" not in package_json["devDependencies"]
     compiler_options = tsconfig_json["compilerOptions"]
     assert compiler_options["rootDir"] == "./src"
@@ -499,7 +502,10 @@ def test_webapp_new_with_nimble_only_keeps_template_base_dependencies(
     package_json = loads((target / "package.json").read_text(encoding="utf-8"))
     dependencies = package_json["dependencies"]
 
-    assert dependencies["@ni/nimble-angular"] == "~33.5.0"
+    assert (
+        dependencies["@ni/nimble-angular"]
+        == webapp_bootstrap._WEBAPP_VERSION_MANIFEST["20"]["nimbleAngular"]
+    )
     assert "@ni/systemlink-clients-ts" not in dependencies
     assert "@ni/ok-angular" not in dependencies
     assert "@ni/ok-components" not in dependencies
@@ -552,9 +558,18 @@ def test_webapp_new_accepts_ok_feature_pack(tmp_path: Path, monkeypatch: MonkeyP
     assert result.exit_code == 0
     package_json = loads((target / "package.json").read_text(encoding="utf-8"))
 
-    assert package_json["dependencies"]["@ni/ok-angular"] == "2.5.4"
-    assert package_json["dependencies"]["@ni/ok-components"] == "~1.20.0"
-    assert package_json["dependencies"]["@tanstack/charts"] == "^1.5.0"
+    assert (
+        package_json["dependencies"]["@ni/ok-angular"]
+        == webapp_bootstrap._WEBAPP_VERSION_MANIFEST["20"]["okAngular"]
+    )
+    assert (
+        package_json["dependencies"]["@ni/ok-components"]
+        == webapp_bootstrap._WEBAPP_VERSION_MANIFEST["20"]["okComponents"]
+    )
+    assert (
+        package_json["dependencies"]["@tanstack/charts"]
+        == webapp_bootstrap._WEBAPP_REACT_VERSIONS["charts"]
+    )
     assert "@ni/systemlink-clients-ts" not in package_json["dependencies"]
 
 
@@ -601,8 +616,14 @@ def test_webapp_new_accepts_spright_feature_pack(tmp_path: Path, monkeypatch: Mo
     assert result.exit_code == 0
     package_json = loads((target / "package.json").read_text(encoding="utf-8"))
 
-    assert package_json["dependencies"]["@ni/nimble-components"] == "~35.17.3"
-    assert package_json["dependencies"]["@ni/spright-angular"] == "9.5.9"
+    assert (
+        package_json["dependencies"]["@ni/nimble-components"]
+        == webapp_bootstrap._WEBAPP_VERSION_MANIFEST["20"]["nimbleComponents"]
+    )
+    assert (
+        package_json["dependencies"]["@ni/spright-angular"]
+        == webapp_bootstrap._WEBAPP_VERSION_MANIFEST["20"]["sprightAngular"]
+    )
 
 
 def test_webapp_sbom_filter_removes_development_components(tmp_path: Path) -> None:
@@ -732,8 +753,14 @@ def test_webapp_new_react_generates_hosted_starter(
     config = loads((target / "nipkg.config.json").read_text(encoding="utf-8"))
     assert "@ni/nimble-react" in package["dependencies"]
     assert "@ni/ok-components" in package["dependencies"]
-    assert package["dependencies"]["@ni/ok-components"] == "~1.20.0"
-    assert package["dependencies"]["@tanstack/charts"] == "^1.5.0"
+    assert (
+        package["dependencies"]["@ni/ok-components"]
+        == webapp_bootstrap._WEBAPP_REACT_VERSIONS["okComponents"]
+    )
+    assert (
+        package["dependencies"]["@tanstack/charts"]
+        == webapp_bootstrap._WEBAPP_REACT_VERSIONS["charts"]
+    )
     assert (target / "src/app/bulk-edit/mount.ts").is_file()
     assert (target / "src/app/bulk-edit/model.ts").is_file()
     assert 'path: "/bulk-edit"' in (target / "src/app/app.tsx").read_text(encoding="utf-8")

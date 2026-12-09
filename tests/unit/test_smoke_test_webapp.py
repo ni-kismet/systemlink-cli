@@ -108,6 +108,37 @@ def test_smoke_test_react_runs_generated_tests_and_static_build_verification(
     assert verified == [tmp_path]
 
 
+@pytest.mark.parametrize("system_deps", [False, True])
+def test_smoke_test_runs_browser_checks_when_requested(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, system_deps: bool
+) -> None:
+    commands: list[list[str]] = []
+    browser_builds: list[tuple[Path, str]] = []
+    monkeypatch.setattr(
+        smoke_test_webapp,
+        "_run_command",
+        lambda command, cwd=None: commands.append(list(command)),
+    )
+    monkeypatch.setattr(smoke_test_webapp, "_verify_react_build", lambda path: None)
+    monkeypatch.setattr(
+        smoke_test_webapp,
+        "_verify_production_browser",
+        lambda path, framework: browser_builds.append((path, framework)),
+    )
+    smoke_test_webapp.smoke_test_webapp(
+        tmp_path, "app", "react", "vite-plus", browser=True, browser_system_deps=system_deps
+    )
+
+    install = ["npm", "exec", "--", "playwright", "install"]
+    if system_deps:
+        install.append("--with-deps")
+    assert commands[-2:] == [
+        [*install, "chromium"],
+        ["npm", "run", "test:e2e"],
+    ]
+    assert browser_builds == [(tmp_path, "react")]
+
+
 @pytest.mark.parametrize("asset_path", ["./assets/main.js", "/assets/main.js", "./missing.js"])
 def test_verify_react_build_checks_asset_references(tmp_path: Path, asset_path: str) -> None:
     (tmp_path / "package.json").write_text('{"name":"react-app"}', encoding="utf-8")

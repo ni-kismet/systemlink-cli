@@ -1,6 +1,9 @@
 """E2E tests for webapp commands against a live SystemLink instance."""
 
+import json
+import os
 import re
+import subprocess
 import tempfile
 import time
 import uuid
@@ -13,6 +16,12 @@ import pytest
 def _get_created_webapp_id(output: str) -> Optional[str]:
     """Extract the created webapp ID from publish output."""
     match = re.search(r"Created webapp metadata:\s*(\S+)", output)
+    return match.group(1) if match else None
+
+
+def _get_published_webapp_url(output: str) -> Optional[str]:
+    """Extract the shell URL printed after publishing."""
+    match = re.search(r"Published URL:\s*(\S+)", output)
     return match.group(1) if match else None
 
 
@@ -88,3 +97,60 @@ def test_webapp_publish_and_list(
         if webapp_id:
             del_res = cli_runner(["webapp", "delete", "--id", webapp_id, "--yes"], check=False)
             cli_helper.assert_success(del_res)
+
+
+@pytest.mark.e2e
+@pytest.mark.skipif(
+    not os.environ.get("SLCLI_WEBAPP_E2E_PROJECT")
+    and not os.environ.get("SLCLI_WEBAPP_E2E_STORAGE_STATE"),
+    reason="Hosted webapp browser test is not configured",
+)
+def test_generated_webapp_in_systemlink_shell(
+    cli_runner: Any, cli_helper: Any, configured_workspace: str
+) -> None:
+    """Publish a generated build and exercise it in an authenticated shell."""
+    project = os.environ.get("SLCLI_WEBAPP_E2E_PROJECT")
+    storage_state = os.environ.get("SLCLI_WEBAPP_E2E_STORAGE_STATE")
+    if not project and not storage_state:
+        pytest.skip("Hosted webapp browser test is not configured")
+    if not project or not storage_state:
+        pytest.fail("Set both SLCLI_WEBAPP_E2E_PROJECT and SLCLI_WEBAPP_E2E_STORAGE_STATE")
+
+    project_dir = Path(project).resolve()
+    package_json = json.loads((project_dir / "package.json").read_text(encoding="utf-8"))
+    build_dir = project_dir / "dist" / package_json["name"]
+    if (build_dir / "browser").is_dir():
+        build_dir /= "browser"
+    if not (build_dir / "index.html").is_file() or not Path(storage_state).is_file():
+        pytest.fail("Hosted webapp production build or browser storage state is missing")
+
+    name = f"e2e-webapp-{uuid.uuid4().hex[:8]}"
+    webapp_id = None
+    try:
+        result = cli_runner(
+            [
+                "webapp",
+                "publish",
+                str(build_dir),
+                "--name",
+                name,
+                "--workspace",
+                configured_workspace,
+            ],
+            check=False,
+        )
+        webapp_id = _get_created_webapp_id(result.stdout)
+        cli_helper.assert_success(result)
+        url = _get_published_webapp_url(result.stdout)
+        assert webapp_id and url, "Publish did not report the webapp ID and shell URL"
+        script = Path(__file__).with_name("webapp_hosted_browser.cjs")
+        subprocess.run(
+            ["node", str(script), url, storage_state], cwd=project_dir, check=True, timeout=120
+        )
+    finally:
+        if not webapp_id:
+            found = _find_published_webapp(cli_runner, cli_helper, name, configured_workspace)
+            webapp_id = found.get("id") if found else None
+        if webapp_id:
+            result = cli_runner(["webapp", "delete", "--id", webapp_id], check=False)
+            cli_helper.assert_success(result)
