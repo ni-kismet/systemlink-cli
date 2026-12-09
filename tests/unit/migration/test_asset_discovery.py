@@ -1,5 +1,9 @@
 """Tests for pure Asset Service discovery and planning policy."""
 
+from typing import Any, Dict
+
+import pytest
+
 from slcli.migration.assets.client import SourceAsset
 from slcli.migration.assets.discovery import (
     discover_assets,
@@ -14,6 +18,9 @@ def _asset(asset_id: str, minion_id: str = "minion-1", **overrides: object) -> S
     asset = {
         "id": asset_id,
         "name": "DAQ",
+        "serialNumber": "sn-1",
+        "modelName": "PXIe-6368",
+        "vendorName": "NI",
         "discoveryType": "MANUAL",
         "supportsSelfCalibration": True,
         "fileIds": ["file-1"],
@@ -232,6 +239,40 @@ def test_planning_excludes_assets_without_destination_workspace_mapping() -> Non
     asset = plan.assets[0]
     assert (asset.decision, asset.destination_workspace) == ("exclude", None)
     assert asset.exclusion_reason == "no destination workspace mapping"
+
+
+@pytest.mark.parametrize(
+    "overrides, reason",
+    [
+        (
+            {"serialNumber": "0", "location": {"physicalLocation": "Lab"}},
+            "incomplete identification: no serial number or system",
+        ),
+        (
+            {"modelName": " ", "modelNumber": 0, "vendorName": None},
+            "incomplete identification: no model, no vendor",
+        ),
+    ],
+)
+def test_planning_excludes_assets_that_asset_service_cannot_identify(
+    overrides: Dict[str, Any], reason: str
+) -> None:
+    """An asset needs a serial number or system, a model, and a vendor to be created."""
+    discovery = discover_assets(
+        [_asset("asset-1", **overrides)],
+        workspace_names_by_id={},
+        system_workspaces={},
+    )
+    plan = plan_assets(
+        discovery,
+        workspace_mappings={"Default": "Default"},
+        destination_minion_ids=set(),
+        destination_file_ids_by_source_id={"file-1": "destination-file-1"},
+        existing_source_file_ids=set(),
+    )
+
+    asset = plan.assets[0]
+    assert (asset.decision, asset.exclusion_reason) == ("exclude", reason)
 
 
 def test_planning_warns_about_missing_destination_system() -> None:

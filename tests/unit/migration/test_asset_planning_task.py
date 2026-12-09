@@ -52,11 +52,17 @@ def test_plans_assets_against_destination_systems_and_file_map(profiles: list[st
             DiscoveredAsset(
                 id="asset-1",
                 workspace="Source",
+                model_name="PXIe-6368",
+                vendor_name="NI",
                 location=AssetLocation(minion_id="minion-1"),
                 file_ids=("file-1", "file-2", "file-3"),
             ),
             DiscoveredAsset(
-                id="asset-2", workspace="Source", location=AssetLocation(minion_id="minion-2")
+                id="asset-2",
+                workspace="Source",
+                model_name="PXIe-6368",
+                vendor_name="NI",
+                location=AssetLocation(minion_id="minion-2"),
             ),
         ),
         out_of_scope_count=1,

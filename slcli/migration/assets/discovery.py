@@ -1,7 +1,7 @@
 """Pure Asset Service discovery and planning policy."""
 
 from collections.abc import Collection, Iterable, Mapping, Set
-from typing import Dict, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from slcli.migration.assets.client import SourceAsset, SourceAssetLocation
 from slcli.migration.assets.models import (
@@ -159,6 +159,25 @@ def unmapped_file_ids(
     )
 
 
+def _identification_gaps(asset: DiscoveredAsset) -> List[str]:
+    """Return the missing identification fields required by Asset Service.
+
+    When the serial number is blank or "0", Asset Service uses the asset's system minion
+    ID as the serial number instead.
+    """
+    serial_number = (asset.serial_number or "").strip()
+    if serial_number in ("", "0"):
+        serial_number = (asset.location.minion_id or "").strip()
+    gaps = []
+    if serial_number in ("", "0"):
+        gaps.append("no serial number or system")
+    if not (asset.model_number or (asset.model_name or "").strip()):
+        gaps.append("no model")
+    if not (asset.vendor_number or (asset.vendor_name or "").strip()):
+        gaps.append("no vendor")
+    return gaps
+
+
 def _plan_asset(
     asset: DiscoveredAsset,
     workspace_mappings: Mapping[str, str],
@@ -172,6 +191,14 @@ def _plan_asset(
             update={
                 "decision": "exclude",
                 "exclusion_reason": "no destination workspace mapping",
+            }
+        )
+    gaps = _identification_gaps(asset)
+    if gaps:
+        return asset.model_copy(
+            update={
+                "decision": "exclude",
+                "exclusion_reason": f"incomplete identification: {', '.join(gaps)}",
             }
         )
     minion_id = asset.location.minion_id
@@ -198,10 +225,9 @@ def plan_assets(
 ) -> AssetDiscovery:
     """Record a planning decision for each discovered asset.
 
-    An asset whose source workspace has no destination mapping is excluded with a
-    reason. Otherwise it is included with its destination workspace. A missing
-    destination system or unmapped file link is recorded as a warning; the asset
-    is still included.
+    An asset is excluded with a reason when its source workspace has no destination
+    mapping or its identification is incomplete. A missing destination system or
+    unmapped file link is recorded as a warning without excluding the asset.
 
     Args:
         discovery: Persisted source-only discovery results.
