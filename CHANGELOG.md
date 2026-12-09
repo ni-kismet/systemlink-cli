@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.12.1 (2026-12-09)
+
+### Other Changes
+
+- Require TLS 1.2 or newer for TLS diagnostics and certificate inspection, and tighten the SBOM source-link check. (codeql-hardening)
+
+
 ## v3.12.0 (2026-12-09)
 
 ### Features
