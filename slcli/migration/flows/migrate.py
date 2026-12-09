@@ -1,13 +1,16 @@
 """Apply a migration plan by synchronizing workspaces and migrating resources."""
 
 import logging
+from pathlib import Path
 from typing import Dict, Optional, TypeVar
 
 import click
 from prefect import flow
 from prefect.futures import PrefectFuture
-from pydantic import ConfigDict
+from pydantic import ConfigDict, Field
 
+from slcli.migration.assets.migration_task import migrate_assets_task
+from slcli.migration.assets.models import AssetMigration
 from slcli.migration.auth.report import report_missing_permissions_and_prompt_to_continue
 from slcli.migration.auth.requirements import check_permissions_needed_for_user_migration
 from slcli.migration.connection import resolve_migration_connection
@@ -38,6 +41,7 @@ class MigrationOutcome(VersionedModel):
     discovery: MigrationDiscovery
     test_monitor: TestMonitorMigration
     files: FileTransfer
+    assets: AssetMigration = Field(default_factory=AssetMigration)
 
 
 def format_file_transfer_summary(transfer: FileTransfer) -> str:
@@ -65,6 +69,8 @@ def migrate_flow(
     product_batch_size: int,
     result_batch_size: int,
     discovery: MigrationDiscovery,
+    asset_batch_size: int,
+    asset_ownership_directory: Path,
 ) -> MigrationOutcome:
     """Apply previously discovered resources to the destination.
 
@@ -79,6 +85,8 @@ def migrate_flow(
         product_batch_size: Products per migration task.
         result_batch_size: Results, with their steps, per migration task.
         discovery: Completed discovery results, including the planned file IDs.
+        asset_batch_size: Assets per reconciliation task.
+        asset_ownership_directory: Directory of the assets this run created or adopted.
 
     Raises:
         click.ClickException: If any file failed to transfer.
@@ -106,9 +114,19 @@ def migrate_flow(
         result_batch_size,
         discovery.files.source_to_destination_id_map,
     )
+    assets_future = migrate_assets_task.submit(
+        migration_id,
+        source_profile,
+        destination_profile,
+        mapping,
+        discovery.assets,
+        asset_batch_size,
+        asset_ownership_directory,
+    )
     join("User", users_future)
     test_monitor_result = join("Test Monitor", test_monitor_future)
     files = join("File", files_future)
+    assets = join("Asset", assets_future)
 
     files_summary = format_file_transfer_summary(files)
     _logger.info(files_summary)
@@ -119,6 +137,7 @@ def migrate_flow(
         discovery=discovery,
         test_monitor=test_monitor_result,
         files=files,
+        assets=assets,
     )
 
 

@@ -25,6 +25,7 @@ from slcli.paths import get_state_dir
 STATE_DIR_ENV = "SLCLI_MIGRATION_STATE_DIR"
 DEFAULT_PRODUCT_BATCH_SIZE = 500
 DEFAULT_RESULT_BATCH_SIZE = 100
+DEFAULT_ASSET_BATCH_SIZE = 500
 
 
 class MigrationDiscovery(VersionedModel):
@@ -78,6 +79,7 @@ class RunInputs(VersionedModel):
     product_batch_size: int = DEFAULT_PRODUCT_BATCH_SIZE
     result_batch_size: int = DEFAULT_RESULT_BATCH_SIZE
     """Batch sizes define task cache identity, so a run keeps them for its lifetime."""
+    asset_batch_size: int = DEFAULT_ASSET_BATCH_SIZE
     created_at: datetime
 
 
@@ -107,6 +109,11 @@ class MigrationRun:
     def plan_complete(self) -> bool:
         """Return whether the completed migration plan exists."""
         return self.plan_path.exists()
+
+    @property
+    def asset_ownership_path(self) -> Path:
+        """Return the directory of the assets this run created or adopted."""
+        return self.directory / "asset-ownership"
 
     @property
     def client_home(self) -> Path:

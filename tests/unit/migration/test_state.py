@@ -47,6 +47,7 @@ def test_new_run_persists_non_secret_versioned_metadata(tmp_path: Path) -> None:
         "workspaceMappings",
         "productBatchSize",
         "resultBatchSize",
+        "assetBatchSize",
         "createdAt",
     }
     assert metadata["schemaVersion"] == SCHEMA_VERSION

@@ -107,3 +107,9 @@ class AssetReconciliation(_Persisted):
     """Why the asset is a conflict."""
     expected_workspace: Optional[str] = None
     """The mapped workspace of an accepted asset that is in a different workspace."""
+
+
+class AssetMigration(_Persisted):
+    """Outcomes of migrating the planned assets."""
+
+    reconciliations: Tuple[AssetReconciliation, ...] = ()
