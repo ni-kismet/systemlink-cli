@@ -323,9 +323,11 @@ File parts match on their content's SHA-256. `.gitattributes` marks these files
 ```
 
 `test_migration_feeds_e2e.py` creates its own feed in the fixture-owned source
-workspace, uploads the packages in `tests/e2e/packages/`, and deletes the feed
-afterward. Recording it needs a source key that can create and delete feeds and
-upload packages.
+workspace, uploads the `.ipk` packages in `tests/e2e/packages/`, and deletes the
+feed afterward. `test_migration_feeds_discovery_e2e.py` likewise creates Windows
+and NI Linux RT feeds in both fixture-owned source workspaces, using the `.nipkg`
+and `.ipk` packages, and asserts their discovery and planning results. Recording
+either needs a source key that can create and delete feeds and upload packages.
 
 **4. Replay both SystemLink endpoints** (experimental; clear the variables from step 2 first):
 

@@ -34,6 +34,7 @@ from slcli.migration.state import (
 )
 from slcli.migration.summary import (
     failed_items,
+    format_asset_plan,
     format_migration_summary,
     format_summary,
     format_workspace_mapping,
@@ -134,14 +135,18 @@ def _plan(
         discovery = plan.discovery
         status = "Plan reused" if reused else "Plan saved"
         _logger.info(
-            "%s: products=%d results=%d files=%d",
+            "%s: products=%d results=%d files=%d assets=%d feeds_included=%d feeds_excluded=%d",
             status,
             len(discovery.test_monitor.products),
             len(discovery.test_monitor.results),
             len(discovery.files.files),
+            len(discovery.assets.assets),
+            len(discovery.feeds.included),
+            len(discovery.feeds.feeds) - len(discovery.feeds.included),
         )
     click.echo(f"{status}.")
-    click.echo(format_summary(discovery.test_monitor, discovery.files))
+    click.echo(format_summary(discovery.test_monitor, discovery.files, discovery.feeds))
+    click.echo(format_asset_plan(discovery.assets))
     click.echo(f"Log: {log_path}")
     click.echo(f"Apply the plan with: slcli migrate apply --migration-id {run.migration_id}")
 
@@ -314,20 +319,23 @@ def _apply(
         )
         test_monitor = outcome.discovery.test_monitor
         files = outcome.discovery.files
+        feeds = outcome.discovery.feeds
         migration = outcome.test_monitor
         failed = len(failed_items(migration.products)) + len(failed_items(migration.results))
         _logger.info(
-            "Migration completed: products=%d results=%d files=%d failed_workspaces=%s "
-            "failed_file_workspaces=%s failed_items=%d",
+            "Migration completed: products=%d results=%d files=%d feeds_included=%d "
+            "feeds_excluded=%d failed_workspaces=%s failed_file_workspaces=%s failed_items=%d",
             len(test_monitor.products),
             len(test_monitor.results),
             len(files.files),
+            len(feeds.included),
+            len(feeds.feeds) - len(feeds.included),
             [failure.workspace for failure in test_monitor.failures],
             [failure.workspace for failure in files.failures],
             failed,
         )
     click.echo(format_workspace_mapping(outcome.mapping))
-    click.echo(format_summary(test_monitor, files))
+    click.echo(format_summary(test_monitor, files, feeds))
     click.echo(format_migration_summary(migration))
     click.echo(f"Log: {log_path}")
     if _all_workspaces_failed(test_monitor, files):

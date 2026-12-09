@@ -6,8 +6,13 @@ Thank you for your interest in contributing to SystemLink CLI! This document pro
 
 1. **Install Poetry**
 
-   To keep lock versions stable, install the `poetry-version` that the CI uses from the
-   [setup-poetry action](https://github.com/ni/python-actions/blob/main/setup-poetry/action.yml#L4).
+   Install the `poetry-version` that CI uses from the
+   [pinned setup-poetry action](https://github.com/ni/python-actions/blob/edaf1454897cb4cd5f6fc0757cb62dee455e57fd/setup-poetry/action.yml#L4).
+   Check `poetry --version` before updating `poetry.lock`. Renovate normally
+   selects Poetry using the version recorded in the lockfile header. Poetry
+   versions before 2.4 do not enforce the minimum release age in `poetry.toml`,
+   so using an older version can cause Renovate to select releases that are
+   too new.
 
    ```bash
    pipx install poetry==[version]
