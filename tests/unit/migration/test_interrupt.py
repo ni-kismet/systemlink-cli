@@ -12,6 +12,7 @@ import pytest
 from slcli.migration import interrupt
 from slcli.migration import orchestration
 from slcli.migration.assets.models import AssetDiscovery
+from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.models import FileDiscovery
 from slcli.migration.flows.migrate import join
 from slcli.migration.state import MigrationDiscovery, MigrationPlan, create_migration_run
@@ -160,6 +161,7 @@ def test_cancelled_orchestration_does_not_save_or_apply(
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
         assets=AssetDiscovery(),
+        feeds=FeedDiscovery(),
     )
     monkeypatch.setattr(interrupt, "cancel_requested", lambda: True)
     monkeypatch.setattr(orchestration, "run_discovery", lambda *args: discovery)
