@@ -2,7 +2,6 @@
 
 import logging
 from typing import Dict, List
-from urllib.parse import urlparse
 
 from prefect import task
 from prefect.cache_policies import INPUTS
@@ -56,7 +55,7 @@ def transfer_file_batch_task(
     source_connection = resolve_migration_connection(source_profile)
     source = FilesClient(source_connection)
     destination = FilesClient(resolve_migration_connection(destination_profile))
-    source_hostname = urlparse(source_connection.base_url).hostname or source_connection.base_url
+    source_hostname = source_connection.hostname
     reconciliation = reconcile_files(
         destination, files, source_to_destination_id_map, migration_id, source_hostname
     )

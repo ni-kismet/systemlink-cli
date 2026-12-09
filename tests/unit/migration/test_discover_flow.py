@@ -48,13 +48,16 @@ def test_discover_flow_plans_discovered_feeds(
     def check_permissions(_check: Any) -> None:
         assert capsys.readouterr().out == "Checking discovery permissions...\n"
 
+    monkeypatch.setattr(discover, "find_destination_workspaces_task", lambda *args: {})
     monkeypatch.setattr(
         discover, "report_missing_permissions_and_prompt_to_continue", check_permissions
     )
     monkeypatch.setattr(discover, "discover_files_task", lambda *args: FileDiscovery())
+    monkeypatch.setattr(discover, "plan_files_task", lambda *args: FileDiscovery())
     monkeypatch.setattr(
         discover, "discover_test_monitor_task", lambda *args: TestMonitorDiscovery()
     )
+    monkeypatch.setattr(discover, "plan_test_monitor_task", lambda *args: TestMonitorDiscovery())
     monkeypatch.setattr(discover, "discover_assets_task", lambda *args: AssetDiscovery())
     monkeypatch.setattr(discover, "plan_assets_task", lambda *args: AssetDiscovery())
 

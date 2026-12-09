@@ -37,7 +37,11 @@ class WorkspaceFailure(_Persisted):
 
 
 class TestMonitorDiscovery(_Persisted, VersionedModel):
-    """Successful partial discovery plus isolated workspace failures."""
+    """Successful partial discovery plus isolated workspace failures.
+
+    Planning moves resources that earlier migrations completed from ``products``
+    and ``results`` to their ``previously_migrated_*`` counterparts.
+    """
 
     __test__ = False
 
@@ -45,6 +49,8 @@ class TestMonitorDiscovery(_Persisted, VersionedModel):
     """Names of the workspaces that discovery queried."""
     products: Tuple[DiscoveredProduct, ...] = ()
     results: Tuple[DiscoveredResult, ...] = ()
+    previously_migrated_products: Tuple[DiscoveredProduct, ...] = ()
+    previously_migrated_results: Tuple[DiscoveredResult, ...] = ()
     failures: Tuple[WorkspaceFailure, ...] = ()
 
 

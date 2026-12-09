@@ -27,6 +27,7 @@ from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files import transfer_task
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.files.models import FileDiscovery
+from slcli.migration.files.planning_task import plan_files_task
 from slcli.migration.flows import discover
 from slcli.migration.flows.service import migration_task_runner
 from slcli.migration.prefect_server import ManagedPrefectServer
@@ -48,11 +49,16 @@ from slcli.migration.testmonitor.models import (
     MigratedItem,
     TestMonitorDiscovery,
 )
+from slcli.migration.testmonitor.planning_task import plan_test_monitor_task
 from slcli.migration.testmonitor.writer import WriteResponse
 from slcli.migration.trust import ServerEvidence
 from slcli.migration.users import select_task
 from slcli.migration.users.models import UserMigrationSelections
-from slcli.migration.workspace_task import discover_workspaces_task, synchronize_workspaces_task
+from slcli.migration.workspace_task import (
+    discover_workspaces_task,
+    find_destination_workspaces_task,
+    synchronize_workspaces_task,
+)
 from slcli.migration.workspaces import DiscoveredWorkspaces, MappedWorkspace, WorkspaceMapping
 
 
@@ -172,7 +178,11 @@ class ReconciliationWriter:
             {
                 **({"updatedAt": _RESULT_STARTED_AT} if collection == "results" else {}),
                 **record,
-                "id": f"destination-{record['properties'][SOURCE_ID]}-{len(current)}",
+                "id": (
+                    f"destination-{record['properties'][SOURCE_ID]}"
+                    if collection == "products"
+                    else f"destination-{record['properties'][SOURCE_ID]}-{len(current)}"
+                ),
             }
             for record in records
         ]
@@ -194,8 +204,6 @@ def _paused_collection(root: Path) -> Optional[str]:
     if (root / "partial-result-test").exists():
         return "results"
     return None
-
-
 def _reconciliation_mapping(
     migration_id: str,
     destination_profile: str,
@@ -247,8 +255,7 @@ def _migration_id(root: Path) -> str:
                             products=tuple(
                                 DiscoveredProduct(id=f"product-{index}", workspace="Lab")
                                 for index in range(
-                                    1
-                                    if _paused_collection(root)
+                                    1 if _paused_collection(root)
                                     else 8 if (root / "queue").exists() else 2
                                 )
                             ),
@@ -363,8 +370,11 @@ def _configure_driver(root: Path) -> None:
     setattr(migration_task, "resolve_migration_connection", _connection)
     setattr(transfer_task, "resolve_migration_connection", _connection)
     discover_workspaces_task.fn = discover_workspaces
+    find_destination_workspaces_task.fn = lambda *args: {}
     discover_files_task.fn = lambda *args: FileDiscovery()
+    plan_files_task.fn = lambda *args: FileDiscovery()
     discover_test_monitor_task.fn = lambda *args: TestMonitorDiscovery()
+    plan_test_monitor_task.fn = lambda *args: TestMonitorDiscovery()
     discover_assets_task.fn = lambda *args: AssetDiscovery()
     plan_assets_task.fn = lambda *args: AssetDiscovery()
     discover_feeds_task.fn = lambda *args: FeedDiscovery()

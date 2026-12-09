@@ -19,13 +19,13 @@ PAGE_SIZE = 1000
 TEST_MONITOR_BASE_PATH = "nitestmonitor/v2"
 # POST query-products and query-results are read-only, so their retries are safe.
 TEST_MONITOR_QUERY_PATHS = (f"{TEST_MONITOR_BASE_PATH}/query-",)
+_MIGRATED_FROM = f'workspace == @0 && properties["{SOURCE_HOSTNAME}"] == @1'
 
 
 @dataclass(frozen=True)
 class MigratedResultQuery:
     """Bounds of one result batch: a single workspace and its execution-date range."""
 
-    migration_id: str
     source_hostname: str
     workspace_id: str
     source_ids: Tuple[str, ...]
@@ -182,22 +182,28 @@ class TestMonitorClient:
         )
 
     def query_migrated_results(self, query: MigratedResultQuery) -> Iterator[Result]:
-        """Yield results this migration created from one batch of source results."""
-        filters = [
-            "workspace == @0",
-            f'properties["{MIGRATION_ID}"] == @1',
-            f'properties["{SOURCE_HOSTNAME}"] == @2',
-            "startedAt >= @3 && startedAt <= @4",
-        ]
+        """Yield results any migration created from one batch of source results."""
+        filters = [_MIGRATED_FROM, "startedAt >= @2 && startedAt <= @3"]
         substitutions = [
             query.workspace_id,
-            query.migration_id,
             query.source_hostname,
             *_whole_seconds(*query.started_at),
         ]
         filters.append(_any_source_id(len(substitutions), len(query.source_ids)))
         substitutions += query.source_ids
         yield from self.query_results(" && ".join(filters), substitutions)
+
+    def query_products_migrated_from(
+        self, source_hostname: str, workspace_id: str
+    ) -> Iterator[Product]:
+        """Yield the products in one workspace that were migrated from a source server."""
+        return self.query_products(_MIGRATED_FROM, [workspace_id, source_hostname])
+
+    def query_results_migrated_from(
+        self, source_hostname: str, workspace_id: str
+    ) -> Iterator[Result]:
+        """Yield the results in one workspace that were migrated from a source server."""
+        return self.query_results(_MIGRATED_FROM, [workspace_id, source_hostname])
 
     def query_records(
         self,
