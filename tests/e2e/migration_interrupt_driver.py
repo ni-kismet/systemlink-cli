@@ -16,6 +16,8 @@ from slcli.migration.assets.discovery_task import discover_assets_task
 from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.assets.planning_task import plan_assets_task
 from slcli.migration.connection import MigrationConnection
+from slcli.migration.feeds.discovery_task import discover_feeds_task
+from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files import transfer_task
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.files.models import FileDiscovery
@@ -68,6 +70,7 @@ def _migration_id(root: Path) -> str:
                         workspaces=DiscoveredWorkspaces(),
                         files=FileDiscovery(),
                         assets=AssetDiscovery(),
+                        feeds=FeedDiscovery(),
                         test_monitor=TestMonitorDiscovery(
                             products=tuple(
                                 DiscoveredProduct(id=f"product-{index}", workspace="Lab")
@@ -155,6 +158,7 @@ def _configure_driver(root: Path) -> None:
     discover_test_monitor_task.fn = lambda *args: TestMonitorDiscovery()
     discover_assets_task.fn = lambda *args: AssetDiscovery()
     plan_assets_task.fn = lambda *args: AssetDiscovery()
+    discover_feeds_task.fn = lambda *args: FeedDiscovery()
     migration_task.migrate_products_task.fn = migrate_product_batch
     setattr(ManagedPrefectServer, "stop", stop)
     setattr(subprocess, "Popen", popen)

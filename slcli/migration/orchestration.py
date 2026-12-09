@@ -24,8 +24,6 @@ from slcli.migration.summary import format_feed_summary
 
 _logger = logging.getLogger(__name__)
 
-_logger = logging.getLogger("slcli.migration")
-
 
 @contextmanager
 def prefect_server(
