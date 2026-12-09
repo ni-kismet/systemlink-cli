@@ -29,7 +29,7 @@ class FeedSource(Protocol):
 def _package(package: SourcePackage) -> DiscoveredPackage:
     return DiscoveredPackage(
         id=package.id,
-        file_name=package.file_name,
+        file_name=package.metadata.file_name,
         download_path=package.file_uri,
         size_bytes=package.metadata.size,
         md5=package.md5,

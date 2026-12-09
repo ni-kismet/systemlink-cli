@@ -3,13 +3,18 @@
 import json
 import logging
 import uuid
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import pytest
 import requests
 
 from slcli.migration.connection import MigrationConnection
-from slcli.migration.feeds.client import REQUEST_ID_HEADER, SourceFeed, SourceFeedClient
+from slcli.migration.feeds.client import (
+    REQUEST_ID_HEADER,
+    SourceFeed,
+    SourceFeedClient,
+    SourcePackage,
+)
 
 CONNECTION = MigrationConnection("source", "https://source", {"x-ni-api-key": "secret-key"})
 
@@ -82,8 +87,8 @@ def test_list_feeds_omits_package_references_and_parses_fields() -> None:
     ]
 
 
-def test_list_packages_quotes_feed_id_and_reads_metadata() -> None:
-    """Package queries keep attributes and normalize MD5 and file names."""
+def test_list_packages_requests_one_feed_without_feed_references() -> None:
+    """The feed ID is one escaped path segment; feed references are omitted."""
     session = FakeSession(
         _response(
             {
@@ -91,32 +96,43 @@ def test_list_packages_quotes_feed_id_and_reads_metadata() -> None:
                     {
                         "id": "p1",
                         "fileUri": "/nirepo/v1/files/packages/a.ipk",
-                        "metadata": {
-                            "fileName": "a.ipk",
-                            "size": 10,
-                            "attributes": {"MD5sum": "ABCDEF"},
-                        },
-                    },
-                    {
-                        "id": "p2",
-                        "fileUri": "/nirepo/v1/files/packages/b%20c.ipk",
-                        "metadata": {"attributes": {"MD5Sum": "0123"}},
-                    },
-                    {"id": "p3", "metadata": {"fileName": "d.ipk", "attributes": {}}},
+                        "metadata": {"fileName": "a.ipk", "size": 10},
+                    }
                 ]
             }
         )
     )
 
-    packages = _client(session).list_packages("a/b")
+    [package] = _client(session).list_packages("a/b")
 
     assert session.calls[0]["url"] == "https://source/nirepo/v1/feeds/a%2Fb/packages"
     assert session.calls[0]["params"] == {"omitFeedReferences": "true"}
-    assert [(p.file_name, p.metadata.size, p.md5) for p in packages] == [
-        ("a.ipk", 10, "abcdef"),
-        ("b c.ipk", None, "0123"),
-        ("d.ipk", None, None),
-    ]
+    assert (package.id, package.file_uri, package.metadata.file_name, package.metadata.size) == (
+        "p1",
+        "/nirepo/v1/files/packages/a.ipk",
+        "a.ipk",
+        10,
+    )
+
+
+@pytest.mark.parametrize(
+    ("attributes", "md5"),
+    [
+        ({"MD5sum": "ABCDEF"}, "abcdef"),
+        ({"MD5Sum": "0123"}, "0123"),
+        ({"MD5sum": " "}, None),
+        ({}, None),
+    ],
+)
+def test_package_md5_is_comparable_with_computed_digests(
+    attributes: Dict[str, str], md5: Optional[str]
+) -> None:
+    """SLS keeps the checksum a package claims, so read either key and compare lowercase hex."""
+    package = SourcePackage.model_validate(
+        {"id": "p", "metadata": {"fileName": "a.ipk", "attributes": attributes}}
+    )
+
+    assert package.md5 == md5
 
 
 def test_each_call_sends_a_new_request_id() -> None:

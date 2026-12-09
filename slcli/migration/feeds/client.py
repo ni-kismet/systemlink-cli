@@ -4,7 +4,7 @@ import logging
 import time
 import uuid
 from typing import Any, Dict, List, Mapping, Optional
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote
 
 import requests
 from pydantic import model_validator
@@ -39,7 +39,8 @@ class SourceFeed(ApiModel):
 class SourcePackageMetadata(ApiModel):
     """The SLS package metadata fields discovery uses."""
 
-    file_name: Optional[str] = None
+    # SLS rejects packages without a file name, so it is always present.
+    file_name: str
     size: Optional[int] = None
     attributes: Dict[str, str] = {}
 
@@ -49,20 +50,15 @@ class SourcePackage(ApiModel):
 
     id: str
     file_uri: Optional[str] = None
-    metadata: SourcePackageMetadata = SourcePackageMetadata()
-
-    @property
-    def file_name(self) -> str:
-        """Return the package file name, from metadata or the last segment of ``fileUri``."""
-        if self.metadata.file_name:
-            return self.metadata.file_name
-        if self.file_uri:
-            return unquote(urlsplit(self.file_uri).path.rsplit("/", 1)[-1])
-        return ""
+    metadata: SourcePackageMetadata
 
     @property
     def md5(self) -> Optional[str]:
-        """Return the lowercase MD5 checksum, or None when SLS has none."""
+        """Return the lowercase MD5 checksum, or None when SLS has none.
+
+        SLS stores the checksum a package claims without recomputing it, and still
+        reads the deprecated ``MD5Sum`` key, so either key and any case may appear.
+        """
         attributes = self.metadata.attributes
         value = (attributes.get("MD5sum") or attributes.get("MD5Sum") or "").strip()
         return value.lower() or None
