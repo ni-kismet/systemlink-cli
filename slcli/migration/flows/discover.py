@@ -6,6 +6,8 @@ from prefect import flow
 
 from slcli.migration.assets.discovery_task import discover_assets_task
 from slcli.migration.assets.planning_task import plan_assets_task
+from slcli.migration.feeds.discovery_task import discover_feeds_task
+from slcli.migration.feeds.planning_task import plan_feeds_task
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.state import MigrationDiscovery
 from slcli.migration.testmonitor.discovery_task import discover_test_monitor_task
@@ -25,7 +27,10 @@ def discover_flow(
     destination_profile: str,
     workspace_mappings: Optional[Dict[str, str]],
 ) -> MigrationDiscovery:
-    """Discover source workspaces and each supported resource type within them, then plan assets.
+    """Discover source workspaces and each supported resource type within them, then plan them.
+
+    Feeds are planned against destination constraints from the persisted
+    discovery result, without contacting the destination.
 
     Args:
         migration_id: Migration that scopes task cache keys.
@@ -53,6 +58,11 @@ def discover_flow(
         destination_names(workspaces, workspace_mappings),
         files.source_to_destination_id_map,
     )
+    feeds = discover_feeds_task(migration_id, source_profile, workspaces, workspace_mappings)
     return MigrationDiscovery(
-        workspaces=workspaces, files=files, test_monitor=test_monitor, assets=assets
+        workspaces=workspaces,
+        files=files,
+        test_monitor=test_monitor,
+        feeds=plan_feeds_task(migration_id, feeds),
+        assets=assets,
     )

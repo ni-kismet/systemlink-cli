@@ -1,5 +1,6 @@
 """Run migration flows against a Prefect server."""
 
+import logging
 from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Dict, Optional
@@ -18,6 +19,9 @@ from slcli.migration.flows.discover import discover_flow
 from slcli.migration.flows.migrate import MigrationOutcome, migrate_flow
 from slcli.migration.prefect_server import ManagedPrefectServer
 from slcli.migration.state import MigrationDiscovery, MigrationPlan, MigrationRun
+from slcli.migration.summary import format_feed_summary
+
+_logger = logging.getLogger(__name__)
 
 
 @contextmanager
@@ -155,4 +159,5 @@ def run_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
         run.write_plan(plan)
     except OSError as exc:
         raise click.ClickException(f"Cannot save the migration plan: {exc}") from exc
+    _logger.info("Feed plan saved:\n%s", format_feed_summary(plan.discovery.feeds))
     return plan

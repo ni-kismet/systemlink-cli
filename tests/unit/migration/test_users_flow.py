@@ -8,6 +8,7 @@ import click
 import pytest
 
 from slcli.migration.assets.models import AssetDiscovery
+from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.models import FileDiscovery, FileTransfer
 from slcli.migration.flows.migrate import migrate_flow as migration_flow
 from slcli.migration.state import MigrationDiscovery
@@ -34,6 +35,7 @@ def test_flow_reviews_users_after_workspace_synchronization(
         workspaces=DiscoveredWorkspaces(),
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
+        feeds=FeedDiscovery(),
         assets=AssetDiscovery(),
     )
     migration = TestMonitorMigration()
@@ -99,6 +101,7 @@ def test_flow_does_not_start_migrations_if_review_aborts(
         workspaces=DiscoveredWorkspaces(),
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
+        feeds=FeedDiscovery(),
         assets=AssetDiscovery(),
     )
 
@@ -139,6 +142,7 @@ def test_flow_reports_first_failure_without_joining_later_migrations(
         workspaces=DiscoveredWorkspaces(),
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
+        feeds=FeedDiscovery(),
         assets=AssetDiscovery(),
     )
 
@@ -175,6 +179,7 @@ def test_flow_resume_after_resource_failure_keeps_user_review(
         workspaces=DiscoveredWorkspaces(),
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
+        feeds=FeedDiscovery(),
         assets=AssetDiscovery(),
     )
     file_future = MagicMock()

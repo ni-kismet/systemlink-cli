@@ -1,8 +1,11 @@
 """Human-readable summaries of migration discovery, mapping, and outcomes."""
 
+from collections import Counter
 from typing import List, Optional, Sequence
 
 from slcli.migration.assets.models import AssetDiscovery, DiscoveredAsset, UnmappedFileLinkCause
+from slcli.migration.feeds.models import FeedDiscovery, FeedWarning
+from slcli.migration.feeds.validation import MAX_DESCRIPTION_UTF16_UNITS
 from slcli.migration.files.models import FileDiscovery
 from slcli.migration.testmonitor.models import BatchResult, FailedItem, TestMonitorDiscovery
 from slcli.migration.testmonitor.models import TestMonitorMigration
@@ -28,8 +31,76 @@ def format_workspace_mapping(mapping: WorkspaceMapping) -> str:
     )
 
 
-def format_summary(discovery: TestMonitorDiscovery, files: FileDiscovery) -> str:
-    """Return deterministic discovery counts and failures."""
+def _format_bytes(count: int) -> str:
+    if count < 1024:
+        return f"{count} B"
+    size = float(count)
+    for unit in ("KiB", "MiB", "GiB", "TiB"):
+        size /= 1024
+        if size < 1024 or unit == "TiB":
+            break
+    return f"{size:.1f} {unit} ({count} bytes)"
+
+
+def format_feed_summary(feeds: FeedDiscovery) -> str:
+    """Return the feed plan: included and excluded feeds, renames, packages, and warnings."""
+    included = feeds.included
+    excluded = [feed for feed in feeds.feeds if feed.decision == "exclude"]
+    reasons = Counter(reason.value for feed in excluded for reason in feed.exclusion_reasons)
+    lines = [
+        "Feeds:",
+        f"  Included: {len(included)}",
+        f"  Excluded: {len(excluded)}",
+        *(f"    {reason}: {count}" for reason, count in sorted(reasons.items())),
+    ]
+    for feed in excluded[:MAX_LISTED_ITEMS]:
+        lines.append(f"    {feed.source_workspace}/{feed.name}: {feed.detail}")
+    if len(excluded) > MAX_LISTED_ITEMS:
+        lines.append(f"    +{len(excluded) - MAX_LISTED_ITEMS} more excluded feeds (see log)")
+    renamed = [feed for feed in included if feed.destination_name != feed.name]
+    if renamed:
+        lines.append(f"  Renamed: {len(renamed)}")
+        lines.extend(
+            f"    {feed.source_workspace}/{feed.name} -> {feed.destination_name}"
+            for feed in renamed
+        )
+    missing_md5 = sum(1 for feed in included for p in feed.packages if p.md5 is None)
+    lines.extend(
+        [
+            f"  Packages: {feeds.package_count}",
+            f"  Total size: {_format_bytes(feeds.total_bytes)}",
+            f"  Packages with unknown size: {feeds.unknown_size_count}",
+            f"  Packages without MD5: {missing_md5}",
+        ]
+    )
+    shared = sum(1 for feed in included if FeedWarning.SHARED_PACKAGES in feed.warnings)
+    if shared:
+        lines.append(
+            f"  Feeds sharing packages: {shared} (each feed gets its own copy; "
+            "the total size counts every copy)"
+        )
+    with_sources = sum(
+        1 for feed in included if FeedWarning.PACKAGE_SOURCES_NOT_MIGRATED in feed.warnings
+    )
+    if with_sources:
+        lines.append(f"  Feeds with package sources that won't be migrated: {with_sources}")
+    not_ready = sum(1 for feed in included if FeedWarning.FEED_NOT_READY in feed.warnings)
+    if not_ready:
+        lines.append(f"  Feeds not ready on the source: {not_ready}")
+    truncated = sum(1 for feed in included if FeedWarning.DESCRIPTION_TRUNCATED in feed.warnings)
+    if truncated:
+        lines.append(
+            f"  Feeds with descriptions truncated to {MAX_DESCRIPTION_UTF16_UNITS} characters: "
+            f"{truncated}"
+        )
+    lines.append(f"  Feeds outside the selected workspaces: {feeds.out_of_scope_count}")
+    return "\n".join(lines)
+
+
+def format_summary(
+    discovery: TestMonitorDiscovery, files: FileDiscovery, feeds: FeedDiscovery
+) -> str:
+    """Return deterministic discovery counts, failures, and the feed plan."""
     lines = [
         "Test Monitor discovery:",
         f"  Products: {len(discovery.products)}",
@@ -47,6 +118,7 @@ def format_summary(discovery: TestMonitorDiscovery, files: FileDiscovery) -> str
             *(f"    {failure.workspace}: {failure.error_type}" for failure in files.failures),
         ]
     )
+    lines.append(format_feed_summary(feeds))
     return "\n".join(lines)
 
 

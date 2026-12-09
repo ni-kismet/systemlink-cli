@@ -16,6 +16,8 @@ from slcli.migration.assets.discovery_task import discover_assets_task
 from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.assets.planning_task import plan_assets_task
 from slcli.migration.connection import MigrationConnection
+from slcli.migration.feeds.discovery_task import discover_feeds_task
+from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.client import FileContent, SourceFile
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileTransfer
@@ -113,6 +115,16 @@ def fake_source(monkeypatch: pytest.MonkeyPatch) -> FakeSource:
     monkeypatch.setattr(discover_assets_task, "fn", lambda *args: AssetDiscovery())
     monkeypatch.setattr(plan_assets_task, "fn", lambda *args: AssetDiscovery())
 
+    def feeds_discovery(
+        migration_id: str,
+        source_profile: str,
+        workspaces: DiscoveredWorkspaces,
+        workspace_mappings: Optional[Dict[str, str]],
+    ) -> FeedDiscovery:
+        return FeedDiscovery()
+
+    monkeypatch.setattr(discover_feeds_task, "fn", feeds_discovery)
+
     return fake
 
 
@@ -126,11 +138,12 @@ def test_discovery_persists_typed_task_result(
 
     assert discovery.test_monitor == DISCOVERY
     assert discovery.files == FILES_DISCOVERY
+    assert discovery.feeds == FeedDiscovery()
     assert discovery.assets == AssetDiscovery()
     assert fake_source.calls == [
         {"migration_id": run.migration_id, "profile": "source", "workspaces": ["Lab"]}
     ]
-    assert len(list(run.results_path.iterdir())) == 6
+    assert len(list(run.results_path.iterdir())) == 8
     assert not run.server_home.exists()
 
 

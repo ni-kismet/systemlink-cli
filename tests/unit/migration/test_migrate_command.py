@@ -18,6 +18,7 @@ from slcli import migrate_click
 from slcli.migrate_click import register_migrate_command
 from slcli.migration import command, trust
 from slcli.migration.assets.models import AssetDiscovery
+from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileTransfer
 from slcli.migration.flows.discover import MigrationDiscovery
 from slcli.migration.flows.migrate import MigrationOutcome
@@ -160,6 +161,7 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
                 workspaces=discovered,
                 files=fake.files_outcome,
                 test_monitor=fake.test_monitor_outcome,
+                feeds=FeedDiscovery(),
                 assets=AssetDiscovery(),
             ),
             test_monitor=fake.migration,
@@ -508,6 +510,7 @@ def test_destination_readonly_applies_to_workspace_creation(
                 workspaces=discovered,
                 files=FileDiscovery(),
                 test_monitor=TEST_MONITOR_DISCOVERY,
+                feeds=FeedDiscovery(),
                 assets=AssetDiscovery(),
             ),
             mapping=mapping,
@@ -698,6 +701,7 @@ def fake_plan(fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch) ->
                 workspaces=discover_workspaces(_named(["Lab"]), None),
                 files=FileDiscovery(),
                 test_monitor=TEST_MONITOR_DISCOVERY.model_copy(update={"failures": ()}),
+                feeds=FeedDiscovery(),
                 assets=AssetDiscovery(),
             ),
         )
@@ -741,6 +745,7 @@ def test_plan_saves_discovery_without_applying(
         "  Products: 1"
     )
     assert f"slcli migrate apply --migration-id {run.migration_id}" in result.output
+    assert "Feeds:\n  Included: 0\n  Excluded: 0" in result.output
     assert "Plan saved: products=1 results=1" in (run.directory / "migration.log").read_text(
         "utf-8"
     )
