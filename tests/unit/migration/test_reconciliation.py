@@ -1,13 +1,20 @@
 """Tests for batch-scoped Test Monitor destination reconciliation."""
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Iterable, List, Optional, Sequence
 
 import click
 import pytest
 
-from slcli.migration.annotations import COMPLETE, INCOMPLETE, SOURCE_ID, STATUS
+from slcli.migration.annotations import (
+    COMPLETE,
+    INCOMPLETE,
+    MIGRATION_ID,
+    SOURCE_HOSTNAME,
+    SOURCE_ID,
+    STATUS,
+)
 from slcli.migration.testmonitor.client import (
     MigratedResultQuery,
     Product,
@@ -52,16 +59,45 @@ CONTEXT = MigrationContext(
 )
 
 
-def _product(source_id: str, destination_id: str) -> Product:
-    return Product(id=destination_id, part_number="PN", properties={SOURCE_ID: source_id})
+def _product(
+    source_id: str,
+    destination_id: str,
+    migration_id: str = MIGRATION,
+    source_hostname: str = SOURCE,
+) -> Product:
+    return Product(
+        id=destination_id,
+        part_number="PN",
+        properties={
+            SOURCE_ID: source_id,
+            MIGRATION_ID: migration_id,
+            SOURCE_HOSTNAME: source_hostname,
+        },
+    )
 
 
-def _result(source_id: str, destination_id: str, status: str = COMPLETE) -> Result:
+def _result(
+    source_id: str,
+    destination_id: str,
+    status: str = COMPLETE,
+    *,
+    workspace: str = "destination-ws",
+    started_at: Optional[datetime] = LATER,
+    migration_id: str = MIGRATION,
+    source_hostname: str = SOURCE,
+) -> Result:
     return Result(
         id=destination_id,
+        workspace=workspace,
+        started_at=started_at,
         status=ResultStatus(status_type="PASSED"),
         updated_at=LATER,
-        properties={SOURCE_ID: source_id, STATUS: status},
+        properties={
+            SOURCE_ID: source_id,
+            STATUS: status,
+            MIGRATION_ID: migration_id,
+            SOURCE_HOSTNAME: source_hostname,
+        },
     )
 
 
@@ -80,7 +116,7 @@ def _discovered(
 
 @dataclass
 class FakeDestination:
-    """Records written by this migration; the server filters by ownership."""
+    """Destination records filtered as they would be by the migration queries."""
 
     products: List[Product] = field(default_factory=list)
     results: List[Result] = field(default_factory=list)
@@ -90,18 +126,49 @@ class FakeDestination:
     def query_migrated_products(
         self, migration_id: str, source_hostname: str, source_ids: Sequence[str]
     ) -> Iterable[Product]:
-        return [p for p in self.products if p.properties[SOURCE_ID] in source_ids]
+        return [
+            p
+            for p in self.products
+            if p.properties.get(SOURCE_ID) in source_ids
+            and p.properties.get(MIGRATION_ID) == migration_id
+            and p.properties.get(SOURCE_HOSTNAME) == source_hostname
+        ]
 
     def query_migrated_results(self, query: MigratedResultQuery) -> Iterable[Result]:
         self.result_queries.append(query)
-        return [r for r in self.results if r.properties[SOURCE_ID] in query.source_ids]
+        matches = []
+        for result in self.results:
+            if (
+                result.properties.get(SOURCE_ID) not in query.source_ids
+                or result.properties.get(MIGRATION_ID) != query.migration_id
+                or result.properties.get(SOURCE_HOSTNAME) != query.source_hostname
+                or result.workspace != query.workspace_id
+            ):
+                continue
+            if query.started_at is None:
+                if result.started_at is not None:
+                    continue
+            else:
+                lower, upper = query.started_at
+                lower = lower.replace(microsecond=0)
+                upper = upper.replace(microsecond=0) + timedelta(seconds=1)
+                if result.started_at is None or not lower <= result.started_at <= upper:
+                    continue
+            matches.append(result)
+        return matches
 
     def delete_results(self, ids: Sequence[str]) -> None:
         self.deleted_ids.extend(ids)
 
 
 def test_reconcile_products_skips_products_already_migrated() -> None:
-    destination = FakeDestination(products=[_product("p1", "dest-p1")])
+    destination = FakeDestination(
+        products=[
+            _product("p1", "dest-p1"),
+            _product("p1", "other-migration", migration_id="other"),
+            _product("p1", "other-source", source_hostname="other.example"),
+        ]
+    )
     p1, p2 = DiscoveredProduct(id="p1", workspace="Lab"), DiscoveredProduct(
         id="p2", workspace="Lab"
     )
@@ -136,6 +203,56 @@ def test_reconcile_results_skips_complete_and_deletes_incomplete() -> None:
             deleted=(MigratedItem(source_id="partial", destination_id="dest-partial"),),
         ),
         ["dest-partial"],
+    )
+
+
+def test_reconcile_results_ignores_records_outside_batch_scope() -> None:
+    destination = FakeDestination(
+        results=[
+            _result("a", "dest-a", started_at=EARLIER),
+            _result("b", "dest-b", started_at=LATER),
+            _result("a", "other-workspace", INCOMPLETE, workspace="other"),
+            _result("a", "other-migration", INCOMPLETE, migration_id="other"),
+            _result("a", "other-source", INCOMPLETE, source_hostname="other.example"),
+            _result("a", "before-window", INCOMPLETE, started_at=EARLIER - timedelta(days=1)),
+            _result("a", "after-window", INCOMPLETE, started_at=LATER + timedelta(days=1)),
+            _result("a", "undated", INCOMPLETE, started_at=None),
+            _result("other", "other-id", INCOMPLETE, started_at=EARLIER),
+        ]
+    )
+    a, b = _discovered("a", EARLIER), _discovered("b", LATER)
+
+    outcome = reconcile_results(destination, destination, CONTEXT, [a, b])
+
+    assert (outcome, destination.deleted_ids) == (
+        Reconciliation(
+            to_migrate=(),
+            already_migrated=(
+                MigratedItem(source_id="a", destination_id="dest-a"),
+                MigratedItem(source_id="b", destination_id="dest-b"),
+            ),
+        ),
+        [],
+    )
+
+
+def test_reconcile_undated_results_ignores_dated_records() -> None:
+    destination = FakeDestination(
+        results=[
+            _result("a", "undated", INCOMPLETE, started_at=None),
+            _result("a", "dated", INCOMPLETE),
+        ]
+    )
+    a = _discovered("a", None)
+
+    outcome = reconcile_results(destination, destination, CONTEXT, [a])
+
+    assert (outcome, destination.deleted_ids) == (
+        Reconciliation(
+            to_migrate=(a,),
+            deleted=(MigratedItem(source_id="a", destination_id="undated"),),
+        ),
+        ["undated"],
     )
 
 
