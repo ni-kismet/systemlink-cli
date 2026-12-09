@@ -1,9 +1,11 @@
 """Batch-scoped destination reconciliation for Test Monitor migration.
 
 Before a batch migrates, reconciliation finds what this migration already wrote
-for it, for example before a cancel or crash. Resources written by other
-migrations are out of scope. Migrated results are final, so their execution
-dates bound where a batch's results can be on the destination.
+for it, for example before a cancel or crash. Products written by other
+migrations are out of scope. Results that any migration left incomplete are
+deleted and migrated again; planning already left out the results other
+migrations completed. Migrated results are final, so their execution dates
+bound where a batch's results can be on the destination.
 """
 
 import logging
@@ -51,7 +53,7 @@ class MigratedQueries(Protocol):
         ...
 
     def query_migrated_results(self, query: MigratedResultQuery) -> Iterable[Result]:
-        """Return results this migration created from one batch of source results."""
+        """Return results any migration created from one batch of source results."""
         ...
 
 
@@ -124,22 +126,20 @@ def reconcile_results(
     context: MigrationContext,
     results: Sequence[DiscoveredResult],
 ) -> Reconciliation[DiscoveredResult]:
-    """Skip results this migration completed and delete the ones it left incomplete."""
-    migrated = _by_source_id(
-        "result", destination.query_migrated_results(_result_batch_query(context, results))
+    """Skip results already completed and delete every copy a migration left incomplete."""
+    migrated = list(destination.query_migrated_results(_result_batch_query(context, results)))
+    complete = _by_source_id(
+        "result", (result for result in migrated if _result_status(result) == COMPLETE)
     )
-    incomplete = {
-        source_id: result
-        for source_id, result in migrated.items()
+    incomplete = tuple(
+        MigratedItem(source_id=str(result.properties[SOURCE_ID]), destination_id=result.id)
+        for result in migrated
         if _result_status(result) == INCOMPLETE
-    }
-    complete = {
-        source_id: result for source_id, result in migrated.items() if source_id not in incomplete
-    }
+    )
     return Reconciliation(
         to_migrate=tuple(result for result in results if result.id not in complete),
         already_migrated=_migrated_items(results, complete),
-        deleted=_delete_results(writer, _migrated_items(results, incomplete)),
+        deleted=_delete_results(writer, incomplete),
     )
 
 
@@ -170,7 +170,6 @@ def _result_batch_query(
     if len(workspaces) != 1 or len(dates) not in (0, len(results)):
         raise ValueError("A result batch must be one workspace, either all dated or all undated")
     return MigratedResultQuery(
-        migration_id=context.migration_id,
         source_hostname=context.source_hostname,
         workspace_id=context.mapping.workspace(workspaces.pop()).destination_id,
         source_ids=tuple(result.id for result in results),

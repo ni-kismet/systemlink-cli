@@ -140,7 +140,6 @@ class FakeDestination:
         for result in self.results:
             if (
                 result.properties.get(SOURCE_ID) not in query.source_ids
-                or result.properties.get(MIGRATION_ID) != query.migration_id
                 or result.properties.get(SOURCE_HOSTNAME) != query.source_hostname
                 or result.workspace != query.workspace_id
             ):
@@ -206,13 +205,35 @@ def test_reconcile_results_skips_complete_and_deletes_incomplete() -> None:
     )
 
 
+def test_reconcile_results_deletes_every_incomplete_copy_from_any_migration() -> None:
+    destination = FakeDestination(
+        results=[
+            _result("a", "this-migration", INCOMPLETE),
+            _result("a", "other-migration", INCOMPLETE, migration_id="other"),
+        ]
+    )
+    a = _discovered("a")
+
+    outcome = reconcile_results(destination, destination, CONTEXT, [a])
+
+    assert (outcome, destination.deleted_ids) == (
+        Reconciliation(
+            to_migrate=(a,),
+            deleted=(
+                MigratedItem(source_id="a", destination_id="this-migration"),
+                MigratedItem(source_id="a", destination_id="other-migration"),
+            ),
+        ),
+        ["this-migration", "other-migration"],
+    )
+
+
 def test_reconcile_results_ignores_records_outside_batch_scope() -> None:
     destination = FakeDestination(
         results=[
             _result("a", "dest-a", started_at=EARLIER),
             _result("b", "dest-b", started_at=LATER),
             _result("a", "other-workspace", INCOMPLETE, workspace="other"),
-            _result("a", "other-migration", INCOMPLETE, migration_id="other"),
             _result("a", "other-source", INCOMPLETE, source_hostname="other.example"),
             _result("a", "before-window", INCOMPLETE, started_at=EARLIER - timedelta(days=1)),
             _result("a", "after-window", INCOMPLETE, started_at=LATER + timedelta(days=1)),
@@ -272,7 +293,6 @@ def test_reconcile_results_queries_the_batch_workspace_and_execution_window(
 
     assert destination.result_queries == [
         MigratedResultQuery(
-            migration_id=MIGRATION,
             source_hostname=SOURCE,
             workspace_id="destination-ws",
             source_ids=("a", "b"),

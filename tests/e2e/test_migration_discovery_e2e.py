@@ -30,6 +30,7 @@ from slcli.migration.testmonitor.client import Product, Result, TestMonitorClien
 from slcli.migration.testmonitor.discovery import DEFAULT_WORKSPACE, discover_test_monitor
 from slcli.migration.testmonitor.models import TestMonitorDiscovery
 from slcli.migration.workspace_client import WorkspaceClient
+from slcli.migration.workspace_task import find_destination_workspaces_task
 from slcli.migration.workspaces import discover_workspaces
 from slcli.ssl_trust import inject_os_trust
 from tests.e2e.migration_endpoints import get_or_create_disabled_workspace, get_or_create_workspace
@@ -117,11 +118,17 @@ def seeded() -> Generator[Seeded, None, None]:
 def _discover(
     seeded: Seeded, workspaces: Optional[List[str]], prefect_api_url: str, state_root: Path
 ) -> TestMonitorDiscovery:
-    """Run the production discovery flow as ``slcli migrate`` would for a new run."""
+    """Run the production discovery flow as ``slcli migrate`` would for a new run.
+
+    The source stands in for the destination, so no destination workspace exists
+    to reconcile with.
+    """
     profile = seeded.connection.profile_name
     mappings = {name: name for name in workspaces} if workspaces is not None else None
     run = create_migration_run(profile, profile, mappings, state_root, **SERVERS)
-    return run_discovery(run, profile, profile, mappings, prefect_api_url).test_monitor
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(find_destination_workspaces_task, "fn", lambda *args: {})
+        return run_discovery(run, profile, profile, mappings, prefect_api_url).test_monitor
 
 
 def _products(discovery: TestMonitorDiscovery, workspaces: AbstractSet[str]) -> Dict[str, str]:

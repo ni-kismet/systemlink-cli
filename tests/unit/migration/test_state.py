@@ -132,7 +132,11 @@ def test_saved_plan_preserves_file_ids_and_cannot_be_used_by_another_run(tmp_pat
             workspaces=DiscoveredWorkspaces(),
             files=FileDiscovery(
                 files=(DiscoveredFile(id="source-file", workspace="Lab"),),
-                source_to_destination_id_map={"source-file": "ef" * 12},
+                previously_migrated=(DiscoveredFile(id="migrated-file", workspace="Lab"),),
+                source_to_destination_id_map={
+                    "source-file": "ef" * 12,
+                    "migrated-file": "ab" * 12,
+                },
             ),
             test_monitor=TestMonitorDiscovery(),
             feeds=plan_feeds(

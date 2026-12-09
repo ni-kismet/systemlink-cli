@@ -50,8 +50,9 @@ class MigrationPlan(VersionedModel):
     def _require_complete(self) -> "MigrationPlan":
         if self.discovery.files.failures or self.discovery.test_monitor.failures:
             raise ValueError("Discovery is incomplete")
-        planned_ids = self.discovery.files.source_to_destination_id_map
-        if planned_ids.keys() != {file.id for file in self.discovery.files.files}:
+        files = self.discovery.files
+        planned_ids = files.source_to_destination_id_map
+        if planned_ids.keys() != {file.id for file in (*files.files, *files.previously_migrated)}:
             raise ValueError("The plan does not map every discovered file")
         return self
 

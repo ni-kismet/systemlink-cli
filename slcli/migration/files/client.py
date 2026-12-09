@@ -10,8 +10,10 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Union
 from urllib.parse import quote, urlsplit
 
 import requests
+from pydantic import AwareDatetime
 from urllib3.fields import RequestField
 
+from slcli.migration.annotations import SOURCE_HOSTNAME
 from slcli.migration.api import REQUEST_TIMEOUT_SECONDS, ApiModel
 from slcli.migration.connection import MigrationConnection
 
@@ -27,6 +29,7 @@ class SourceFile(ApiModel):
     properties: Dict[str, Any] = {}
     size: Optional[int] = None
     size64: Optional[int] = None
+    created: Optional[AwareDatetime] = None
 
     @property
     def name(self) -> Optional[str]:
@@ -185,7 +188,18 @@ class FilesClient:
         return match.group(1)
 
     def query_files(self, workspace_id: str) -> Iterator[SourceFile]:
-        """Yield every file in one workspace, paging with skip/take.
+        """Yield every file in one workspace."""
+        return self._query_workspace(workspace_id, {})
+
+    def query_files_migrated_from(
+        self, source_hostname: str, workspace_id: str
+    ) -> Iterator[SourceFile]:
+        """Yield the files in one workspace that were migrated from a source server."""
+        properties_query = {"key": SOURCE_HOSTNAME, "operation": "EQUAL", "value": source_hostname}
+        return self._query_workspace(workspace_id, {"propertiesQuery": [properties_query]})
+
+    def _query_workspace(self, workspace_id: str, query: Dict[str, Any]) -> Iterator[SourceFile]:
+        """Yield the files in one workspace that match a query, paging with skip/take.
 
         The server caps ``take`` at ``PAGE_SIZE`` and returns no continuation
         token, so a page shorter than ``PAGE_SIZE`` marks the last page.
@@ -200,7 +214,7 @@ class FilesClient:
             response = self._session.post(
                 f"{self._base_url}/query-files",
                 params=params,
-                json={},
+                json=query,
                 timeout=REQUEST_TIMEOUT_SECONDS,
             )
             response.raise_for_status()

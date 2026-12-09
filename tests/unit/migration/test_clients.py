@@ -165,7 +165,6 @@ def test_query_migrated_results_bounds_a_dated_batch_by_whole_seconds() -> None:
     session = FakeSession([{"results": [_result("r1")]}])
     client = TestMonitorClient(CONNECTION, session)  # type: ignore[arg-type]
     query = MigratedResultQuery(
-        migration_id="migration-id",
         source_hostname="source.example",
         workspace_id="workspace-id",
         source_ids=("r1", "r2"),
@@ -180,15 +179,13 @@ def test_query_migrated_results_bounds_a_dated_batch_by_whole_seconds() -> None:
     assert [call["json"] for call in session.calls] == [
         {
             "filter": (
-                'workspace == @0 && properties["Migration.Id"] == @1 && '
-                'properties["Migration.SourceHostname"] == @2 && '
-                "startedAt >= @3 && startedAt <= @4 && "
-                '(properties["Migration.SourceId"] == @5 || '
-                'properties["Migration.SourceId"] == @6)'
+                'workspace == @0 && properties["Migration.SourceHostname"] == @1 && '
+                "startedAt >= @2 && startedAt <= @3 && "
+                '(properties["Migration.SourceId"] == @4 || '
+                'properties["Migration.SourceId"] == @5)'
             ),
             "substitutions": [
                 "workspace-id",
-                "migration-id",
                 "source.example",
                 "2025-01-01T15:00:00+00:00",
                 "2025-01-01T15:00:03+00:00",
@@ -205,7 +202,6 @@ def test_query_migrated_results_matches_an_undated_batch_on_null() -> None:
     session = FakeSession([{"results": []}])
     client = TestMonitorClient(CONNECTION, session)  # type: ignore[arg-type]
     query = MigratedResultQuery(
-        migration_id="migration-id",
         source_hostname="source.example",
         workspace_id="workspace-id",
         source_ids=("r1",),
@@ -217,14 +213,41 @@ def test_query_migrated_results_matches_an_undated_batch_on_null() -> None:
     assert [call["json"] for call in session.calls] == [
         {
             "filter": (
-                'workspace == @0 && properties["Migration.Id"] == @1 && '
-                'properties["Migration.SourceHostname"] == @2 && startedAt == null && '
-                '(properties["Migration.SourceId"] == @3)'
+                'workspace == @0 && properties["Migration.SourceHostname"] == @1 && '
+                'startedAt == null && (properties["Migration.SourceId"] == @2)'
             ),
-            "substitutions": ["workspace-id", "migration-id", "source.example", "r1"],
+            "substitutions": ["workspace-id", "source.example", "r1"],
             "take": 1000,
             "descending": False,
         }
+    ]
+
+
+@pytest.mark.parametrize(
+    ("method", "endpoint", "page"),
+    [
+        ("query_products_migrated_from", "query-products", {"products": []}),
+        ("query_results_migrated_from", "query-results", {"results": []}),
+    ],
+)
+def test_migrated_from_queries_filter_one_workspace_by_source_hostname(
+    method: str, endpoint: str, page: Dict[str, Any]
+) -> None:
+    session = FakeSession([page])
+    client = TestMonitorClient(CONNECTION, session)  # type: ignore[arg-type]
+
+    list(getattr(client, method)("source.example", "workspace-id"))
+
+    assert [(call["url"], call["json"]) for call in session.calls] == [
+        (
+            f"https://source/nitestmonitor/v2/{endpoint}",
+            {
+                "filter": 'workspace == @0 && properties["Migration.SourceHostname"] == @1',
+                "substitutions": ["workspace-id", "source.example"],
+                "take": 1000,
+                "descending": False,
+            },
+        )
     ]
 
 
@@ -292,6 +315,31 @@ def test_query_files_fetches_empty_page_after_exact_full_page() -> None:
 
     assert len(files) == FILES_PAGE_SIZE
     assert [call["params"]["skip"] for call in session.calls] == [0, FILES_PAGE_SIZE]
+
+
+def test_query_files_migrated_from_filters_one_workspace_by_source_hostname() -> None:
+    session = FakeSession([{"availableFiles": [{"id": "f1", "created": "2026-01-01T00:00:00Z"}]}])
+    client = FilesClient(CONNECTION, session)  # type: ignore[arg-type]
+
+    files = list(client.query_files_migrated_from("source.example", "lab-id"))
+
+    assert (files, [(call["params"], call["json"]) for call in session.calls]) == (
+        [SourceFile(id="f1", created=datetime(2026, 1, 1, tzinfo=timezone.utc))],
+        [
+            (
+                {"skip": 0, "take": FILES_PAGE_SIZE, "workspace": "lab-id"},
+                {
+                    "propertiesQuery": [
+                        {
+                            "key": "Migration.SourceHostname",
+                            "operation": "EQUAL",
+                            "value": "source.example",
+                        }
+                    ]
+                },
+            )
+        ],
+    )
 
 
 def test_query_files_by_ids_returns_metadata_in_bounded_chunks(

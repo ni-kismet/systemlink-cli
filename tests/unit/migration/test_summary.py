@@ -52,6 +52,7 @@ DISCOVERY = TestMonitorDiscovery(
 )
 FILES = FileDiscovery(
     files=(DiscoveredFile(id="f", workspace="Lab", name="a.txt", size_bytes=3),),
+    previously_migrated=(DiscoveredFile(id="old", workspace="Lab"),),
     failures=(WorkspaceFailure(workspace="Broken", error_type="HTTPError"),),
     workspaces=("Broken", "Lab"),
 )
@@ -94,12 +95,15 @@ def test_summary_is_deterministic() -> None:
     assert format_summary(DISCOVERY, FILES, FeedDiscovery()) == (
         "Test Monitor discovery:\n"
         "  Products: 1\n"
+        "  Previously migrated products: 0\n"
         "  Terminal results: 1\n"
+        "  Previously migrated results: 0\n"
         "  Failed workspaces: 1\n"
         "    Broken: HTTPError\n"
         "  Product workspaces were inferred without the failed workspaces.\n"
         "File discovery:\n"
         "  Files: 1\n"
+        "  Previously migrated files: 1\n"
         "  Failed workspaces: 1\n"
         "    Broken: HTTPError\n"
         "Feeds:\n"
