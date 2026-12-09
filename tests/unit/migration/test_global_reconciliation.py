@@ -53,16 +53,27 @@ def test_previously_migrated_matches_other_migrations_of_the_discovered_items() 
 
 
 def test_previously_migrated_queries_each_existing_destination_workspace_once() -> None:
-    destination = FakeDestination({})
+    destination = FakeDestination(
+        {"lab-dest": [_migrated("a", "earlier-a"), _migrated("c", "earlier-c")]}
+    )
+    merged = ReconciliationScope(
+        migration_id="this",
+        source_hostname="source.example",
+        destination_workspace_ids={"Lab": "lab-dest", "OtherLab": "lab-dest"},
+    )
     items = [
         DiscoveredProduct(id="a", workspace="Lab"),
         DiscoveredProduct(id="b", workspace="Lab"),
-        DiscoveredProduct(id="c", workspace="NotOnDestination"),
+        DiscoveredProduct(id="c", workspace="OtherLab"),
+        DiscoveredProduct(id="d", workspace="NotOnDestination"),
     ]
 
-    list(previously_migrated(items, SCOPE, destination.query))
+    records = list(previously_migrated(items, merged, destination.query))
 
-    assert destination.queries == [("source.example", "lab-dest")]
+    assert (destination.queries, [record.id for record in records]) == (
+        [("source.example", "lab-dest")],
+        ["earlier-a", "earlier-c"],
+    )
 
 
 def test_split_separates_previously_migrated_items_in_order() -> None:

@@ -10,6 +10,7 @@ and finds what that migration itself wrote before it was interrupted.
 
 from dataclasses import dataclass
 from itertools import groupby
+from operator import itemgetter
 from typing import (
     Any,
     Callable,
@@ -82,12 +83,13 @@ def previously_migrated(
     Each destination workspace is queried once and streamed, keeping only the
     records whose source ID belongs to an item that migrates to that workspace.
     """
-    by_workspace = groupby(sorted(items, key=_workspace), key=_workspace)
-    for source_workspace, group in by_workspace:
-        workspace_id = scope.destination_workspace_ids.get(source_workspace)
-        if workspace_id is None:
-            continue
-        source_ids = {item.id for item in group}
+    destinations = sorted(
+        (workspace_id, item.id)
+        for item in items
+        if (workspace_id := scope.destination_workspace_ids.get(item.workspace))
+    )
+    for workspace_id, group in groupby(destinations, key=itemgetter(0)):
+        source_ids = {item_id for _, item_id in group}
         yield from (
             record
             for record in query(scope.source_hostname, workspace_id)
@@ -110,7 +112,3 @@ def split(
 def source_id(record: Annotated) -> str:
     """Return the source ID a migrated destination record was created from."""
     return str(record.properties[SOURCE_ID])
-
-
-def _workspace(item: Discovered) -> str:
-    return item.workspace
