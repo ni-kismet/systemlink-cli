@@ -118,3 +118,9 @@ class OwnershipCheckpoint(_Persisted, VersionedModel):
 
     source_id: str
     kind: OwnershipKind
+
+
+class AssetMigration(_Persisted):
+    """Outcomes of migrating the planned assets."""
+
+    reconciliations: Tuple[AssetReconciliation, ...] = ()
