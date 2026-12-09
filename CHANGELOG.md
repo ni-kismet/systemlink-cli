@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.12.0 (2026-12-09)
+
+### Features
+
+- Add SystemLink Server feed and package discovery and destination-constraint planning to migrations. (feed-migration-discovery)
+
+
 ## v3.11.0 (2026-12-08)
 
 ### Features
