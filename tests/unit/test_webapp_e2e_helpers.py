@@ -90,8 +90,9 @@ def test_hosted_webapp_cleanup_after_publish(
     (build / "index.html").write_text("<html></html>", encoding="utf-8")
     state = tmp_path / "state.json"
     state.write_text('{"cookies":[],"origins":[]}', encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("SLCLI_WEBAPP_E2E_PROJECT", str(project))
-    monkeypatch.setenv("SLCLI_WEBAPP_E2E_STORAGE_STATE", str(state))
+    monkeypatch.setenv("SLCLI_WEBAPP_E2E_STORAGE_STATE", state.name)
     commands: List[List[str]] = []
     browser_calls: List[List[str]] = []
 
@@ -112,6 +113,8 @@ def test_hosted_webapp_cleanup_after_publish(
 
     def run_browser(command: List[str], **kwargs: Any) -> None:
         browser_calls.append(command)
+        assert command[-1] == str(state)
+        assert kwargs["cwd"] == project
         if failure == "browser":
             raise subprocess.CalledProcessError(1, command)
 
@@ -122,5 +125,5 @@ def test_hosted_webapp_cleanup_after_publish(
         error = AssertionError if failure == "publish" else subprocess.CalledProcessError
         with pytest.raises(error):
             test_webapp_e2e.test_generated_webapp_in_systemlink_shell(run, Helper(), "Test")
-    assert commands[-1] == ["webapp", "delete", "--id", "test-id"]
+    assert commands[-1] == ["webapp", "delete", "--id", "test-id", "--yes"]
     assert len(browser_calls) == int(failure != "publish")

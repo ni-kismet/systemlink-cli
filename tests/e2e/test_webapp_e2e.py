@@ -117,11 +117,12 @@ def test_generated_webapp_in_systemlink_shell(
         pytest.fail("Set both SLCLI_WEBAPP_E2E_PROJECT and SLCLI_WEBAPP_E2E_STORAGE_STATE")
 
     project_dir = Path(project).resolve()
+    storage_state_path = Path(storage_state).resolve()
     package_json = json.loads((project_dir / "package.json").read_text(encoding="utf-8"))
     build_dir = project_dir / "dist" / package_json["name"]
     if (build_dir / "browser").is_dir():
         build_dir /= "browser"
-    if not (build_dir / "index.html").is_file() or not Path(storage_state).is_file():
+    if not (build_dir / "index.html").is_file() or not storage_state_path.is_file():
         pytest.fail("Hosted webapp production build or browser storage state is missing")
 
     name = f"e2e-webapp-{uuid.uuid4().hex[:8]}"
@@ -145,12 +146,15 @@ def test_generated_webapp_in_systemlink_shell(
         assert webapp_id and url, "Publish did not report the webapp ID and shell URL"
         script = Path(__file__).with_name("webapp_hosted_browser.cjs")
         subprocess.run(
-            ["node", str(script), url, storage_state], cwd=project_dir, check=True, timeout=120
+            ["node", str(script), url, str(storage_state_path)],
+            cwd=project_dir,
+            check=True,
+            timeout=120,
         )
     finally:
         if not webapp_id:
             found = _find_published_webapp(cli_runner, cli_helper, name, configured_workspace)
             webapp_id = found.get("id") if found else None
         if webapp_id:
-            result = cli_runner(["webapp", "delete", "--id", webapp_id], check=False)
+            result = cli_runner(["webapp", "delete", "--id", webapp_id, "--yes"], check=False)
             cli_helper.assert_success(result)
