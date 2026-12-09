@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.10.3 (2026-12-08)
+
+### Bug Fixes
+
+- Update Python packages to v2.16.2. (deps-renovate-python)
+
+
 ## v3.10.2 (2026-12-08)
 
 ### Other Changes
