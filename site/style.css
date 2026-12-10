@@ -536,6 +536,7 @@ nav {
   border-radius: var(--radius);
   overflow-x: auto;
 }
+.code-block + .code-block { margin-top: .75rem; }
 .code-block pre {
   padding: 1rem 4.2rem 1rem 1.1rem;
   font-family: var(--font-mono);
@@ -714,7 +715,7 @@ footer {
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
-.sidebar-search::placeholder { color: var(--text-faint); }
+.sidebar-search::placeholder { color: var(--text-muted); opacity: 1; }
 .sidebar-search:focus { border-color: var(--accent); outline: none; }
 .sidebar-group { margin-bottom: 1.25rem; }
 .sidebar-label {
