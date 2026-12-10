@@ -7,6 +7,7 @@ from slcli.migration.assets.client import AssetClient
 from slcli.migration.assets.discovery import discover_assets, map_systems_to_workspaces
 from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.connection import resolve_migration_connection
+from slcli.migration.flows.task_log import log_task_outcome
 from slcli.migration.system_client import SystemClient
 from slcli.migration.workspaces import DiscoveredWorkspaces
 
@@ -17,6 +18,7 @@ from slcli.migration.workspaces import DiscoveredWorkspaces
     result_serializer="json",
     cache_result_in_memory=False,
     cache_policy=TASK_SOURCE + INPUTS,
+    on_completion=[log_task_outcome],
 )
 def discover_assets_task(
     migration_id: str,

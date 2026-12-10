@@ -9,6 +9,7 @@ from slcli.migration.assets.discovery import plan_assets, unmapped_file_ids
 from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.files.client import FilesClient
+from slcli.migration.flows.task_log import log_task_outcome
 from slcli.migration.system_client import SystemClient
 
 
@@ -18,6 +19,7 @@ from slcli.migration.system_client import SystemClient
     result_serializer="json",
     cache_result_in_memory=False,
     cache_policy=TASK_SOURCE + INPUTS,
+    on_completion=[log_task_outcome],
 )
 def plan_assets_task(
     migration_id: str,
