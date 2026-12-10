@@ -6,6 +6,9 @@ from prefect import flow
 
 from slcli.migration.assets.discovery_task import discover_assets_task
 from slcli.migration.assets.planning_task import plan_assets_task
+from slcli.migration.auth.report import report_missing_permissions_and_prompt_to_continue
+from slcli.migration.auth.requirements import check_permissions_needed_for_discovery
+from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.feeds.discovery_task import discover_feeds_task
 from slcli.migration.feeds.planning_task import plan_feeds_task
 from slcli.migration.files.discovery_task import discover_files_task
@@ -45,10 +48,18 @@ def discover_flow(
         WorkspaceMappingError: If a requested workspace does not exist on the source.
     """
     raise_if_interrupted()
+    explicit_workspace_selection = (
+        list(workspace_mappings) if workspace_mappings is not None else None
+    )
     workspaces = discover_workspaces_task(
         migration_id,
         source_profile,
-        list(workspace_mappings) if workspace_mappings is not None else None,
+        explicit_workspace_selection,
+    )
+    report_missing_permissions_and_prompt_to_continue(
+        lambda: check_permissions_needed_for_discovery(
+            resolve_migration_connection(source_profile), workspaces, explicit_workspace_selection
+        )
     )
     raise_if_interrupted()
     files = discover_files_task(migration_id, source_profile, destination_profile, workspaces)

@@ -37,8 +37,6 @@ class _SystemPage(ApiModel):
 class SystemClient:
     """Query System Management using one profile-bound migration connection."""
 
-    __test__ = False
-
     def __init__(
         self,
         connection: MigrationConnection,

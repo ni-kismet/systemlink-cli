@@ -73,7 +73,5 @@ class DiscoveredAsset(_Persisted):
 class AssetDiscovery(_Persisted, VersionedModel):
     """Persisted asset discovery results for later migration stages."""
 
-    __test__ = False
-
     assets: Tuple[DiscoveredAsset, ...] = ()
     out_of_scope_count: int = 0

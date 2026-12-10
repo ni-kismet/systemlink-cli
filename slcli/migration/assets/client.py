@@ -76,8 +76,6 @@ class _AssetPage(ApiModel):
 class AssetClient:
     """Query Asset Service using one profile-bound migration connection."""
 
-    __test__ = False
-
     def __init__(
         self,
         connection: MigrationConnection,

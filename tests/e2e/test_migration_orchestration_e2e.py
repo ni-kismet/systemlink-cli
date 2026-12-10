@@ -12,9 +12,11 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
 import click
 import pytest
 
+from slcli.migration import orchestration
 from slcli.migration.assets.discovery_task import discover_assets_task
 from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.assets.planning_task import plan_assets_task
+from slcli.migration.auth.models import MigrationPermissionReport
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.feeds.discovery_task import discover_feeds_task
 from slcli.migration.feeds.models import FeedDiscovery
@@ -76,7 +78,28 @@ class FakeSource:
 def fake_source(monkeypatch: pytest.MonkeyPatch) -> FakeSource:
     """Replace the discovery task bodies; Prefect still persists and caches them."""
     fake = FakeSource()
-    monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", lambda *_args: None)
+    monkeypatch.setattr(
+        orchestration,
+        "resolve_migration_connection",
+        lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
+    )
+    monkeypatch.setattr(
+        "slcli.migration.flows.discover.resolve_migration_connection",
+        lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
+    )
+    monkeypatch.setattr(
+        "slcli.migration.flows.discover.check_permissions_needed_for_discovery",
+        lambda *args: MigrationPermissionReport(might_silently_omit_workspaces=True),
+    )
+    monkeypatch.setattr(
+        orchestration,
+        "check_permissions_needed_for_resource_migration",
+        lambda *args: MigrationPermissionReport(might_silently_omit_workspaces=True),
+    )
+    monkeypatch.setattr(
+        "slcli.migration.flows.migrate.select_users_task",
+        lambda *_args: UserMigrationSelections(users=[]),
+    )
     monkeypatch.setattr(migrate_users_task, "fn", lambda *_args: 0)
 
     def workspaces_discovery(
@@ -273,6 +296,7 @@ def test_migrations_run_concurrently(
     else:
         with pytest.raises(RuntimeError, match=f"{failing_task} failed"):
             run_migration(run, test_prefect_server)
+    assert all(event.is_set() for name, event in completed.items() if name != failing_task)
 
 
 def test_saved_plan_reviews_and_migrates_users_on_apply(
@@ -289,13 +313,17 @@ def test_saved_plan_reviews_and_migrates_users_on_apply(
         events.append("review")
         return selected
 
+    def synchronize(*args: Any) -> WorkspaceMapping:
+        events.append("workspaces")
+        return WorkspaceMapping()
+
     def migrate_users(destination: str, users: UserMigrationSelections) -> int:
         assert destination == "destination"
-        assert users == selected
+        assert users == UserMigrationSelections(users=[])
         events.append("users")
         return 0
 
-    monkeypatch.setattr(synchronize_workspaces_task, "fn", lambda *args: WorkspaceMapping())
+    monkeypatch.setattr(synchronize_workspaces_task, "fn", synchronize)
     monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", review)
     monkeypatch.setattr(migrate_users_task, "fn", migrate_users)
     monkeypatch.setattr(transfer_files_task, "fn", lambda *args: FileTransfer())
@@ -306,7 +334,7 @@ def test_saved_plan_reviews_and_migrates_users_on_apply(
     assert events == []
 
     apply_saved_plan(run, test_prefect_server)
-    assert events == ["review", "users"]
+    assert events == ["workspaces", "review", "users"]
 
 
 def test_file_transfer_resume_skips_files_already_on_destination(
