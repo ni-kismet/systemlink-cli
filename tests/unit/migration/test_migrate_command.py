@@ -455,6 +455,12 @@ def test_authorization_lookup_failure_stops_migration(
     monkeypatch.setattr(orchestration, "migrate_flow", migrate_flow)
 
     def get(url: str, **kwargs: object) -> requests.Response:
+        if url.endswith("/niuser/v1/workspaces"):
+            response = requests.Response()
+            response.status_code = 200
+            response._content = b'{"workspaces":[{"id":"destination-id","name":"Lab"}]}'
+            response.url = url
+            return response
         assert url.endswith("/niauth/v1/auth")
         response = requests.Response()
         response.status_code = 403 if url.startswith(f"https://{failing_profile}/") else 200

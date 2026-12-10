@@ -6,6 +6,7 @@ from unittest.mock import MagicMock
 
 import click
 import pytest
+import requests
 
 from slcli.migration import orchestration
 from slcli.migration.assets.models import AssetDiscovery
@@ -196,7 +197,10 @@ def test_check_permissions_failure_throws(
     assert detail in str(raised.value)
 
 
-def test_destination_requirements_cover_selected_resource_read_and_write_operations() -> None:
+def test_destination_requirements_cover_selected_resource_read_and_write_operations(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _setup_session_mock(monkeypatch)
     source = MigrationConnection("source", "https://source", {})
     destination = MigrationConnection("destination", "https://destination", {})
     discovery = _discovery().model_copy(
@@ -221,7 +225,7 @@ def test_destination_requirements_cover_selected_resource_read_and_write_operati
 
     source_requirements = _source_requirements_for_resource_migration(source, discovery)
     destination_requirements = _destination_requirements_for_resource_migration(
-        destination, discovery
+        destination, discovery, None
     )
     assert {item.profile for item in source_requirements} == {"source"}
     assert {item.profile for item in destination_requirements} == {"destination"}
@@ -250,7 +254,10 @@ def test_destination_requirements_cover_selected_resource_read_and_write_operati
 
 
 @pytest.mark.parametrize("at_least_one_file", [False, True])
-def test_source_and_destination_permissions_for_file_migration(at_least_one_file: bool) -> None:
+def test_source_and_destination_permissions_for_file_migration(
+    monkeypatch: pytest.MonkeyPatch, at_least_one_file: bool
+) -> None:
+    _setup_session_mock(monkeypatch)
     source = MigrationConnection("source", "https://source", {})
     destination = MigrationConnection("destination", "https://destination", {})
     workspaces = DiscoveredWorkspaces(
@@ -283,6 +290,7 @@ def test_source_and_destination_permissions_for_file_migration(at_least_one_file
     ) + _destination_requirements_for_resource_migration(
         destination,
         discovery,
+        None,
     )
     file_requirements = [
         (item.action, item.workspace, item.workspace_id, item.resource)
@@ -340,7 +348,10 @@ def test_source_resource_permissions_cover_all_selected_workspaces() -> None:
 
 
 @pytest.mark.parametrize("kind", ["product", "result"])
-def test_destination_requirements_follow_discovered_test_monitor_resources(kind: str) -> None:
+def test_destination_requirements_follow_discovered_test_monitor_resources(
+    monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    _setup_session_mock(monkeypatch)
     destination = MigrationConnection("destination", "https://destination", {})
     discovery = _discovery().model_copy(
         update={
@@ -365,7 +376,7 @@ def test_destination_requirements_follow_discovered_test_monitor_resources(kind:
         }
     )
 
-    requirements = _destination_requirements_for_resource_migration(destination, discovery)
+    requirements = _destination_requirements_for_resource_migration(destination, discovery, None)
 
     expected = {("workspace:Create", "*")}
     if kind == "product":
@@ -383,10 +394,20 @@ def test_destination_requirements_follow_discovered_test_monitor_resources(kind:
     assert all(item.workspace == item.workspace_id == "*" for item in requirements)
 
 
-@pytest.mark.parametrize("destination_workspaces", [[{"id": "destination-id", "name": "Lab"}], []])
-def test_workspace_create_is_required_without_resolving_destinations(
+@pytest.mark.parametrize(
+    ("destination_workspaces", "mappings", "expected_missing"),
+    [
+        ([{"id": "destination-id", "name": "Lab"}], None, []),
+        ([{"id": "destination-id", "name": "Target"}], {"Lab": "Target"}, []),
+        ([{"id": "destination-id", "name": "Lab"}], {"Lab": "Target"}, ["workspace:Create"]),
+        ([], None, ["workspace:Create"]),
+    ],
+)
+def test_workspace_create_is_required_only_for_missing_destinations(
     monkeypatch: pytest.MonkeyPatch,
     destination_workspaces: List[Dict[str, str]],
+    mappings: Dict[str, str] | None,
+    expected_missing: List[str],
 ) -> None:
     source = MigrationConnection("source", "https://source", {})
     destination = MigrationConnection("destination", "https://destination", {})
@@ -416,12 +437,11 @@ def test_workspace_create_is_required_without_resolving_destinations(
     )
 
     report = check_permissions_needed_for_resource_migration(
-        source, destination, _discovery(), None
+        source, destination, _discovery(), mappings
     )
 
-    assert [(item.action, item.workspace_id) for item in report.missing] == [
-        ("workspace:Create", "*")
-    ]
+    assert [item.action for item in report.missing] == expected_missing
+    assert all(item.workspace_id == "*" for item in report.missing)
     assert not report.might_silently_omit_workspaces
 
 
@@ -451,7 +471,7 @@ def test_workspace_create_is_required_without_resolving_destinations(
         ),
     ],
 )
-def test_requires_wildcard_workspace_on_all_destination_permissions(
+def test_missing_destination_requires_wildcard_workspace_permissions(
     monkeypatch: pytest.MonkeyPatch,
     granted_permissions: List[Dict[str, Any]],
     expected_missing: set[tuple[str, str, str]],
@@ -461,7 +481,12 @@ def test_requires_wildcard_workspace_on_all_destination_permissions(
     _setup_session_mock(
         monkeypatch,
         source_policies=_everything_allowed,
-        destination_policies=[{"statements": granted_permissions}],
+        destination_policies=[
+            {
+                "statements": granted_permissions
+                + [{"actions": "workspace:Read", "resource": ["*"], "workspace": "*"}]
+            }
+        ],
     )
     discovery = _discovery().model_copy(
         update={
@@ -478,22 +503,126 @@ def test_requires_wildcard_workspace_on_all_destination_permissions(
     } == expected_missing
 
 
-def test_destination_preflight_does_not_lookup_workspaces(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_missing_destination_requires_creation_without_wildcard_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     source = MigrationConnection("source", "https://source", {})
     destination = MigrationConnection("destination", "https://destination", {})
     _setup_session_mock(
-        monkeypatch, source_policies=_everything_allowed, destination_policies=_everything_allowed
+        monkeypatch,
+        source_policies=_everything_allowed,
     )
+
+    report = check_permissions_needed_for_resource_migration(
+        source, destination, _discovery(), None
+    )
+
+    assert [(item.action, item.workspace_id) for item in report.missing] == [
+        ("workspace:Create", "*")
+    ]
+
+
+@pytest.mark.parametrize("selected", [True, False])
+def test_existing_or_empty_destinations_do_not_require_wildcard_read(
+    monkeypatch: pytest.MonkeyPatch, selected: bool
+) -> None:
+    source = MigrationConnection("source", "https://source", {})
+    destination = MigrationConnection("destination", "https://destination", {})
+    discovery = _discovery()
+    if not selected:
+        discovery = discovery.model_copy(update={"workspaces": DiscoveredWorkspaces()})
+    _setup_session_mock(
+        monkeypatch,
+        source_policies=_everything_allowed,
+        destination_policies=[
+            {"statements": [{"actions": "workspace:Read", "resource": "*", "workspace": "dest-id"}]}
+        ],
+        destination_workspaces=[{"id": "dest-id", "name": "Lab"}],
+    )
+
+    report = check_permissions_needed_for_resource_migration(source, destination, discovery, None)
+
+    assert not report.missing
+
+
+def test_invalid_destination_lookup_fails_preflight(monkeypatch: pytest.MonkeyPatch) -> None:
+    source = MigrationConnection("source", "https://source", {})
+    destination = MigrationConnection("destination", "https://destination", {})
+    _setup_session_mock(monkeypatch, source_policies=_everything_allowed)
     monkeypatch.setattr(
-        WorkspaceClient,
-        "find_workspaces",
-        lambda self, names: pytest.fail("preflight must not look up destination workspaces"),
+        WorkspaceClient, "find_workspaces", MagicMock(side_effect=ValueError("invalid response"))
     )
 
-    check_permissions_needed_for_resource_migration(source, destination, _discovery(), None)
+    with pytest.raises(ValueError, match="invalid response"):
+        check_permissions_needed_for_resource_migration(source, destination, _discovery(), None)
 
 
-@pytest.mark.parametrize("failure", ["missing-permission", "authorization-lookup"])
+def test_destination_permissions_follow_mapped_workspace_ids_and_missing_scopes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = MigrationConnection("source", "https://source", {})
+    destination = MigrationConnection("destination", "https://destination", {})
+    names = ("Lab", "Other", "New", "Empty")
+    discovery = _discovery().model_copy(
+        update={
+            "workspaces": DiscoveredWorkspaces(
+                source={name: Workspace(id=f"{name}-id", name=name) for name in names},
+                selected=names,
+            ),
+            "files": FileDiscovery(
+                files=tuple(DiscoveredFile(id=name, workspace=name) for name in names[:3])
+            ),
+            "test_monitor": TestMonitorDiscovery(
+                products=(
+                    DiscoveredProduct(id="other", workspace="Other"),
+                    DiscoveredProduct(id="empty", workspace="Empty"),
+                )
+            ),
+        }
+    )
+    mappings = {"Lab": "Shared", "Other": "Shared", "New": "Missing", "Empty": "Idle"}
+    _setup_session_mock(
+        monkeypatch,
+        source_policies=_everything_allowed,
+        destination_policies=[
+            {
+                "statements": [
+                    {"actions": "workspace:Read", "resource": "*", "workspace": "*"},
+                    {
+                        "actions": ["file:Query", "file:Upload", "testmonitor:Create"],
+                        "resource": "*",
+                        "workspace": "shared-id",
+                    },
+                ]
+            }
+        ],
+    )
+    find_workspaces = MagicMock(
+        return_value=[
+            Workspace(id="shared-id", name="Shared"),
+            Workspace(id="idle-id", name="Idle"),
+        ]
+    )
+    monkeypatch.setattr(WorkspaceClient, "find_workspaces", find_workspaces)
+
+    report = check_permissions_needed_for_resource_migration(
+        source, destination, discovery, mappings
+    )
+
+    assert set(find_workspaces.call_args.args[0]) == {"Shared", "Missing", "Idle"}
+    assert [
+        (item.action, item.resource, item.workspace, item.workspace_id) for item in report.missing
+    ] == [
+        ("workspace:Create", "*", "*", "*"),
+        ("file:Query", "*", "*", "*"),
+        ("file:Upload", "*", "*", "*"),
+        ("testmonitor:Create", "Product", "Idle", "idle-id"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "failure", ["missing-permission", "authorization-lookup", "workspace-lookup"]
+)
 def test_destination_preflight_failure_stops_before_workspace_sync(
     monkeypatch: pytest.MonkeyPatch, failure: str
 ) -> None:
@@ -502,9 +631,18 @@ def test_destination_preflight_failure_stops_before_workspace_sync(
     source_context = {"policies": _everything_allowed}
     session = _Session(
         source_auth_response_payload=source_context,
+        destination_auth_response_payload={
+            "policies": [
+                {"statements": [{"actions": "workspace:Read", "resource": "*", "workspace": "*"}]}
+            ]
+        },
         destination_failure="network" if failure == "authorization-lookup" else None,
     )
     monkeypatch.setattr(MigrationConnection, "create_session", lambda self, query_paths=(): session)
+    if failure == "workspace-lookup":
+        monkeypatch.setattr(
+            WorkspaceClient, "find_workspaces", MagicMock(side_effect=requests.ConnectionError())
+        )
     monkeypatch.setattr(
         orchestration,
         "resolve_migration_connection",
@@ -519,12 +657,12 @@ def test_destination_preflight_failure_stops_before_workspace_sync(
     plan = MagicMock()
     plan.discovery = _discovery()
 
-    expected_error = (
-        "required permissions are missing"
-        if failure == "missing-permission"
-        else "Could not retrieve effective permissions"
-    )
-    with pytest.raises(click.ClickException, match=expected_error):
+    expected_error, error_type = {
+        "missing-permission": ("required permissions are missing", click.ClickException),
+        "authorization-lookup": ("Could not retrieve effective permissions", click.ClickException),
+        "workspace-lookup": (None, requests.ConnectionError),
+    }[failure]
+    with pytest.raises(error_type, match=expected_error):
         orchestration._execute_plan(run, "unused", plan)
     migrate_flow.assert_not_called()
 
@@ -675,18 +813,11 @@ def test_real_action_and_resource_grants_allow_a_scoped_plan(
             [{"id": "destination-id", "name": "Lab"}],
             "destination-id",
             ["*"],
-            {
-                ("testmonitor:Create", "Product"),
-                ("testmonitor:Query", "Product"),
-                ("testmonitor:Create", "Result"),
-                ("testmonitor:Update", "Result"),
-                ("testmonitor:Create", "Step"),
-                ("file:Upload", "*"),
-            },
+            set(),
         ),
     ],
 )
-def test_new_destination_workspace_requires_all_workspace_action_grants(
+def test_destination_workspace_permissions_match_scopes_and_resources(
     monkeypatch: pytest.MonkeyPatch,
     destination_workspaces: List[Dict[str, str]],
     action_workspace: str,

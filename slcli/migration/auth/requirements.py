@@ -1,6 +1,6 @@
 """Preflight migration permissions using each profile's effective auth context."""
 
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 from slcli.migration.auth.client import AuthClient
 from slcli.migration.auth.eval import evaluate_missing_permissions, grants
@@ -9,7 +9,8 @@ from slcli.migration.auth.report import MigrationPermissionReport
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.state import MigrationDiscovery
 from slcli.migration.users.models import UserMigrationSelections
-from slcli.migration.workspaces import DiscoveredWorkspaces
+from slcli.migration.workspace_client import WorkspaceClient
+from slcli.migration.workspaces import DiscoveredWorkspaces, destination_names
 
 _DISCOVERY_PER_WORKSPACE_REQUIREMENTS = [
     ("workspace:Read", "*"),
@@ -24,23 +25,25 @@ _MIGRATION_PER_WORKSPACE_SOURCE_REQUIREMENTS = [
     ("file:Download", "*"),
 ]
 
+
 _MIGRATION_DISCOVERY_DEPENDENT_DESTINATION_REQUIREMENTS: List[
-    Tuple[List[Tuple[str, str]], Callable[[MigrationDiscovery], bool]]
+    Tuple[
+        List[Tuple[str, str]], Callable[[MigrationDiscovery, Dict[str, str], Iterable[str]], bool]
+    ]
 ] = [
-    ([("workspace:Create", "*")], lambda discovery: bool(discovery.workspaces.selected)),
     (
         [
             ("file:Query", "*"),
             ("file:Upload", "*"),
         ],
-        lambda discovery: any(
-            file.workspace in discovery.workspaces.selected for file in discovery.files.files
+        lambda discovery, name_translation, match_list: any(
+            name_translation[file.workspace] in match_list for file in discovery.files.files
         ),
     ),
     (
         [("testmonitor:Create", "Product")],
-        lambda discovery: any(
-            product.workspace in discovery.workspaces.selected
+        lambda discovery, name_translation, match_list: any(
+            name_translation[product.workspace] in match_list
             for product in discovery.test_monitor.products
         ),
     ),
@@ -51,8 +54,8 @@ _MIGRATION_DISCOVERY_DEPENDENT_DESTINATION_REQUIREMENTS: List[
             ("testmonitor:Update", "Result"),
             ("testmonitor:Create", "Step"),
         ],
-        lambda discovery: any(
-            result.workspace in discovery.workspaces.selected
+        lambda discovery, name_translation, match_list: any(
+            name_translation[result.workspace] in match_list
             for result in discovery.test_monitor.results
         ),
     ),
@@ -102,7 +105,7 @@ def check_permissions_needed_for_resource_migration(
     missing = evaluate_missing_permissions(source_requirements, source_permissions)
 
     destination_requirements = _destination_requirements_for_resource_migration(
-        destination, discovery
+        destination, discovery, explicit_workspace_mappings
     )
     destination_permissions = AuthClient(destination).query_permissions()
     missing.extend(evaluate_missing_permissions(destination_requirements, destination_permissions))
@@ -192,20 +195,56 @@ def _source_requirements_for_resource_migration(
 def _destination_requirements_for_resource_migration(
     destination: MigrationConnection,
     discovery: MigrationDiscovery,
+    explicit_workspace_mappings: Optional[Dict[str, str]],
 ) -> List[PermissionRequirement]:
-    return [
-        PermissionRequirement(
-            destination.profile_name,
-            destination.base_url,
-            "*",
-            "*",
-            action,
-            resource,
-        )
-        for actions, predicate in _MIGRATION_DISCOVERY_DEPENDENT_DESTINATION_REQUIREMENTS
-        if predicate(discovery)
-        for action, resource in actions
-    ]
+    selected_workspace_name_mappings = destination_names(
+        discovery.workspaces, explicit_workspace_mappings
+    )
+    selected_workspace_destination_names = set(selected_workspace_name_mappings.values())
+    found = list(WorkspaceClient(destination).find_workspaces(selected_workspace_destination_names))
+    workspace_id_lookup = {workspace.name: workspace.id for workspace in found}
+    workspaces_to_create = selected_workspace_destination_names - {
+        workspace.name for workspace in found
+    }
+    requirements: List[PermissionRequirement] = []
+
+    if workspaces_to_create:
+        _add(requirements, destination, "*", "*", "workspace:Create")
+
+    def _add_requirements_if_meets_predicate(
+        actions: List[Tuple[str, str]],
+        predicate: Callable[[MigrationDiscovery, Dict[str, str], Iterable[str]], bool],
+        name_translation: Dict[str, str],
+        to_match: Iterable[str],
+        workspace_name: str,
+        workspace_id: str,
+    ) -> bool:
+        if predicate(discovery, name_translation, to_match):
+            for action, resource in actions:
+                _add(requirements, destination, workspace_name, workspace_id, action, resource)
+            return True
+        return False
+
+    for actions, predicate in _MIGRATION_DISCOVERY_DEPENDENT_DESTINATION_REQUIREMENTS:
+        if not _add_requirements_if_meets_predicate(
+            actions, predicate, selected_workspace_name_mappings, workspaces_to_create, "*", "*"
+        ):
+            existing_selected_workspaces = (
+                w for w in selected_workspace_destination_names if w not in workspaces_to_create
+            )
+            # if we don't require wildcard permissions for this chunk of actions, check if we need the
+            # permissions on each individual, existing, selected workspace
+            for workspace in existing_selected_workspaces:
+                _add_requirements_if_meets_predicate(
+                    actions,
+                    predicate,
+                    selected_workspace_name_mappings,
+                    [workspace],
+                    workspace,
+                    workspace_id_lookup[workspace],
+                )
+
+    return requirements
 
 
 def _add(
