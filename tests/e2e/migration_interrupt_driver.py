@@ -15,12 +15,14 @@ from slcli.migration import command, orchestration
 from slcli.migration.assets.discovery_task import discover_assets_task
 from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.assets.planning_task import plan_assets_task
+from slcli.migration.auth.models import MigrationPermissionReport
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.feeds.discovery_task import discover_feeds_task
 from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files import transfer_task
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.files.models import FileDiscovery
+from slcli.migration.flows import discover
 from slcli.migration.flows.service import migration_task_runner
 from slcli.migration.prefect_server import ManagedPrefectServer
 from slcli.migration.state import (
@@ -150,6 +152,18 @@ def _configure_driver(root: Path) -> None:
     setattr(command, "_connections", _connections)
     setattr(command, "migration_base_url", lambda profile: f"https://{profile}")
     setattr(command, "certificate_sha256", lambda url: None)
+    setattr(orchestration, "resolve_migration_connection", _connection)
+    setattr(discover, "resolve_migration_connection", _connection)
+    setattr(
+        orchestration,
+        "check_permissions_needed_for_resource_migration",
+        lambda *args: MigrationPermissionReport(),
+    )
+    setattr(
+        discover,
+        "check_permissions_needed_for_discovery",
+        lambda *args: MigrationPermissionReport(),
+    )
     setattr(migration_task, "resolve_migration_connection", _connection)
     setattr(transfer_task, "resolve_migration_connection", _connection)
     synchronize_workspaces_task.fn = lambda *args: WorkspaceMapping()
