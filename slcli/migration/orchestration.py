@@ -17,6 +17,7 @@ from pydantic import ValidationError
 
 from slcli.migration.flows.discover import discover_flow
 from slcli.migration.flows.migrate import MigrationOutcome, migrate_flow
+from slcli.migration.interrupt import raise_if_interrupted
 from slcli.migration.prefect_server import ManagedPrefectServer
 from slcli.migration.state import MigrationDiscovery, MigrationPlan, MigrationRun
 from slcli.migration.summary import format_feed_summary
@@ -25,19 +26,27 @@ _logger = logging.getLogger(__name__)
 
 
 @contextmanager
-def prefect_server(run: MigrationRun, api_url: Optional[str] = None) -> Generator[str, None, None]:
+def prefect_server(
+    run: MigrationRun,
+    api_url: Optional[str] = None,
+    managed_server: Optional[ManagedPrefectServer] = None,
+) -> Generator[str, None, None]:
     """Yield a Prefect API URL for a run.
 
     Args:
         run: Migration run whose ``server_home`` can host a managed server.
         api_url: An externally managed server to use instead; the caller owns its
             lifecycle and database.
+        managed_server: An existing server controller, used for interruption cleanup.
     """
     if api_url is not None:
         yield api_url
         return
-    with ManagedPrefectServer(run.server_home) as managed_api_url:
-        yield managed_api_url
+    with managed_server or ManagedPrefectServer(run.server_home) as managed_api_url:
+        try:
+            yield managed_api_url
+        finally:
+            _logger.info("Shutdown: prefect_server=managed")
 
 
 @contextmanager
@@ -105,6 +114,7 @@ def apply_saved_plan(run: MigrationRun, api_url: str) -> MigrationOutcome:
 
 
 def _execute_plan(run: MigrationRun, api_url: str, plan: MigrationPlan) -> MigrationOutcome:
+    raise_if_interrupted()
     inputs = run.inputs
     with _run_settings(run, api_url):
         try:
@@ -150,6 +160,7 @@ def run_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
     discovery = run_discovery(
         run, inputs.source_profile, inputs.destination_profile, inputs.workspace_mappings, api_url
     )
+    raise_if_interrupted()
     try:
         plan = MigrationPlan(migration_id=run.migration_id, discovery=discovery)
     except ValidationError as exc:
