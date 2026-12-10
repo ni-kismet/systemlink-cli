@@ -1,15 +1,17 @@
-"""Profile-bound Asset Service queries for migration discovery."""
+"""Profile-bound Asset Service queries for migration."""
 
 from collections.abc import Iterator
-from typing import Dict, Iterable, List, Optional, Protocol
+from typing import Any, Dict, Generic, Iterable, List, Optional, Protocol, Type, TypeVar
 
 import requests
 from pydantic import AwareDatetime, Field
 
 from slcli.migration.api import REQUEST_TIMEOUT_SECONDS, ApiModel
 from slcli.migration.connection import MigrationConnection
+from slcli.utils import escape_filter_value
 
 PAGE_SIZE = 1000
+SERIAL_NUMBERS_PER_QUERY = 100
 
 
 class SourceAssetState(ApiModel):
@@ -59,6 +61,19 @@ class SourceAsset(ApiModel):
     properties: Optional[Dict[str, str]] = None
 
 
+class DestinationAsset(ApiModel):
+    """A destination Asset Service asset, limited to the fields reconciliation uses."""
+
+    id: str
+    serial_number: Optional[str] = None
+    model_name: Optional[str] = None
+    model_number: Optional[int] = None
+    vendor_name: Optional[str] = None
+    vendor_number: Optional[int] = None
+    workspace: Optional[str] = None
+    properties: Optional[Dict[str, str]] = None
+
+
 class AssetQuery(Protocol):
     """Asset Service queries needed by migration discovery."""
 
@@ -67,10 +82,13 @@ class AssetQuery(Protocol):
         ...
 
 
-class _AssetPage(ApiModel):
+_Asset = TypeVar("_Asset", bound=ApiModel)
+
+
+class _AssetPage(ApiModel, Generic[_Asset]):
     """One offset-paginated Asset Service response."""
 
-    assets: List[SourceAsset] = Field(default_factory=list)
+    assets: List[_Asset] = Field(default_factory=list)
 
 
 class AssetClient:
@@ -87,15 +105,33 @@ class AssetClient:
 
     def query_assets(self) -> Iterator[SourceAsset]:
         """Yield every source asset using Asset Service offset pagination."""
+        return self._query(_AssetPage[SourceAsset], {})
+
+    def query_by_serial_numbers(self, serial_numbers: Iterable[str]) -> Iterator[DestinationAsset]:
+        """Yield every asset whose serial number is one of the given values.
+
+        Asset Service stores serial numbers trimmed, so the values are trimmed and blank
+        ones skipped. Query filters take no substitutions, so serial numbers are escaped
+        into the filter, in chunks of ``SERIAL_NUMBERS_PER_QUERY``. The service rewrites
+        some filter shorthands even inside string literals, so an unusual serial number
+        can be missed; creating that asset then fails as already existing.
+        """
+        unique = sorted({serial.strip() for serial in serial_numbers} - {""})
+        for start in range(0, len(unique), SERIAL_NUMBERS_PER_QUERY):
+            chunk = unique[start : start + SERIAL_NUMBERS_PER_QUERY]
+            query = " || ".join(f'SerialNumber == "{escape_filter_value(s)}"' for s in chunk)
+            yield from self._query(_AssetPage[DestinationAsset], {"filter": query})
+
+    def _query(self, page: Type[_AssetPage[_Asset]], body: Dict[str, Any]) -> Iterator[_Asset]:
         skip = 0
         while True:
             response = self._session.post(
                 self._url,
-                json={"skip": skip, "take": PAGE_SIZE, "descending": False},
+                json={"skip": skip, "take": PAGE_SIZE, "descending": False, **body},
                 timeout=REQUEST_TIMEOUT_SECONDS,
             )
             response.raise_for_status()
-            assets = _AssetPage.model_validate(response.json()).assets
+            assets = page.model_validate(response.json()).assets
             yield from assets
             if len(assets) < PAGE_SIZE:
                 return
