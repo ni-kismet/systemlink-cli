@@ -19,7 +19,7 @@ from slcli.migration.assets.models import (
     OwnershipCheckpoint,
     OwnershipKind,
 )
-from slcli.migration.assets.reconciliation import reconcile_assets
+from slcli.migration.assets.reconciliation import batch_assets, reconcile_assets
 
 MIGRATION = "migration-1"
 SOURCE_HOST = "sls"
@@ -271,3 +271,17 @@ def test_reconciliation_covers_only_included_assets() -> None:
     )
 
     assert [reconciliation.source_id for reconciliation in reconciliations] == ["a1"]
+
+
+def test_batches_keep_included_assets_with_the_same_serial_number_together() -> None:
+    """Assets that could collide share a serial number, so they share a batch."""
+    assets = [
+        _planned(id="a1"),
+        _planned(id="a2", serial_number="sn-2"),
+        _planned(id="a3", serial_number=" sn-1 "),
+        _planned(id="a4", serial_number="sn-4", decision="exclude"),
+    ]
+
+    batches = batch_assets(assets, 2)
+
+    assert [[asset.id for asset in batch] for batch in batches] == [["a1", "a3"], ["a2"]]
