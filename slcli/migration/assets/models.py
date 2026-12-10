@@ -14,6 +14,16 @@ class _Persisted(BaseModel):
     model_config = ConfigDict(frozen=True)
 
 
+class AssetIdentification(_Persisted):
+    """Fields that Asset Service uses to identify an asset uniquely."""
+
+    serial_number: str
+    model_name: Optional[str] = None
+    model_number: Optional[int] = None
+    vendor_name: Optional[str] = None
+    vendor_number: Optional[int] = None
+
+
 class AssetLocation(_Persisted):
     """Supported source location fields needed to transform an asset."""
 

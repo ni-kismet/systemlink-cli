@@ -252,6 +252,8 @@ def test_planning_excludes_assets_without_destination_workspace_mapping() -> Non
             {"modelName": " ", "modelNumber": 0, "vendorName": None},
             "incomplete identification: no model, no vendor",
         ),
+        ({"modelName": None}, "incomplete identification: no model"),
+        ({"vendorName": None}, "incomplete identification: no vendor"),
     ],
 )
 def test_planning_excludes_assets_that_asset_service_cannot_identify(
@@ -273,6 +275,24 @@ def test_planning_excludes_assets_that_asset_service_cannot_identify(
 
     asset = plan.assets[0]
     assert (asset.decision, asset.exclusion_reason) == ("exclude", reason)
+
+
+def test_planning_includes_assets_whose_system_stands_in_for_the_serial_number() -> None:
+    """A blank or 0 serial number is identified by the asset's system."""
+    discovery = discover_assets(
+        [_asset("asset-1", serialNumber="0")],
+        workspace_names_by_id={},
+        system_workspaces={"minion-1": "Source"},
+    )
+    plan = plan_assets(
+        discovery,
+        workspace_mappings={"Source": "Target"},
+        destination_minion_ids={"minion-1"},
+        destination_file_ids_by_source_id={"file-1": "destination-file-1"},
+        existing_source_file_ids=set(),
+    )
+
+    assert plan.assets[0].decision == "include"
 
 
 def test_planning_warns_about_missing_destination_system() -> None:

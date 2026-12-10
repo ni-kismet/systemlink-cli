@@ -4,6 +4,7 @@ from collections.abc import Collection, Iterable, Mapping, Set
 from typing import Dict, List, Optional, Tuple
 
 from slcli.migration.assets.client import SourceAsset, SourceAssetLocation
+from slcli.migration.assets.identification import identify
 from slcli.migration.assets.models import (
     AssetDiscovery,
     AssetLocation,
@@ -160,20 +161,14 @@ def unmapped_file_ids(
 
 
 def _identification_gaps(asset: DiscoveredAsset) -> List[str]:
-    """Return the missing identification fields required by Asset Service.
-
-    When the serial number is blank or "0", Asset Service uses the asset's system minion
-    ID as the serial number instead.
-    """
-    serial_number = (asset.serial_number or "").strip()
-    if serial_number in ("", "0"):
-        serial_number = (asset.location.minion_id or "").strip()
+    """Return the missing identification fields required by Asset Service."""
+    identification = identify(asset)
     gaps = []
-    if serial_number in ("", "0"):
+    if identification.serial_number in ("", "0"):
         gaps.append("no serial number or system")
-    if not (asset.model_number or (asset.model_name or "").strip()):
+    if not (identification.model_number or identification.model_name):
         gaps.append("no model")
-    if not (asset.vendor_number or (asset.vendor_name or "").strip()):
+    if not (identification.vendor_number or identification.vendor_name):
         gaps.append("no vendor")
     return gaps
 
