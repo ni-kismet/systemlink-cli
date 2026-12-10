@@ -1,0 +1,12 @@
+<main class="shell">
+  <nav aria-label="Main navigation" i18n-aria-label>
+    <nimble-switch
+      [ngModel]="themeSync.theme === 'dark'"
+      (ngModelChange)="themeSync.setDarkTheme($event)"
+    ><ng-container i18n>Dark theme</ng-container></nimble-switch>
+    <nimble-anchor *ngFor="let link of links" [nimbleRouterLink]="link.route">
+      {{ link.label }}
+    </nimble-anchor>
+  </nav>
+  <router-outlet></router-outlet>
+</main>

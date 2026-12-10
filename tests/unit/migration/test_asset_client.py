@@ -4,6 +4,7 @@ from typing import Any, Dict, List
 
 import pytest
 from pydantic import ValidationError
+from requests.adapters import HTTPAdapter
 
 from slcli.migration.assets.client import PAGE_SIZE, AssetClient
 from slcli.migration.connection import MigrationConnection
@@ -94,3 +95,11 @@ def test_query_assets_rejects_malformed_response() -> None:
 
     with pytest.raises(ValidationError):
         list(client.query_assets())
+
+
+def test_retries_query_assets_posts() -> None:
+    """The default session retries the read-only query POST on transient failures."""
+    adapter = AssetClient(CONNECTION)._session.get_adapter("https://source/niapm/v1/query-assets")
+
+    assert isinstance(adapter, HTTPAdapter)
+    assert "POST" in (adapter.max_retries.allowed_methods or ())

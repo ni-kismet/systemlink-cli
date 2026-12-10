@@ -2,6 +2,62 @@
 
 <!-- towncrier release notes start -->
 
+## v3.13.0 (2026-12-10)
+
+### Features
+
+- Provide one batteries-included example app per framework, removing the template-type option. Add React support with Vite or Vite+ and update Angular to match, with table/detail examples, charts, comments, Master Detail, and shared bulk edit, plus Playwright browser tests. Remove the Assets page. Update SBOM tooling to remove vulnerable dependencies and clarify install-script warnings. (react-webapp-toolchains)
+
+
+## v3.12.3 (2026-12-09)
+
+### Bug Fixes
+
+- Update dependency cyclonedx-bom to v9. (deps-renovate-major-python)
+
+
+## v3.12.2 (2026-12-09)
+
+### Bug Fixes
+
+- Update Python runtime dependencies. (deps-renovate-python-runtime-dependencies)
+
+
+## v3.12.1 (2026-12-09)
+
+### Other Changes
+
+- Require TLS 1.2 or newer for TLS diagnostics and certificate inspection, and tighten the SBOM source-link check. (codeql-hardening)
+
+
+## v3.12.0 (2026-12-09)
+
+### Features
+
+- Add SystemLink Server feed and package discovery and destination-constraint planning to migrations. (feed-migration-discovery)
+
+
+## v3.11.0 (2026-12-08)
+
+### Features
+
+- Plan source assets against destination workspaces, systems, and files when creating a migration plan, and show excluded assets, assets without a destination system, and unmapped file links with their causes in the plan. (asset-planning)
+
+
+## v3.10.3 (2026-12-08)
+
+### Bug Fixes
+
+- Update Python packages to v2.16.2. (deps-renovate-python)
+
+
+## v3.10.2 (2026-12-08)
+
+### Other Changes
+
+- Refresh the Poetry lockfile with the NI-standard Poetry version for Renovate. (renovate-poetry-version)
+
+
 ## v3.10.1 (2026-12-07)
 
 ### Other Changes

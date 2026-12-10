@@ -1,0 +1,132 @@
+@use '@ni/nimble-angular/styles/tokens' as *;
+@use './examples';
+@use '@ni/nimble-angular/styles/fonts' as *;
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font: $ni-nimble-body-font;
+  background: $ni-nimble-application-background-color;
+  color: $ni-nimble-body-font-color;
+  font: $ni-nimble-body-font;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+nimble-theme-provider {
+  display: block;
+  min-height: 100vh;
+  background: $ni-nimble-application-background-color;
+  color: $ni-nimble-body-font-color;
+  --app-background: #{$ni-nimble-application-background-color};
+  --app-surface: #{$ni-nimble-section-background-color};
+  --app-surface-subtle: #{$ni-nimble-container-background-color};
+  --app-border: #{$ni-nimble-card-border-color};
+  --app-divider: #{$ni-nimble-divider-background-color};
+  --app-highlight-soft: #{$ni-nimble-fill-hover-color};
+  --app-muted: #{$ni-nimble-placeholder-font-color};
+  --app-strong: #{$ni-nimble-body-font-color};
+  --app-group-label-to-control-label-spacing: 8px;
+  --app-control-to-group-label-spacing: 32px;
+  --app-control-to-control-label-spacing: 16px;
+  --app-control-with-helper-text-to-control-label-spacing: 24px;
+}
+
+.sl-page {
+  display: flex;
+  flex-direction: column;
+  gap: $ni-nimble-large-padding;
+  height: 100%;
+  min-height: 0;
+  padding: $ni-nimble-large-padding;
+}
+
+.sl-page__intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--app-control-to-control-label-spacing);
+  max-width: 60rem;
+}
+
+.sl-page__eyebrow {
+  margin: 0;
+  font: $ni-nimble-subtitle-font;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--app-muted);
+}
+
+.sl-page__intro h2,
+.sl-page__intro h3,
+.sl-page__intro p {
+  margin: 0;
+}
+
+.sl-page__intro h2,
+.sl-page__intro h3 {
+  font: $ni-nimble-title-plus-2-font;
+}
+
+.sl-page__intro p {
+  color: var(--app-muted);
+  max-width: 56rem;
+}
+
+.sl-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $ni-nimble-medium-padding;
+  min-height: 40px;
+  height: 40px;
+  border-bottom: 1px solid $ni-nimble-divider-background-color;
+}
+
+.sl-toolbar__primary,
+.sl-toolbar__end,
+.sl-toolbar__filters,
+.sl-toolbar__actions {
+  display: flex;
+  align-items: center;
+  gap: $ni-nimble-medium-padding;
+}
+
+.sl-toolbar__end {
+  margin-left: auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.sl-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $ni-nimble-small-padding;
+}
+
+@media (max-width: 900px) {
+  .sl-page {
+    padding: $ni-nimble-medium-padding;
+  }
+
+  .sl-toolbar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 40px;
+    padding-bottom: $ni-nimble-small-padding;
+    align-items: flex-start;
+  }
+
+  .sl-toolbar__primary,
+  .sl-toolbar__end,
+  .sl-toolbar__filters,
+  .sl-toolbar__actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}

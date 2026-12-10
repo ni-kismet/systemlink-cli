@@ -1,0 +1,14 @@
+@use '@ni/nimble-angular/styles/tokens' as *;
+
+.shell {
+  min-height: 100vh;
+  padding: $ni-nimble-large-padding;
+  background: var(--app-background);
+}
+
+nav {
+  display: flex;
+  align-items: center;
+  gap: $ni-nimble-large-padding;
+  flex-wrap: wrap;
+}

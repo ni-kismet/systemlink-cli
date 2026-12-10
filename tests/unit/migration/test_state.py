@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 
 from slcli.migration.assets.models import AssetDiscovery
+from slcli.migration.feeds.models import DiscoveredFeed, DiscoveredPackage, FeedDiscovery
+from slcli.migration.feeds.planning import plan_feeds
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery
 from slcli.migration.schema import SCHEMA_VERSION
 from slcli.migration.state import (
@@ -133,12 +135,31 @@ def test_saved_plan_preserves_file_ids_and_cannot_be_used_by_another_run(tmp_pat
                 source_to_destination_id_map={"source-file": "ef" * 12},
             ),
             test_monitor=TestMonitorDiscovery(),
+            feeds=plan_feeds(
+                FeedDiscovery(
+                    feeds=(
+                        DiscoveredFeed(
+                            id="feed",
+                            name=".NET packages",
+                            platform="windows",
+                            source_workspace="Lab",
+                            destination_workspace="Lab",
+                            packages=(
+                                DiscoveredPackage(id="pkg", file_name="a.nipkg", size_bytes=3),
+                            ),
+                            decision="include",
+                        ),
+                    ),
+                    out_of_scope_count=2,
+                )
+            ),
             assets=AssetDiscovery(),
         ),
     )
     created.write_plan(plan)
     reopened = open_migration_run(created.migration_id, tmp_path)
     assert reopened.read_plan() == plan
+    assert reopened.read_plan().discovery.feeds.feeds[0].destination_name == "NET packages"
 
     with pytest.raises(ValueError, match="different migration"):
         other.write_plan(plan)
