@@ -7,6 +7,7 @@ import sys
 import time
 from concurrent.futures import Future
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
@@ -36,11 +37,14 @@ from slcli.migration.state import (
     create_migration_run,
 )
 from slcli.migration.testmonitor import migration_task
+from slcli.migration.testmonitor.client import MigratedResultQuery
 from slcli.migration.testmonitor.client import Product as DestinationProduct
+from slcli.migration.testmonitor.client import Result as DestinationResult
 from slcli.migration.testmonitor.discovery_task import discover_test_monitor_task
 from slcli.migration.testmonitor.models import (
     BatchResult,
     DiscoveredProduct,
+    DiscoveredResult,
     MigratedItem,
     TestMonitorDiscovery,
 )
@@ -72,20 +76,50 @@ class ReconciliationClient:
         ]
         return [product for product in products if product.properties[SOURCE_ID] in source_ids]
 
+    def query_migrated_results(self, query: MigratedResultQuery) -> list[DestinationResult]:
+        """Read destination results left by an earlier CLI process."""
+        if self.connection.profile_name != "destination":
+            return []
+        return [
+            DestinationResult.model_validate(record)
+            for record in _read_records(self.root / "destination-results.json")
+            if record["properties"][SOURCE_ID] in query.source_ids
+        ]
+
     def query_records(
         self, collection: str, filter_expr: str, substitutions: Any
     ) -> List[Dict[str, Any]]:
-        """Return the single source product used by the crash-recovery scenario."""
-        if collection != "products":
-            raise ValueError(f"Unexpected collection in product recovery test: {collection}")
-        return [
-            {
-                "id": "product-0",
-                "partNumber": "PN-0",
-                "workspace": "source-ws",
-                "properties": {},
-            }
-        ]
+        """Return the single source product and result used by crash-recovery scenarios."""
+        if collection == "products":
+            return [
+                {
+                    "id": "product-0",
+                    "partNumber": "PN-0",
+                    "workspace": "source-ws",
+                    "properties": {},
+                }
+            ]
+        if collection == "results":
+            return [_SOURCE_RESULT]
+        if collection == "steps":
+            return []
+        raise ValueError(f"Unexpected collection in recovery test: {collection}")
+
+
+_RESULT_STARTED_AT = "2026-01-01T00:00:00Z"
+_SOURCE_RESULT = {
+    "id": "result-0",
+    "partNumber": "PN-0",
+    "workspace": "source-ws",
+    "status": {"statusType": "PASSED"},
+    "startedAt": _RESULT_STARTED_AT,
+    "updatedAt": _RESULT_STARTED_AT,
+    "properties": {},
+}
+
+
+def _read_records(state: Path) -> List[Dict[str, Any]]:
+    return json.loads(state.read_text("utf-8")) if state.exists() else []
 
 
 @dataclass
@@ -96,20 +130,70 @@ class ReconciliationWriter:
 
     def create_products(self, products: Sequence[Dict[str, Any]]) -> WriteResponse:
         """Append writes so an accidental duplicate remains visible after resume."""
-        if not products:
+        return self._create("products", products)
+
+    def create_results(self, results: Sequence[Dict[str, Any]]) -> WriteResponse:
+        """Append INCOMPLETE results; each attempt gets a distinct destination ID."""
+        return self._create("results", results)
+
+    def create_steps(self, steps: Sequence[Dict[str, Any]]) -> WriteResponse:
+        """Accept the empty step set of the source result."""
+        return WriteResponse(created=list(steps))
+
+    def update_results(
+        self, results: Sequence[Dict[str, Any]], *, replace: bool = False
+    ) -> WriteResponse:
+        """Merge completion properties into persisted results."""
+        state = self.root / "destination-results.json"
+        updates = {update["id"]: update["properties"] for update in results}
+        current = _read_records(state)
+        for record in current:
+            record["properties"].update(updates.get(record["id"], {}))
+        state.write_text(json.dumps(current), encoding="utf-8")
+        return WriteResponse(created=[{"id": record_id} for record_id in updates])
+
+    def delete_results(self, ids: Sequence[str]) -> None:
+        """Remove results and record what reconciliation deleted."""
+        state = self.root / "destination-results.json"
+        current = _read_records(state)
+        state.write_text(
+            json.dumps([record for record in current if record["id"] not in ids]),
+            encoding="utf-8",
+        )
+        deleted = self.root / "deleted-results.json"
+        deleted.write_text(json.dumps(_read_records(deleted) + list(ids)), encoding="utf-8")
+
+    def _create(self, collection: str, records: Sequence[Dict[str, Any]]) -> WriteResponse:
+        if not records:
             return WriteResponse()
-        state = self.root / "destination-products.json"
+        state = self.root / f"destination-{collection}.json"
+        current = _read_records(state)
         created = [
-            {**product, "id": f"destination-{product['properties'][SOURCE_ID]}"}
-            for product in products
+            {
+                **({"updatedAt": _RESULT_STARTED_AT} if collection == "results" else {}),
+                **record,
+                "id": f"destination-{record['properties'][SOURCE_ID]}-{len(current)}",
+            }
+            for record in records
         ]
-        current = json.loads(state.read_text("utf-8")) if state.exists() else []
         state.write_text(json.dumps(current + created), encoding="utf-8")
-        if not (self.root / "resume-reconciliation").exists():
+        if (
+            collection == _paused_collection(self.root)
+            and not (self.root / "resume-reconciliation").exists()
+        ):
             (self.root / "destination-write").touch()
             while not (self.root / "release-write").exists():
                 time.sleep(0.1)
         return WriteResponse(created=created)
+
+
+def _paused_collection(root: Path) -> Optional[str]:
+    """Return the destination collection whose first write precedes a simulated crash."""
+    if (root / "partial-write-test").exists():
+        return "products"
+    if (root / "partial-result-test").exists():
+        return "results"
+    return None
 
 
 def _reconciliation_mapping(
@@ -164,10 +248,24 @@ def _migration_id(root: Path) -> str:
                                 DiscoveredProduct(id=f"product-{index}", workspace="Lab")
                                 for index in range(
                                     1
-                                    if (root / "partial-write-test").exists()
+                                    if _paused_collection(root)
                                     else 8 if (root / "queue").exists() else 2
                                 )
-                            )
+                            ),
+                            results=(
+                                (
+                                    DiscoveredResult(
+                                        id="result-0",
+                                        product_id="product-0",
+                                        workspace="Lab",
+                                        status="PASSED",
+                                        updated_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                                        started_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                                    ),
+                                )
+                                if (root / "partial-result-test").exists()
+                                else ()
+                            ),
                         ),
                     ),
                 )
@@ -239,7 +337,7 @@ def _configure_driver(root: Path) -> None:
                 time.sleep(0.1)
         original_stop(server)
 
-    if (root / "partial-write-test").exists():
+    if _paused_collection(root):
         setattr(migration_task, "TestMonitorClient", partial(ReconciliationClient, root=root))
         setattr(migration_task, "TestMonitorWriter", lambda _connection: ReconciliationWriter(root))
         synchronize_workspaces_task.fn = _reconciliation_mapping

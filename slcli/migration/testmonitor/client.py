@@ -1,5 +1,6 @@
 """Profile-bound Test Monitor queries for migration discovery."""
 
+import logging
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -12,6 +13,8 @@ from slcli.migration.annotations import MIGRATION_ID, SOURCE_HOSTNAME, SOURCE_ID
 from slcli.migration.api import REQUEST_TIMEOUT_SECONDS, ApiModel
 from slcli.migration.connection import MigrationConnection
 
+_logger = logging.getLogger(__name__)
+
 PAGE_SIZE = 1000
 TEST_MONITOR_BASE_PATH = "nitestmonitor/v2"
 # POST query-products and query-results are read-only, so their retries are safe.
@@ -20,17 +23,13 @@ TEST_MONITOR_QUERY_PATHS = (f"{TEST_MONITOR_BASE_PATH}/query-",)
 
 @dataclass(frozen=True)
 class MigratedResultQuery:
-    """Bounds of one result batch: a single workspace and its execution-date range.
-
-    ``started_at`` is the earliest and latest execution date, or ``None`` for a
-    batch of results without one.
-    """
+    """Bounds of one result batch: a single workspace and its execution-date range."""
 
     migration_id: str
     source_hostname: str
     workspace_id: str
     source_ids: Tuple[str, ...]
-    started_at: Optional[Tuple[datetime, datetime]]
+    started_at: Tuple[datetime, datetime]
 
 
 class Product(ApiModel):
@@ -56,7 +55,7 @@ class Result(ApiModel):
     workspace: Optional[str] = None
     status: ResultStatus
     updated_at: AwareDatetime
-    started_at: Optional[AwareDatetime] = None
+    started_at: AwareDatetime
     properties: Dict[str, Optional[str]] = {}
 
 
@@ -75,7 +74,7 @@ class _ProductPage(_Page):
 
 
 class _ResultPage(_Page):
-    results: List[Result] = []
+    results: List[Dict[str, Any]] = []
 
     def __len__(self) -> int:
         return len(self.results)
@@ -159,7 +158,13 @@ class TestMonitorClient:
             query["filter"] = filter_expr
             query["substitutions"] = list(substitutions or [])
         for page in self._query_pages("results", _ResultPage, query):
-            yield from page.results
+            for record in page.results:
+                # Test Monitor always stores startedAt; skip a result that lacks one
+                # rather than failing its whole workspace.
+                if record.get("startedAt") is None:
+                    _logger.warning("Skipped: result=%s reason=no startedAt", record.get("id"))
+                    continue
+                yield Result.model_validate(record)
 
     def query_migrated_products(
         self, migration_id: str, source_hostname: str, source_ids: Sequence[str]
@@ -182,13 +187,14 @@ class TestMonitorClient:
             "workspace == @0",
             f'properties["{MIGRATION_ID}"] == @1',
             f'properties["{SOURCE_HOSTNAME}"] == @2',
+            "startedAt >= @3 && startedAt <= @4",
         ]
-        substitutions = [query.workspace_id, query.migration_id, query.source_hostname]
-        if query.started_at is None:
-            filters.append("startedAt == null")
-        else:
-            filters.append("startedAt >= @3 && startedAt <= @4")
-            substitutions += _whole_seconds(*query.started_at)
+        substitutions = [
+            query.workspace_id,
+            query.migration_id,
+            query.source_hostname,
+            *_whole_seconds(*query.started_at),
+        ]
         filters.append(_any_source_id(len(substitutions), len(query.source_ids)))
         substitutions += query.source_ids
         yield from self.query_results(" && ".join(filters), substitutions)

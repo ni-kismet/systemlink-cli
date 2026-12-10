@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Iterable, List, Optional, Sequence
+from typing import Iterable, List, Sequence
 
 import click
 import pytest
@@ -82,7 +82,7 @@ def _result(
     status: str = COMPLETE,
     *,
     workspace: str = "destination-ws",
-    started_at: Optional[datetime] = LATER,
+    started_at: datetime = LATER,
     migration_id: str = MIGRATION,
     source_hostname: str = SOURCE,
 ) -> Result:
@@ -102,7 +102,7 @@ def _result(
 
 
 def _discovered(
-    source_id: str, started_at: Optional[datetime] = LATER, workspace: str = "Lab"
+    source_id: str, started_at: datetime = LATER, workspace: str = "Lab"
 ) -> DiscoveredResult:
     return DiscoveredResult(
         id=source_id,
@@ -145,15 +145,11 @@ class FakeDestination:
                 or result.workspace != query.workspace_id
             ):
                 continue
-            if query.started_at is None:
-                if result.started_at is not None:
-                    continue
-            else:
-                lower, upper = query.started_at
-                lower = lower.replace(microsecond=0)
-                upper = upper.replace(microsecond=0) + timedelta(seconds=1)
-                if result.started_at is None or not lower <= result.started_at <= upper:
-                    continue
+            lower, upper = query.started_at
+            lower = lower.replace(microsecond=0)
+            upper = upper.replace(microsecond=0) + timedelta(seconds=1)
+            if not lower <= result.started_at <= upper:
+                continue
             matches.append(result)
         return matches
 
@@ -216,7 +212,6 @@ def test_reconcile_results_ignores_records_outside_batch_scope() -> None:
             _result("a", "other-source", INCOMPLETE, source_hostname="other.example"),
             _result("a", "before-window", INCOMPLETE, started_at=EARLIER - timedelta(days=1)),
             _result("a", "after-window", INCOMPLETE, started_at=LATER + timedelta(days=1)),
-            _result("a", "undated", INCOMPLETE, started_at=None),
             _result("other", "other-id", INCOMPLETE, started_at=EARLIER),
         ]
     )
@@ -236,37 +231,9 @@ def test_reconcile_results_ignores_records_outside_batch_scope() -> None:
     )
 
 
-def test_reconcile_undated_results_ignores_dated_records() -> None:
-    destination = FakeDestination(
-        results=[
-            _result("a", "undated", INCOMPLETE, started_at=None),
-            _result("a", "dated", INCOMPLETE),
-        ]
-    )
-    a = _discovered("a", None)
-
-    outcome = reconcile_results(destination, destination, CONTEXT, [a])
-
-    assert (outcome, destination.deleted_ids) == (
-        Reconciliation(
-            to_migrate=(a,),
-            deleted=(MigratedItem(source_id="a", destination_id="undated"),),
-        ),
-        ["undated"],
-    )
-
-
-@pytest.mark.parametrize(
-    "batch, started_at",
-    [
-        ([_discovered("a", LATER), _discovered("b", EARLIER)], (EARLIER, LATER)),
-        ([_discovered("a", None), _discovered("b", None)], None),
-    ],
-)
-def test_reconcile_results_queries_the_batch_workspace_and_execution_window(
-    batch: List[DiscoveredResult], started_at: Optional[tuple[datetime, datetime]]
-) -> None:
+def test_reconcile_results_queries_the_batch_workspace_and_execution_window() -> None:
     destination = FakeDestination()
+    batch = [_discovered("a", LATER), _discovered("b", EARLIER)]
 
     reconcile_results(destination, destination, CONTEXT, batch)
 
@@ -276,21 +243,15 @@ def test_reconcile_results_queries_the_batch_workspace_and_execution_window(
             source_hostname=SOURCE,
             workspace_id="destination-ws",
             source_ids=("a", "b"),
-            started_at=started_at,
+            started_at=(EARLIER, LATER),
         )
     ]
 
 
-@pytest.mark.parametrize(
-    "batch",
-    [
-        [_discovered("a"), _discovered("b", workspace="Other")],
-        [_discovered("a"), _discovered("b", None)],
-    ],
-    ids=["mixed-workspaces", "mixed-dates"],
-)
-def test_reconcile_results_rejects_batches_it_cannot_bound(batch: List[DiscoveredResult]) -> None:
-    with pytest.raises(ValueError, match="one workspace, either all dated or all undated"):
+def test_reconcile_results_rejects_a_batch_spanning_workspaces() -> None:
+    batch = [_discovered("a"), _discovered("b", workspace="Other")]
+
+    with pytest.raises(ValueError, match="one workspace"):
         reconcile_results(FakeDestination(), FakeDestination(), CONTEXT, batch)
 
 
@@ -342,13 +303,11 @@ def test_merge_reconciliation_keeps_every_batch_outcome() -> None:
     )
 
 
-def test_result_batches_split_by_workspace_and_dated_or_undated_in_date_order() -> None:
+def test_result_batches_split_by_workspace_in_date_order() -> None:
     results = [
-        _discovered("undated-b", None),
         _discovered("later"),
         _discovered("other", EARLIER, "Other"),
         _discovered("early-b", EARLIER),
-        _discovered("undated-a", None),
         _discovered("early-a", EARLIER),
     ]
 
@@ -357,6 +316,5 @@ def test_result_batches_split_by_workspace_and_dated_or_undated_in_date_order() 
     assert [[result.id for result in batch] for batch in batches] == [
         ["early-a", "early-b"],
         ["later"],
-        ["undated-a", "undated-b"],
         ["other"],
     ]

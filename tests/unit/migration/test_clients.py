@@ -64,6 +64,7 @@ def _result(result_id: str) -> Dict[str, object]:
         "partNumber": "part",
         "status": {"statusType": "PASSED", "statusName": "Passed"},
         "updatedAt": "2026-01-01T00:00:00Z",
+        "startedAt": "2026-01-01T00:00:00Z",
         "unusedField": True,
     }
 
@@ -149,6 +150,23 @@ def test_query_products_filters_and_pages(
     ]
 
 
+def test_query_results_skips_and_warns_for_a_result_without_started_at(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test Monitor always stores startedAt, so a result without one is skipped, not migrated."""
+    undated = {key: value for key, value in _result("r1").items() if key != "startedAt"}
+    session = FakeSession([{"results": [undated, _result("r2")]}])
+    client = TestMonitorClient(CONNECTION, session)  # type: ignore[arg-type]
+
+    with caplog.at_level("WARNING"):
+        results = list(client.query_results())
+
+    assert ([r.id for r in results], caplog.messages) == (
+        ["r2"],
+        ["Skipped: result=r1 reason=no startedAt"],
+    )
+
+
 def test_query_results_accepts_null_property_values() -> None:
     """Null result properties do not prevent discovery of the entire workspace."""
     session = FakeSession(
@@ -195,33 +213,6 @@ def test_query_migrated_results_bounds_a_dated_batch_by_whole_seconds() -> None:
                 "r1",
                 "r2",
             ],
-            "take": 1000,
-            "descending": False,
-        }
-    ]
-
-
-def test_query_migrated_results_matches_an_undated_batch_on_null() -> None:
-    session = FakeSession([{"results": []}])
-    client = TestMonitorClient(CONNECTION, session)  # type: ignore[arg-type]
-    query = MigratedResultQuery(
-        migration_id="migration-id",
-        source_hostname="source.example",
-        workspace_id="workspace-id",
-        source_ids=("r1",),
-        started_at=None,
-    )
-
-    list(client.query_migrated_results(query))
-
-    assert [call["json"] for call in session.calls] == [
-        {
-            "filter": (
-                'workspace == @0 && properties["Migration.Id"] == @1 && '
-                'properties["Migration.SourceHostname"] == @2 && startedAt == null && '
-                '(properties["Migration.SourceId"] == @3)'
-            ),
-            "substitutions": ["workspace-id", "migration-id", "source.example", "r1"],
             "take": 1000,
             "descending": False,
         }
@@ -518,7 +509,7 @@ def test_upload_file_is_rejected_for_a_readonly_profile() -> None:
 
 def test_query_rejects_malformed_response() -> None:
     """Responses that do not match the API contract fail at the client boundary."""
-    session = FakeSession([{"results": [{"id": "r1"}]}])
+    session = FakeSession([{"results": [{"id": "r1", "startedAt": "2026-01-01T00:00:00Z"}]}])
     client = TestMonitorClient(CONNECTION, session)  # type: ignore[arg-type]
 
     with pytest.raises(ValidationError):

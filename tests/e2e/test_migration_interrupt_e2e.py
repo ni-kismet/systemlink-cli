@@ -319,7 +319,7 @@ def test_hard_stop_after_destination_write_reconciles_on_resume(tmp_path: Path) 
 
     destination_state = tmp_path / "destination-products.json"
     written = json.loads(destination_state.read_text("utf-8"))
-    assert [product["id"] for product in written] == ["destination-product-0"]
+    assert [product["id"] for product in written] == ["destination-product-0-0"]
 
     (tmp_path / "resume-reconciliation").touch()
     with _migration_process(tmp_path, log_name="resume.log") as resumed:
@@ -327,6 +327,29 @@ def test_hard_stop_after_destination_write_reconciles_on_resume(tmp_path: Path) 
         assert resumed.process.wait(timeout=120) == 0, resumed.output.read_text("utf-8")
 
     assert json.loads(destination_state.read_text("utf-8")) == written
+
+
+def test_hard_stop_after_result_create_deletes_and_remigrates_on_resume(tmp_path: Path) -> None:
+    """An INCOMPLETE result left by a killed batch is deleted and migrated again on resume."""
+    (tmp_path / "partial-result-test").touch()
+    with _migration_process(tmp_path) as child:
+        child.wait_for("destination-write")
+        child.interrupt()
+        child.hard_stop()
+        child.assert_server_stopped()
+
+    results_state = tmp_path / "destination-results.json"
+    [left] = json.loads(results_state.read_text("utf-8"))
+    assert left["properties"]["Migration.Status"] == "INCOMPLETE"
+
+    (tmp_path / "resume-reconciliation").touch()
+    with _migration_process(tmp_path, log_name="resume.log") as resumed:
+        resumed.wait_for("server-pid")
+        assert resumed.process.wait(timeout=120) == 0, resumed.output.read_text("utf-8")
+
+    [migrated] = json.loads(results_state.read_text("utf-8"))
+    deleted = json.loads((tmp_path / "deleted-results.json").read_text("utf-8"))
+    assert (deleted, migrated["properties"]["Migration.Status"]) == ([left["id"]], "COMPLETE")
 
 
 def test_interrupted_plan_does_not_save_partial_discovery(tmp_path: Path) -> None:

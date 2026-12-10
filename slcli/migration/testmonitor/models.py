@@ -19,7 +19,7 @@ class DiscoveredResult(_Persisted):
     workspace: str
     status: str
     updated_at: AwareDatetime
-    started_at: Optional[AwareDatetime]
+    started_at: AwareDatetime
 
 
 class DiscoveredProduct(_Persisted):

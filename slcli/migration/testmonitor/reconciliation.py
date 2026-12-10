@@ -81,21 +81,11 @@ class Reconciliation(Generic[_Discovered]):
 def split_result_batches(
     results: Sequence[DiscoveredResult], size: int
 ) -> List[List[DiscoveredResult]]:
-    """Batch results by workspace and execution date; undated results form their own batches."""
-    ordered = sorted(
-        results,
-        key=lambda result: (
-            result.workspace,
-            result.started_at is None,
-            result.started_at,
-            result.id,
-        ),
-    )
+    """Batch results by workspace, in execution-date order."""
+    ordered = sorted(results, key=lambda result: (result.workspace, result.started_at, result.id))
     return [
         batch
-        for _, group in groupby(
-            ordered, key=lambda result: (result.workspace, result.started_at is None)
-        )
+        for _, group in groupby(ordered, key=lambda result: result.workspace)
         for batch in partition(list(group), size)
     ]
 
@@ -162,19 +152,19 @@ def _result_batch_query(
     """Bound a batch by its workspace and execution dates.
 
     Raises:
-        ValueError: If the batch spans workspaces or mixes dated and undated results.
-            ``split_result_batches`` never builds such a batch.
+        ValueError: If the batch spans workspaces. ``split_result_batches`` never
+            builds such a batch.
     """
     workspaces = {result.workspace for result in results}
-    dates = [result.started_at for result in results if result.started_at is not None]
-    if len(workspaces) != 1 or len(dates) not in (0, len(results)):
-        raise ValueError("A result batch must be one workspace, either all dated or all undated")
+    dates = [result.started_at for result in results]
+    if len(workspaces) != 1:
+        raise ValueError("A result batch must be one workspace")
     return MigratedResultQuery(
         migration_id=context.migration_id,
         source_hostname=context.source_hostname,
         workspace_id=context.mapping.workspace(workspaces.pop()).destination_id,
         source_ids=tuple(result.id for result in results),
-        started_at=(min(dates), max(dates)) if dates else None,
+        started_at=(min(dates), max(dates)),
     )
 
 
