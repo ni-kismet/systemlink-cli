@@ -2,6 +2,27 @@
 
 <!-- towncrier release notes start -->
 
+## v3.13.2 (2026-12-10)
+
+### Other Changes
+
+- Simplify generated webapp bulk-edit browser tests to cover the core edit-and-save workflow. (webapp-bulk-edit-smoke)
+
+
+## v3.13.1 (2026-12-10)
+
+### Bug Fixes
+
+- Harden the local custom fields editor: keep the session secret in memory instead of writing it to a temporary file, and verify Monaco CDN assets with subresource integrity. (dff-editor-security)
+
+
+## v3.13.0 (2026-12-10)
+
+### Features
+
+- Provide one batteries-included example app per framework, removing the template-type option. Add React support with Vite or Vite+ and update Angular to match, with table/detail examples, charts, comments, Master Detail, and shared bulk edit, plus Playwright browser tests. Remove the Assets page. Update SBOM tooling to remove vulnerable dependencies and clarify install-script warnings. (react-webapp-toolchains)
+
+
 ## v3.12.3 (2026-12-09)
 
 ### Bug Fixes

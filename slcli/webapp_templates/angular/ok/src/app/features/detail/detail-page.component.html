@@ -1,0 +1,56 @@
+<section class="example-page detail">
+  <ok-fv-dashboard-card class="detail__hero" layout="hero" corners="square"
+    role="region" aria-labelledby="detail-title">
+    <span slot="context" i18n>Calibration</span>
+    <h1 slot="title" id="detail-title" i18n>Calibration overview</h1>
+    <p slot="subtitle" i18n>Demo data only. Tracks calibration runs, resources, and team notes for the Validation lab.</p>
+    <dl>
+      <div *ngFor="let item of metadata"><dt>{{ item[0] }}</dt><dd>{{ item[1] }}</dd></div>
+    </dl>
+  </ok-fv-dashboard-card>
+  <nimble-tabs>
+    <nimble-tab i18n>Overview</nimble-tab>
+    <nimble-tab i18n>Resources</nimble-tab>
+    <nimble-tab i18n>Comments ({{ comments.length }})</nimble-tab>
+    <nimble-tab-panel>
+      <div class="detail__metrics">
+        <ok-fv-dashboard-card *ngFor="let metric of metrics">
+          <h2 slot="context">{{ metric.title }}</h2>
+          <p slot="title" class="detail__metric">{{ metric.value }}</p>
+          <p slot="subtitle" class="detail__caption">{{ metric.caption }}</p>
+          <div #chart class="nimble-tanstack-chart detail__chart"></div>
+        </ok-fv-dashboard-card>
+      </div>
+    </nimble-tab-panel>
+    <nimble-tab-panel>
+      <ok-fv-toolbar aria-label="Resource actions" i18n-aria-label>
+        <ok-fv-search-input slot="end" appearance="underline"
+          aria-label="Search resources" placeholder="Search resources" i18n-aria-label i18n-placeholder
+          [value]="search" (input)="filter($event)"></ok-fv-search-input>
+      </ok-fv-toolbar>
+      <nimble-banner *ngIf="error" [open]="true" severity="error" role="alert">{{ error }}</nimble-banner>
+      <p *ngIf="visible.length === 0" role="status" i18n>No resources match the search.</p>
+      <nimble-table id-field-name="id" aria-label="Resources" i18n-aria-label>
+        <nimble-table-column-text field-name="name" i18n>Name</nimble-table-column-text>
+        <nimble-table-column-text field-name="type" i18n>Type</nimble-table-column-text>
+        <nimble-table-column-text field-name="status" i18n>Status</nimble-table-column-text>
+        <nimble-table-column-date-text field-name="updated" i18n>Updated</nimble-table-column-date-text>
+      </nimble-table>
+    </nimble-tab-panel>
+    <nimble-tab-panel>
+      <ol class="detail__comments" aria-label="Comments" i18n-aria-label>
+        <li *ngFor="let comment of comments">
+          <header><strong>{{ comment.author }}</strong>
+            <time [attr.datetime]="comment.posted | date:'yyyy-MM-ddTHH:mm:ssZZZZZ'">{{ comment.posted | date:'short' }}</time>
+          </header>
+          <nimble-rich-text-viewer [markdown]="comment.markdown"></nimble-rich-text-viewer>
+        </li>
+      </ol>
+      <nimble-rich-text-editor aria-label="New comment" placeholder="Add a comment"
+        i18n-aria-label i18n-placeholder (inputEvent)="updateEditor()">
+        <nimble-button slot="footer-actions" appearance="outline" appearance-variant="accent"
+          [disabled]="empty" (click)="post()"><ng-container i18n>Post comment</ng-container></nimble-button>
+      </nimble-rich-text-editor>
+    </nimble-tab-panel>
+  </nimble-tabs>
+</section>

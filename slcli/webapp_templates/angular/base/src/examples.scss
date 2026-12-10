@@ -1,0 +1,177 @@
+@use '@ni/nimble-angular/styles/tokens' as *;
+
+.example-page {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $ni-nimble-medium-padding;
+}
+
+.example-page nimble-table {
+  width: 100%;
+  height: 28rem;
+}
+
+.example-page nimble-banner {
+  width: 100%;
+}
+
+.top-level-table {
+  align-items: stretch;
+
+  h1,
+  p {
+    margin: 0;
+  }
+
+  // Matches the OK sticky header + summary panel Storybook example.
+  &__header {
+    display: flex;
+    flex-direction: column;
+    gap: $ni-nimble-medium-padding;
+    padding: $ni-nimble-large-padding;
+    background: $ni-nimble-header-background-color;
+    border-bottom: 1px solid $ni-nimble-divider-background-color;
+  }
+
+  &__sticky {
+    padding: $ni-nimble-small-padding $ni-nimble-large-padding;
+    background: $ni-nimble-header-background-color;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &__sticky {
+      animation: top-level-table-compact 150ms ease-out;
+    }
+  }
+
+  > nimble-table {
+    height: $ni-nimble-table-fit-rows-height;
+    max-height: none;
+  }
+
+  ok-fv-toolbar {
+    border-bottom: 1px solid $ni-nimble-divider-background-color;
+  }
+
+  ok-fv-search-input {
+    width: clamp(9rem, 24vw, 18rem);
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.detail {
+  align-items: stretch;
+
+  &__hero {
+    dl {
+      display: flex;
+      flex-wrap: wrap;
+      gap: $ni-nimble-standard-padding calc(3 * $ni-nimble-standard-padding);
+      margin: 0;
+    }
+
+    dt {
+      color: $ni-nimble-placeholder-font-color;
+    }
+
+    dd {
+      margin: 0;
+      font-weight: bold;
+    }
+  }
+
+  nimble-tab-panel:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: $ni-nimble-medium-padding;
+    padding-top: $ni-nimble-medium-padding;
+  }
+
+  &__metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: $ni-nimble-medium-padding;
+  }
+
+  &__metric {
+    font: $ni-nimble-title-plus-2-font;
+  }
+
+  &__caption,
+  &__comments time {
+    color: $ni-nimble-placeholder-font-color;
+  }
+
+  // Charts sit on the dashboard card's section background.
+  .nimble-tanstack-chart {
+    margin-top: $ni-nimble-small-padding;
+    background: transparent;
+  }
+
+  nimble-tab-panel > nimble-table {
+    height: $ni-nimble-table-fit-rows-height;
+  }
+
+  ok-fv-toolbar {
+    border-bottom: 1px solid $ni-nimble-divider-background-color;
+  }
+
+  ok-fv-search-input {
+    width: clamp(9rem, 24vw, 18rem);
+  }
+
+  &__comments {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0 16px;
+    list-style: none;
+
+    li {
+      padding: $ni-nimble-medium-padding 0;
+      border-bottom: 1px solid $ni-nimble-divider-background-color;
+    }
+
+    header {
+      display: flex;
+      gap: $ni-nimble-medium-padding;
+      align-items: baseline;
+    }
+  }
+}
+
+// Copied from the OK "Graph theming" Storybook pattern (tanstack-graph.css); OK does not ship it yet.
+.nimble-tanstack-chart {
+  color: $ni-nimble-body-font-color;
+  background: $ni-nimble-application-background-color;
+  font: $ni-nimble-body-font;
+
+  --ts-chart-1: #{$ni-nimble-graph-trace-1-color};
+  --ts-chart-2: #{$ni-nimble-graph-trace-2-color};
+  --ts-chart-3: #{$ni-nimble-graph-trace-3-color};
+  --ts-chart-4: #{$ni-nimble-graph-trace-4-color};
+  --ts-chart-5: #{$ni-nimble-graph-trace-5-color};
+  --ts-chart-6: #{$ni-nimble-graph-trace-6-color};
+
+  --ts-chart-tooltip-background: #{$ni-nimble-tooltip-background-color};
+  --ts-chart-tooltip-color: #{$ni-nimble-tooltip-caption-font-color};
+  --ts-chart-tooltip-font: #{$ni-nimble-tooltip-caption-font};
+}
+
+@keyframes top-level-table-compact {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+}

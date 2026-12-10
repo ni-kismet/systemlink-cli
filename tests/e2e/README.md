@@ -28,6 +28,35 @@ bundle larger than Windows Credential Manager's single-item limit to exercise
 split-token storage. Live login and authenticated-command validation still require
 the server configuration below.
 
+### Generated webapp templates
+
+The webapp template workflow generates Angular, React/Vite, and React/Vite+ apps
+on PRs, pushes, and weekly. Each runs the generated Playwright suite and checks
+the production build under a subpath. To run one locally:
+
+```bash
+poetry run python scripts/smoke_test_webapp.py --framework react --toolchain vite-plus --browser
+```
+
+The hosted job runs only on trusted `main` pushes, schedules, or manual runs.
+It requires the SLS URL, API key, and workspace described below, plus a
+`SLCLI_WEBAPP_E2E_STORAGE_STATE` GitHub secret containing Playwright storage
+state JSON for a browser session authenticated to that SLS shell. Create the
+state with Playwright for a dedicated test user, grant only the needed workspace
+permissions, and refresh it when the session expires. Never commit or upload
+the state file. The job warns and records a summary when configuration is absent.
+It publishes each generated production app, checks shell iframe navigation,
+reload, CSP errors and theme propagation, then deletes the app.
+
+To run this check locally, build a generated app and set
+`SLCLI_WEBAPP_E2E_PROJECT` to its directory and
+`SLCLI_WEBAPP_E2E_STORAGE_STATE` to the browser state file path, in addition to
+the live E2E server settings below. Then run:
+
+```bash
+poetry run pytest tests/e2e/test_webapp_e2e.py -k test_generated_webapp_in_systemlink_shell --no-cov
+```
+
 Follow the [credential-store manual E2E plan](../../docs/credential-store-manual-test-plan.md)
 for installation upgrades and interactive behavior not covered by these tests.
 
