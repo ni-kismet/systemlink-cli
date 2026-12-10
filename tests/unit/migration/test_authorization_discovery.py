@@ -13,7 +13,7 @@ from tests.unit.migration.test_authorization_common import _Session
 
 
 def _setup_discovery_permissions(
-    monkeypatch: pytest.MonkeyPatch, workspace_id: str | None
+    monkeypatch: pytest.MonkeyPatch, workspace_id: str | None, include_global: bool = True
 ) -> MigrationConnection:
     all_discovery_permissions_policy = {
         "statements": [
@@ -28,6 +28,14 @@ def _setup_discovery_permissions(
             },
         ],
     }
+    if include_global:
+        all_discovery_permissions_policy["statements"].append(
+            {
+                "actions": ["testmonitor:Query"],
+                "resource": ["Product"],
+                "workspace": "global",
+            }
+        )
     auth_response_payload = {"policies": [all_discovery_permissions_policy] if workspace_id else []}
     session = _Session(
         source_auth_response_payload=auth_response_payload,
@@ -56,11 +64,11 @@ def test_check_permissions_needed_for_discovery_reports_missing_query_permission
 
     report = check_permissions_needed_for_discovery(source, workspaces, ["Lab"])
 
-    assert {(item.action, item.resource) for item in report.missing} == {
-        ("workspace:Read", "*"),
-        ("testmonitor:Query", "Product"),
-        ("testmonitor:Query", "Result"),
-        ("file:Query", "*"),
+    assert {(item.action, item.resource, item.workspace_id) for item in report.missing} == {
+        ("workspace:Read", "*", "workspace-1"),
+        ("testmonitor:Query", "Product", "global"),
+        ("testmonitor:Query", "Result", "workspace-1"),
+        ("file:Query", "*", "workspace-1"),
     }
     assert not report.might_silently_omit_workspaces
 
@@ -81,11 +89,26 @@ def test_check_permissions_needed_for_discovery_reports_missing_permissions_for_
 
     assert {(item.action, item.resource, item.workspace) for item in report.missing} == {
         ("workspace:Read", "*", "Other"),
-        ("testmonitor:Query", "Product", "Other"),
         ("testmonitor:Query", "Result", "Other"),
         ("file:Query", "*", "Other"),
     }
     assert not report.might_silently_omit_workspaces
+
+
+def test_workspace_product_grant_does_not_satisfy_global_discovery_requirement(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = _setup_discovery_permissions(monkeypatch, "workspace-1", include_global=False)
+    workspaces = DiscoveredWorkspaces(
+        source={"Lab": Workspace(id="workspace-1", name="Lab")},
+        selected=("Lab",),
+    )
+
+    report = check_permissions_needed_for_discovery(source, workspaces, ["Lab"])
+
+    assert [(item.action, item.resource, item.workspace_id) for item in report.missing] == [
+        ("testmonitor:Query", "Product", "global")
+    ]
 
 
 @pytest.mark.parametrize(("workspace_explicitly_mapped"), [False, True])
@@ -113,7 +136,9 @@ def test_check_permissions_needed_for_discovery_sets_workspace_warning_flag_when
 
     report = check_permissions_needed_for_discovery(source, DiscoveredWorkspaces(), None)
 
-    assert not report.missing
+    assert [(item.action, item.resource, item.workspace_id) for item in report.missing] == [
+        ("testmonitor:Query", "Product", "global")
+    ]
     assert report.might_silently_omit_workspaces
 
 

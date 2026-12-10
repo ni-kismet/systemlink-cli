@@ -236,11 +236,9 @@ def test_destination_requirements_cover_selected_resource_read_and_write_operati
     } == {
         ("source", "user:Read", "*", ""),
         ("source", "policy:Read", "*", ""),
-        ("source", "workspace:Read", "*", "Lab"),
-        ("source", "testmonitor:Query", "Product", "Lab"),
+        ("source", "testmonitor:Query", "Product", ""),
         ("source", "testmonitor:Query", "Result", "Lab"),
         ("source", "testmonitor:Query", "Step", "Lab"),
-        ("source", "file:Query", "*", "Lab"),
         ("source", "file:Download", "*", "Lab"),
         ("destination", "workspace:Create", "*", "*"),
         ("destination", "file:Query", "*", "*"),
@@ -328,6 +326,10 @@ def test_source_resource_permissions_follow_resources_in_selected_workspaces() -
             )
         ),
         test_monitor=TestMonitorDiscovery(
+            products=(
+                DiscoveredProduct(id="one", workspace="Lab"),
+                DiscoveredProduct(id="two", workspace="Other"),
+            ),
             results=(
                 DiscoveredResult(
                     id="result",
@@ -336,7 +338,7 @@ def test_source_resource_permissions_follow_resources_in_selected_workspaces() -
                     status="PASSED",
                     updated_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
                 ),
-            )
+            ),
         ),
         feeds=FeedDiscovery(),
         assets=AssetDiscovery(),
@@ -344,24 +346,88 @@ def test_source_resource_permissions_follow_resources_in_selected_workspaces() -
 
     requirements = _source_requirements_for_resource_migration(source, discovery)
 
-    assert {
-        (item.action, item.resource, item.workspace_id)
-        for item in requirements
-        if item.action == "file:Download" or item.resource == "Step"
-    } == {
+    assert {(item.action, item.resource, item.workspace_id) for item in requirements} == {
+        ("user:Read", "*", "global"),
+        ("policy:Read", "*", "global"),
         ("file:Download", "*", "other-id"),
+        ("testmonitor:Query", "Product", "global"),
+        ("testmonitor:Query", "Result", "lab-id"),
         ("testmonitor:Query", "Step", "lab-id"),
     }
+    assert len(requirements) == 6
+
+
+@pytest.mark.parametrize(
+    ("selected", "global_actions", "expected_missing"),
+    [
+        (True, [], {"user:Read", "policy:Read"}),
+        (True, ["user:Read"], {"policy:Read"}),
+        (True, ["policy:Read"], {"user:Read"}),
+        (True, ["user:Read", "policy:Read"], set()),
+        (False, [], set()),
+    ],
+)
+def test_source_user_selection_permissions_are_global_and_needed_for_selected_workspaces(
+    monkeypatch: pytest.MonkeyPatch,
+    selected: bool,
+    global_actions: List[str],
+    expected_missing: set[str],
+) -> None:
+    source = MigrationConnection("source", "https://source", {})
+    destination = MigrationConnection("destination", "https://destination", {})
+    _setup_session_mock(
+        monkeypatch,
+        source_policies=[
+            {
+                "statements": [
+                    {
+                        "actions": ["user:Read", "policy:Read"],
+                        "resource": "*",
+                        "workspace": "source-id",
+                    },
+                    {"actions": global_actions, "resource": "*", "workspace": "global"},
+                ]
+            }
+        ],
+        destination_policies=_everything_allowed,
+        destination_workspaces=[{"id": "dest-id", "name": "Lab"}],
+    )
+    discovery = _discovery()
+    if not selected:
+        discovery = discovery.model_copy(update={"workspaces": DiscoveredWorkspaces()})
+
+    report = check_permissions_needed_for_resource_migration(source, destination, discovery, None)
+
+    assert {
+        (item.profile, item.action, item.resource, item.workspace_id) for item in report.missing
+    } == {("source", action, "*", "global") for action in expected_missing}
 
 
 @pytest.mark.parametrize(
     ("has_files", "has_results", "has_products", "expected_missing"),
     [
         (False, False, False, set()),
-        (False, False, True, set()),
-        (True, False, False, {("file:Download", "*")}),
-        (False, True, False, {("testmonitor:Query", "Step")}),
-        (True, True, False, {("file:Download", "*"), ("testmonitor:Query", "Step")}),
+        (False, False, True, {("testmonitor:Query", "Product", "global")}),
+        (True, False, False, {("file:Download", "*", "source-id")}),
+        (
+            False,
+            True,
+            False,
+            {
+                ("testmonitor:Query", "Result", "source-id"),
+                ("testmonitor:Query", "Step", "source-id"),
+            },
+        ),
+        (
+            True,
+            True,
+            False,
+            {
+                ("file:Download", "*", "source-id"),
+                ("testmonitor:Query", "Result", "source-id"),
+                ("testmonitor:Query", "Step", "source-id"),
+            },
+        ),
     ],
 )
 def test_source_preflight_reports_only_permissions_needed_for_discovered_resources(
@@ -369,7 +435,7 @@ def test_source_preflight_reports_only_permissions_needed_for_discovered_resourc
     has_files: bool,
     has_results: bool,
     has_products: bool,
-    expected_missing: set[tuple[str, str]],
+    expected_missing: set[tuple[str, str, str]],
 ) -> None:
     source = MigrationConnection("source", "https://source", {})
     destination = MigrationConnection("destination", "https://destination", {})
@@ -381,11 +447,6 @@ def test_source_preflight_reports_only_permissions_needed_for_discovered_resourc
                     {
                         "actions": ["workspace:Read", "file:Query", "user:Read", "policy:Read"],
                         "resource": "*",
-                        "workspace": "*",
-                    },
-                    {
-                        "actions": "testmonitor:Query",
-                        "resource": ["Product", "Result"],
                         "workspace": "*",
                     },
                 ]
@@ -422,10 +483,10 @@ def test_source_preflight_reports_only_permissions_needed_for_discovered_resourc
 
     report = check_permissions_needed_for_resource_migration(source, destination, discovery, None)
 
-    assert {(item.action, item.resource) for item in report.missing} == expected_missing
-    assert all(
-        item.profile == "source" and item.workspace_id == "source-id" for item in report.missing
-    )
+    assert {
+        (item.action, item.resource, item.workspace_id) for item in report.missing
+    } == expected_missing
+    assert all(item.profile == "source" for item in report.missing)
 
 
 @pytest.mark.parametrize("kind", ["product", "result"])
@@ -799,7 +860,12 @@ def test_real_action_and_resource_grants_allow_a_scoped_plan(
                     {
                         "actions": ["testmonitor:Query"],
                         "workspace": "source-id",
-                        "resource": ["Product", "Result", "Step"],
+                        "resource": ["Result", "Step"],
+                    },
+                    {
+                        "actions": ["testmonitor:Query"],
+                        "workspace": "global",
+                        "resource": ["Product"],
                     },
                 ]
             }
