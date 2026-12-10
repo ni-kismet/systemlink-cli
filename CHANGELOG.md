@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.15.0 (2026-12-10)
+
+### Features
+
+- Check source permissions between workspace discovery and resource discovery and plan-specific permissions before migration writes. When a check fails or finds missing permissions, interactive users can choose to continue; non-interactive runs stop. (#4088606)
+
+
 ## v3.14.0 (2026-12-10)
 
 ### Features
