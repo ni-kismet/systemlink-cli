@@ -199,7 +199,7 @@ class DFFWebEditor:
 
             # Generate per-session secret for proxy auth
             self._secret = secrets.token_urlsafe(24)
-            self._write_editor_config(file)
+            self._editor_config = self._build_editor_config(file)
             self._start_server(open_browser)
         except Exception as exc:
             click.echo(f"✗ Error starting editor: {exc}", err=True)
@@ -252,11 +252,17 @@ class DFFWebEditor:
             "Try reinstalling: pip install --force-reinstall slcli"
         )
 
-    def _write_editor_config(self, file: Optional[str]) -> None:
-        """Write the editor configuration consumed by the frontend.
+    def _build_editor_config(self, file: Optional[str]) -> bytes:
+        """Build the editor configuration served to the frontend.
+
+        The configuration contains the session secret, so it is kept in memory
+        rather than written to disk.
 
         Args:
             file: Optional initial file to load
+
+        Returns:
+            JSON-encoded editor configuration.
         """
         config: dict[str, Any] = {
             "serverUrl": get_base_url().rstrip("/"),
@@ -273,8 +279,7 @@ class DFFWebEditor:
                 shutil.copy(source_path, dest_path)
                 config["configFile"] = "config.json"
 
-        config_path = self._temp_path / "slcli-config.json"
-        config_path.write_text(json.dumps(config, indent=2))
+        return json.dumps(config, indent=2).encode("utf-8")
 
     def _start_server(self, open_browser: bool) -> None:
         """Start the HTTP server and optionally open browser.
@@ -289,6 +294,7 @@ class DFFWebEditor:
         default_headers = get_headers()
         ssl_verify = active_profile_ssl_verify(api_base)
         secret = self._secret
+        editor_config = self._editor_config
 
         class EditorTCPServer(socketserver.TCPServer):
             allow_reuse_address = True
@@ -309,18 +315,12 @@ class DFFWebEditor:
                     self.send_error(400, str(exc))
                     return True
 
-                # Serve slcli-config.json from temp directory
                 if request_path == "/slcli-config.json" and method == "GET":
-                    config_file = temp_path / "slcli-config.json"
-                    if config_file.exists():
-                        self.send_response(200)
-                        self.send_header("Content-Type", "application/json")
-                        self.end_headers()
-                        self.wfile.write(config_file.read_bytes())
-                        return True
-                    else:
-                        self.send_error(404, "Config not found")
-                        return True
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.end_headers()
+                    self.wfile.write(editor_config)
+                    return True
 
                 # Serve config.json (the DFF configuration) from temp directory
                 if request_path == "/config.json" and method == "GET":
