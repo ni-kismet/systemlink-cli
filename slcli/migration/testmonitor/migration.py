@@ -431,12 +431,15 @@ def log_batch(result: BatchResult) -> None:
     level = logging.WARNING if result.failed or result.conflicts else logging.INFO
     _logger.log(
         level,
-        "Batch %s[%d] completed: migrated=%d failed=%d conflicts=%d",
+        "Batch completed: task=%s[%d] already_migrated=%d deleted=%d migrated=%d "
+        "conflicts=%d failed=%d",
         result.resource,
         result.batch,
+        len(result.already_migrated),
+        len(result.deleted),
         len(result.migrated),
-        len(result.failed),
         len(result.conflicts),
+        len(result.failed),
     )
     for item in result.failed:
         _logger.warning(

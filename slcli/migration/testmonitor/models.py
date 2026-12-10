@@ -19,6 +19,7 @@ class DiscoveredResult(_Persisted):
     workspace: str
     status: str
     updated_at: AwareDatetime
+    started_at: Optional[AwareDatetime]
 
 
 class DiscoveredProduct(_Persisted):
@@ -87,6 +88,8 @@ class BatchResult(_Persisted, VersionedModel):
     resource: str
     batch: int
     migrated: Tuple[MigratedItem, ...] = ()
+    already_migrated: Tuple[MigratedItem, ...] = ()
+    deleted: Tuple[MigratedItem, ...] = ()
     failed: Tuple[FailedItem, ...] = ()
     conflicts: Tuple[ProductConflict, ...] = ()
 

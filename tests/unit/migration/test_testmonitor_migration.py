@@ -49,7 +49,12 @@ def _product(product_id: str, workspace: str = "Lab") -> DiscoveredProduct:
 
 def _result(result_id: str, workspace: str = "Lab") -> DiscoveredResult:
     return DiscoveredResult(
-        id=result_id, product_id=None, workspace=workspace, status="PASSED", updated_at=NOW
+        id=result_id,
+        product_id=None,
+        workspace=workspace,
+        status="PASSED",
+        updated_at=NOW,
+        started_at=NOW,
     )
 
 
