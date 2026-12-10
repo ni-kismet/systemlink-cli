@@ -1,4 +1,15 @@
 exchanges:
+- request: GET /niauth/v1/auth
+  note: Sanitized source profile response reused from test_migration_testmonitor_e2e.yaml.
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      policies:
+      - statements:
+        - actions: ['*']
+          resource: ['*']
+          workspace: '*'
 - request: GET /niuser/v1/workspaces?name=e2e-slcli-migration-source
   response:
     status: 200
