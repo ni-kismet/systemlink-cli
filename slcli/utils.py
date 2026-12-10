@@ -62,6 +62,7 @@ class ExitCodes:
     NOT_FOUND = 3
     PERMISSION_DENIED = 4
     NETWORK_ERROR = 5
+    INTERRUPTED = 130
 
 
 def escape_filter_value(value: str) -> str:

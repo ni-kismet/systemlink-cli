@@ -1,10 +1,11 @@
 """Apply a migration plan by synchronizing workspaces and migrating resources."""
 
 import logging
-from typing import Any, Dict, Optional
+from typing import Dict, Optional, TypeVar
 
 import click
 from prefect import flow
+from prefect.futures import PrefectFuture
 from pydantic import ConfigDict
 
 from slcli.migration.auth.report import report_missing_permissions_and_prompt_to_continue
@@ -13,6 +14,7 @@ from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.files.models import FileTransfer
 from slcli.migration.files.transfer_task import transfer_files_task
 from slcli.migration.flows.service import migration_task_runner
+from slcli.migration.interrupt import raise_if_interrupted
 from slcli.migration.schema import VersionedModel
 from slcli.migration.state import MigrationDiscovery
 from slcli.migration.testmonitor.migration_task import migrate_test_monitor_task
@@ -24,6 +26,7 @@ from slcli.migration.workspace_task import synchronize_workspaces_task
 from slcli.migration.workspaces import WorkspaceMapping
 
 _logger = logging.getLogger("slcli.migration")
+_T = TypeVar("_T")
 
 
 class MigrationOutcome(VersionedModel):
@@ -80,11 +83,15 @@ def migrate_flow(
     Raises:
         click.ClickException: If any file failed to transfer.
     """
+    raise_if_interrupted()
     mapping = synchronize_workspaces_task(
         migration_id, destination_profile, discovery.workspaces, workspace_mappings
     )
+    raise_if_interrupted()
     selected_users = select_users_task(source_profile, mapping)
+    raise_if_interrupted()
     _verify_user_migration_permissions(destination_profile, selected_users)
+    raise_if_interrupted()
     users_future = migrate_users_task.submit(destination_profile, selected_users)
     files_future = transfer_files_task.submit(
         migration_id, source_profile, destination_profile, discovery.files, mapping
@@ -126,16 +133,22 @@ def _verify_user_migration_permissions(
         )
 
 
-def join(label: str, future: Any) -> Any:
-    """Wait for a Prefect future and return its result.
+def join(label: str, future: PrefectFuture[_T]) -> _T:
+    """Wait for a task without delaying the flow's cancellation checkpoint.
 
     Args:
+        label: Resource name to include in failure logs.
         future: The Prefect future to wait on.
 
     Returns:
         The future's result.
+
     """
-    future.wait()
+    while True:
+        raise_if_interrupted()
+        if future.state.is_final():
+            break
+        future.wait(timeout=0.1)
     if not future.state.is_completed():
         _logger.error("%s migration failed: %s", label, future.state.message)
     return future.result()

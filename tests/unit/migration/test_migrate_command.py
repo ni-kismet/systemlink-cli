@@ -33,6 +33,7 @@ from slcli.migration.flows import discover as discovery_flow
 from slcli.migration.flows import migrate as migration_flow
 from slcli.migration.flows.discover import MigrationDiscovery
 from slcli.migration.flows.migrate import MigrationOutcome
+from slcli.migration.prefect_server import ManagedPrefectServer
 from slcli.migration.state import (
     STATE_DIR_ENV,
     MigrationPlan,
@@ -143,7 +144,9 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
     monkeypatch.setenv(STATE_DIR_ENV, str(fake.state_root))
 
     @contextmanager
-    def prefect_server(run: MigrationRun, api_url: Optional[str]) -> Generator[str, None, None]:
+    def prefect_server(
+        run: MigrationRun, api_url: Optional[str], managed_server: Optional[ManagedPrefectServer]
+    ) -> Generator[str, None, None]:
         yield api_url or "http://managed/api"
 
     def run_migration(run: MigrationRun, api_url: str) -> MigrationOutcome:
@@ -1312,3 +1315,29 @@ def test_external_prefect_server_option_is_hidden(subcommand: str) -> None:
 
     assert result.exit_code == 0
     assert "--prefect-api-url" not in result.output
+
+
+@pytest.mark.parametrize(
+    ("subcommand", "work"), [("run", "run_migration"), ("plan", "finish_plan")]
+)
+def test_interrupted_run_prints_the_resume_command(
+    fake_discovery: FakeDiscovery,
+    monkeypatch: pytest.MonkeyPatch,
+    subcommand: str,
+    work: str,
+) -> None:
+    """Ctrl+C stops with a distinct exit code and tells the user how to resume."""
+    run = create_migration_run("source", "destination", None, fake_discovery.state_root, **SERVERS)
+
+    def interrupted(run: MigrationRun, api_url: str) -> MigrationOutcome:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(command, work, interrupted)
+
+    result = _migrate(subcommand, "--migration-id", run.migration_id)
+
+    assert result.exit_code == 130
+    assert f"slcli migrate {subcommand} --migration-id {run.migration_id}" in result.output
+    log = (run.directory / "migration.log").read_text(encoding="utf-8")
+    assert f"Interrupted: migration={run.migration_id}" in log
+    assert "Migration failed" not in log
