@@ -3,7 +3,6 @@
 import hashlib
 import json
 from typing import Dict, List
-from urllib.parse import urlparse
 
 from prefect import task, unmapped
 from prefect.cache_policies import INPUTS
@@ -47,7 +46,7 @@ def _context(
 ) -> MigrationContext:
     return MigrationContext(
         migration_id=migration_id,
-        source_hostname=urlparse(source.base_url).hostname or source.base_url,
+        source_hostname=source.hostname,
         mapping=mapping,
     )
 

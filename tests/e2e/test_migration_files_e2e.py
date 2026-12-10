@@ -21,7 +21,7 @@ from slcli.migration.annotations import (
     STATUS,
 )
 from slcli.migration.connection import MigrationConnection
-from slcli.migration.files import discovery as file_discovery
+from slcli.migration.files import planning as file_planning
 from slcli.migration.files.client import FilesClient, SourceFile
 from slcli.migration.files.models import DiscoveredFile, FileTransfer
 from slcli.migration.files.reconciliation import FileReconciliation, reconcile_files
@@ -73,7 +73,7 @@ class TestFileMigration:
         if deck is None:
             yield
             return
-        generate = file_discovery._new_id
+        generate = file_planning._new_id
 
         def recorded_id(taken: set[str]) -> str:
             file_id = deck.generated("migrationFileId", lambda: generate(taken))
@@ -81,7 +81,7 @@ class TestFileMigration:
             return file_id
 
         with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(file_discovery, "_new_id", recorded_id)
+            patch.setattr(file_planning, "_new_id", recorded_id)
             yield
 
     @pytest.fixture(scope="class")

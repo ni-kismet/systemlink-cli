@@ -20,6 +20,7 @@ from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.client import FileContent, SourceFile
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
+from slcli.migration.files.planning_task import plan_files_task
 from slcli.migration.files.transfer import MIGRATED_SOURCE_ID
 from slcli.migration.files.transfer_task import transfer_files_task
 from slcli.migration.orchestration import (
@@ -43,11 +44,16 @@ from slcli.migration.testmonitor.models import (
     TestMonitorDiscovery,
     TestMonitorMigration,
 )
+from slcli.migration.testmonitor.planning_task import plan_test_monitor_task
 from slcli.migration.testmonitor.writer import Record, WriteResponse
 from slcli.migration.users.migration_task import migrate_users_task
 from slcli.migration.users.models import UserMigrationSelections
 from slcli.migration.workspace_client import Workspace
-from slcli.migration.workspace_task import discover_workspaces_task, synchronize_workspaces_task
+from slcli.migration.workspace_task import (
+    discover_workspaces_task,
+    find_destination_workspaces_task,
+    synchronize_workspaces_task,
+)
 from slcli.migration.workspaces import (
     DiscoveredWorkspaces,
     MappedWorkspace,
@@ -69,6 +75,12 @@ class FakeSource:
 
     fail: bool = False
     calls: List[Dict[str, object]] = field(default_factory=list)
+
+
+def _unchanged_plan(
+    migration_id: str, source_profile: str, destination_profile: str, discovery: Any, *args: Any
+) -> Any:
+    return discovery
 
 
 @pytest.fixture
@@ -103,14 +115,14 @@ def fake_source(monkeypatch: pytest.MonkeyPatch) -> FakeSource:
     monkeypatch.setattr(discover_test_monitor_task, "fn", test_monitor_discovery)
 
     def files_discovery(
-        migration_id: str,
-        source_profile: str,
-        destination_profile: str,
-        workspaces: DiscoveredWorkspaces,
+        migration_id: str, source_profile: str, workspaces: DiscoveredWorkspaces
     ) -> FileDiscovery:
         return FILES_DISCOVERY
 
     monkeypatch.setattr(discover_files_task, "fn", files_discovery)
+    monkeypatch.setattr(find_destination_workspaces_task, "fn", lambda *args: {})
+    monkeypatch.setattr(plan_files_task, "fn", _unchanged_plan)
+    monkeypatch.setattr(plan_test_monitor_task, "fn", _unchanged_plan)
     monkeypatch.setattr(discover_assets_task, "fn", lambda *args: AssetDiscovery())
     monkeypatch.setattr(plan_assets_task, "fn", lambda *args: AssetDiscovery())
 
@@ -142,7 +154,7 @@ def test_discovery_persists_typed_task_result(
     assert fake_source.calls == [
         {"migration_id": run.migration_id, "profile": "source", "workspaces": ["Lab"]}
     ]
-    assert len(list(run.results_path.iterdir())) == 8
+    assert len(list(run.results_path.iterdir())) == 11
     assert not run.server_home.exists()
 
 

@@ -121,6 +121,27 @@ def destination_names(
     }
 
 
+def existing_destination_ids(
+    source_workspaces: DiscoveredWorkspaces,
+    provided_name_mappings: Optional[Mapping[str, str]],
+    destination_workspaces: Iterable[Workspace],
+) -> Dict[str, str]:
+    """Return the ID of each selected source workspace's destination, if it exists yet.
+
+    Returns:
+        Destination workspace IDs by source name; workspaces that synchronization
+        would create are absent.
+    """
+    ids_by_name = {workspace.name: workspace.id for workspace in destination_workspaces}
+    return {
+        source_name: ids_by_name[destination_name]
+        for source_name, destination_name in destination_names(
+            source_workspaces, provided_name_mappings
+        ).items()
+        if destination_name in ids_by_name
+    }
+
+
 def synchronize_workspaces(
     source_workspaces: DiscoveredWorkspaces,
     destination_workspaces: Iterable[Workspace],

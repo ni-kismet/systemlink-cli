@@ -1,8 +1,6 @@
 """Tests for SLS file discovery policy."""
 
-import itertools
-import re
-from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Set
+from typing import Dict, Iterator, List, Optional
 
 import pytest
 
@@ -45,31 +43,9 @@ class FakeFiles:
         return iter(self._files.get(workspace_id, []))
 
 
-class FakeDestination:
-    """Reports which of the queried IDs already exist on the destination."""
-
-    def __init__(self, existing: Iterable[str] = ()) -> None:
-        """Store the IDs that exist on the destination."""
-        self._existing = set(existing)
-
-    def query_existing_ids(self, ids: Sequence[str]) -> Set[str]:
-        return set(ids) & self._existing
-
-
-class AlwaysConflicting(FakeDestination):
-    """Reports every queried ID as already in use."""
-
-    def query_existing_ids(self, ids: Sequence[str]) -> Set[str]:
-        return set(ids)
-
-
-def discover_files(
-    client: FakeFiles,
-    workspaces: DiscoveredWorkspaces,
-    destination: Optional[FakeDestination] = None,
-) -> FileDiscovery:
-    """Run discovery against a fake destination that has no conflicting IDs by default."""
-    return _discover_files(client, destination or FakeDestination(), workspaces)
+def discover_files(client: FakeFiles, workspaces: DiscoveredWorkspaces) -> FileDiscovery:
+    """Run discovery with the fake client."""
+    return _discover_files(client, workspaces)
 
 
 def _file(file_id: str, name: Optional[str] = "a.txt", size64: Optional[int] = 3) -> SourceFile:
@@ -177,37 +153,13 @@ def test_size_falls_back_to_32_bit_field_when_64_bit_is_absent() -> None:
     assert SourceFile(id="c", size=-1, size64=5_000_000_000).size_bytes == 5_000_000_000
 
 
-def test_every_discovered_file_maps_to_a_unique_objectid_shaped_valinor_id() -> None:
-    """Each SLS file ID maps to a distinct 24-hex ID that never reuses an SLS ID."""
-    client = FakeFiles({"lab-id": [_file("f1"), _file("f2")], "default-id": [_file("f3")]})
-
-    discovery = discover_files(client, _discovered_workspaces(["Lab", "Default"]))
-
-    assert set(discovery.source_to_destination_id_map) == {"f1", "f2", "f3"}
-    new_ids = list(discovery.source_to_destination_id_map.values())
-    assert len(set(new_ids)) == 3
-    assert all(re.fullmatch(r"[0-9a-f]{24}", new_id) for new_id in new_ids)
-    assert set(new_ids).isdisjoint({"f1", "f2", "f3"})
-
-
-def test_empty_discovery_has_an_empty_file_id_map() -> None:
-    """With no files, no IDs are allocated."""
-    discovery = discover_files(FakeFiles({}), _discovered_workspaces(["Lab"]))
-
-    assert discovery.files == ()
-    assert discovery.source_to_destination_id_map == {}
-
-
-def test_failed_workspace_files_get_no_id_mapping() -> None:
-    """Only files from successfully queried workspaces are mapped."""
-    client = FakeFiles(
-        {"lab-id": [_file("f1")]},
-        failing={"broken-id": RuntimeError("boom")},
+def test_discovery_allocates_no_file_ids() -> None:
+    """Destination IDs are planned later, so discovery leaves the map empty."""
+    discovery = discover_files(
+        FakeFiles({"lab-id": [_file("f1")]}), _discovered_workspaces(["Lab"])
     )
 
-    discovery = discover_files(client, _discovered_workspaces(["Broken", "Lab"]))
-
-    assert set(discovery.source_to_destination_id_map) == {"f1"}
+    assert discovery.source_to_destination_id_map == {}
 
 
 def test_duplicate_sls_file_ids_are_rejected() -> None:
@@ -216,66 +168,6 @@ def test_duplicate_sls_file_ids_are_rejected() -> None:
 
     with pytest.raises(ValueError, match="Duplicate SLS file IDs found: f1"):
         discover_files(client, _discovered_workspaces(["Lab", "Default"]))
-
-
-def test_allocation_regenerates_when_a_candidate_is_already_taken(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A candidate that equals an SLS ID is discarded and another is drawn."""
-    candidates = iter(["f1", "ab" * 12])
-    monkeypatch.setattr(
-        "slcli.migration.files.discovery.secrets.token_hex",
-        lambda _nbytes: next(candidates),
-    )
-    client = FakeFiles({"lab-id": [_file("f1")]})
-
-    discovery = discover_files(client, _discovered_workspaces(["Lab"]))
-
-    assert discovery.source_to_destination_id_map == {"f1": "ab" * 12}
-
-
-def test_planned_id_already_on_destination_is_regenerated(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A planned ID that exists on the destination is replaced before discovery returns."""
-    candidates = iter(["aa" * 12, "bb" * 12])
-    monkeypatch.setattr(
-        "slcli.migration.files.discovery.secrets.token_hex",
-        lambda _nbytes: next(candidates),
-    )
-    client = FakeFiles({"lab-id": [_file("f1")]})
-
-    discovery = discover_files(
-        client, _discovered_workspaces(["Lab"]), FakeDestination(existing={"aa" * 12})
-    )
-
-    assert discovery.source_to_destination_id_map == {"f1": "bb" * 12}
-
-
-def test_discovery_fails_when_destination_always_reports_conflicts(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Discovery stops rather than plan IDs when no unused ID can be generated."""
-    counter = itertools.count(1)
-    monkeypatch.setattr(
-        "slcli.migration.files.discovery.secrets.token_hex",
-        lambda _nbytes: f"{next(counter):024x}",
-    )
-    client = FakeFiles({"lab-id": [_file("f1")]})
-
-    with pytest.raises(ValueError, match="unused on the destination"):
-        discover_files(client, _discovered_workspaces(["Lab"]), AlwaysConflicting())
-
-
-def test_file_id_map_survives_a_json_round_trip() -> None:
-    """The map is persisted as JSON by Prefect, so it must load back unchanged."""
-    client = FakeFiles({"lab-id": [_file("f1"), _file("f2")]})
-    discovery = discover_files(client, _discovered_workspaces(["Lab"]))
-
-    restored = FileDiscovery.model_validate_json(discovery.model_dump_json())
-
-    assert restored == discovery
-    assert restored.source_to_destination_id_map == discovery.source_to_destination_id_map
 
 
 def test_discovery_result_is_a_versioned_model() -> None:

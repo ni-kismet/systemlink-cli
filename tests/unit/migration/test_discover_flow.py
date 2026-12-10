@@ -42,10 +42,13 @@ def test_discover_flow_plans_discovered_feeds(monkeypatch: pytest.MonkeyPatch) -
     """Feed tasks get the discovered workspaces and mappings; the plan is returned."""
     calls: List[Any] = []
     monkeypatch.setattr(discover, "discover_workspaces_task", lambda *args: WORKSPACES)
+    monkeypatch.setattr(discover, "find_destination_workspaces_task", lambda *args: {})
     monkeypatch.setattr(discover, "discover_files_task", lambda *args: FileDiscovery())
+    monkeypatch.setattr(discover, "plan_files_task", lambda *args: FileDiscovery())
     monkeypatch.setattr(
         discover, "discover_test_monitor_task", lambda *args: TestMonitorDiscovery()
     )
+    monkeypatch.setattr(discover, "plan_test_monitor_task", lambda *args: TestMonitorDiscovery())
     monkeypatch.setattr(discover, "discover_assets_task", lambda *args: AssetDiscovery())
     monkeypatch.setattr(discover, "plan_assets_task", lambda *args: AssetDiscovery())
 

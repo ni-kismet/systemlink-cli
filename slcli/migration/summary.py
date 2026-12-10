@@ -104,7 +104,9 @@ def format_summary(
     lines = [
         "Test Monitor discovery:",
         f"  Products: {len(discovery.products)}",
+        f"  Previously migrated products: {len(discovery.previously_migrated_products)}",
         f"  Terminal results: {len(discovery.results)}",
+        f"  Previously migrated results: {len(discovery.previously_migrated_results)}",
         f"  Failed workspaces: {len(discovery.failures)}",
         *(f"    {failure.workspace}: {failure.error_type}" for failure in discovery.failures),
     ]
@@ -114,6 +116,7 @@ def format_summary(
         [
             "File discovery:",
             f"  Files: {len(files.files)}",
+            f"  Previously migrated files: {len(files.previously_migrated)}",
             f"  Failed workspaces: {len(files.failures)}",
             *(f"    {failure.workspace}: {failure.error_type}" for failure in files.failures),
         ]

@@ -10,6 +10,7 @@ from slcli.migration.workspaces import (
     MappedWorkspace,
     WorkspaceMappingError,
     discover_workspaces,
+    existing_destination_ids,
     synchronize_workspaces,
 )
 
@@ -183,3 +184,15 @@ def test_omitted_mappings_preserve_special_character_names(
         (name, f"d-{name}") for name in sorted(names)
     ]
     create_destination_workspace.assert_not_called()
+
+
+def test_existing_destination_ids_leave_out_workspaces_not_yet_created() -> None:
+    """Only renamed or same-named destination workspaces that exist are reported."""
+    discovered = discover_workspaces(SOURCE, ["Lab", "Default"])
+    destination = _workspaces("d", ["Renamed", "Default"])
+
+    ids = existing_destination_ids(
+        discovered, {"Lab": "Renamed", "Default": "Missing"}, destination
+    )
+
+    assert ids == {"Lab": "d-Renamed"}
