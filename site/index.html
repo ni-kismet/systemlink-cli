@@ -11,6 +11,7 @@
   <script src="site.js" defer></script>
 </head>
 <body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
 
 <!-- ─── NAV ─── -->
 <nav aria-label="Primary">
@@ -24,7 +25,7 @@
       <a href="commands.html">Commands</a>
       <a href="workflows.html">Workflows</a>
       <a href="https://github.com/ni-kismet/systemlink-cli" class="btn btn-sm btn-outline" target="_blank" rel="noopener">GitHub</a>
-      <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to light theme" aria-pressed="false">
+      <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to light theme">
         <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
@@ -44,6 +45,7 @@
   </div>
 </nav>
 
+<main id="main-content" tabindex="-1">
 <!-- ─── HERO ─── -->
 <section class="hero">
   <div class="hero-bg"></div>
@@ -235,6 +237,7 @@ scoop install slcli</code></pre>
         </div>
         <div class="install-tab-pane" role="tabpanel" id="pane-binary" aria-labelledby="tab-binary" data-pane="binary">
           <p class="install-note">No Python or package manager required. These commands are for a fresh standalone installation.</p>
+          <p class="install-note">For Intel Macs, use the <code>slcli-macos-15-intel</code> archive from GitHub Releases.</p>
           <div class="code-block">
             <pre><code># macOS
 curl -fsSL https://github.com/ni-kismet/systemlink-cli/releases/latest/download/slcli-macos.tar.gz | tar xz
@@ -297,6 +300,8 @@ sudo mkdir /usr/local/lib/slcli &amp;&amp; \
     </div>
   </div>
 </section>
+
+</main>
 
 <!-- ─── FOOTER ─── -->
 <footer>

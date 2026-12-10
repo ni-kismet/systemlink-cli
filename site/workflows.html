@@ -11,6 +11,7 @@
   <script src="site.js" defer></script>
 </head>
 <body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
 
 <!-- ─── NAV ─── -->
 <nav aria-label="Primary">
@@ -24,7 +25,7 @@
       <a href="commands.html">Commands</a>
       <a href="workflows.html" aria-current="page">Workflows</a>
       <a href="https://github.com/ni-kismet/systemlink-cli" class="btn btn-sm btn-outline" target="_blank" rel="noopener">GitHub</a>
-      <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to light theme" aria-pressed="false">
+      <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to light theme">
         <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
@@ -77,7 +78,7 @@
     </aside>
 
     <!-- CONTENT -->
-    <main class="docs-content">
+    <main class="docs-content" id="main-content" tabindex="-1">
 
       <!-- ═══════════════════════════════════════════════════════ -->
       <h2 id="ai-skills">Install AI Skills</h2>

@@ -11,6 +11,7 @@
   <script src="site.js" defer></script>
 </head>
 <body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
 
 <!-- ─── NAV ─── -->
 <nav aria-label="Primary">
@@ -24,7 +25,7 @@
       <a href="commands.html">Commands</a>
       <a href="workflows.html">Workflows</a>
       <a href="https://github.com/ni-kismet/systemlink-cli" class="btn btn-sm btn-outline" target="_blank" rel="noopener">GitHub</a>
-      <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to light theme" aria-pressed="false">
+      <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to light theme">
         <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
         <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
@@ -84,7 +85,7 @@
     </aside>
 
     <!-- CONTENT -->
-    <main class="docs-content">
+    <main class="docs-content" id="main-content" tabindex="-1">
 
       <!-- ─── INSTALLATION ─── -->
       <h2 id="installation">Installation</h2>
@@ -135,17 +136,24 @@ scoop install slcli</code></pre>
           <div class="step-num">4</div>
           <div class="step-body">
             <h3>Standalone Binary (no package manager)</h3>
-            <p>Download a pre-built binary from <a href="https://github.com/ni-kismet/systemlink-cli/releases/latest" target="_blank" rel="noopener">GitHub Releases</a> and add it to your PATH. No Python or package manager required.</p>
+            <p>Download a pre-built bundle from <a href="https://github.com/ni-kismet/systemlink-cli/releases/latest" target="_blank" rel="noopener">GitHub Releases</a>. Keep the complete <code>slcli</code> directory together so the executable can find its runtime files. No Python or package manager required.</p>
+            <h4>macOS</h4>
+            <p>For Intel Macs, download the <code>slcli-macos-15-intel</code> archive instead.</p>
             <pre><code># macOS
 curl -fsSL https://github.com/ni-kismet/systemlink-cli/releases/latest/download/slcli-macos.tar.gz | tar xz
-sudo mv slcli/slcli /usr/local/bin/
+sudo mkdir -p /usr/local/lib/slcli /usr/local/bin
+sudo cp -R slcli/. /usr/local/lib/slcli/
+sudo ln -s /usr/local/lib/slcli/slcli /usr/local/bin/slcli</code></pre>
 
-# Linux
+            <h4>Linux</h4>
+            <pre><code># Linux
 curl -fsSL https://github.com/ni-kismet/systemlink-cli/releases/latest/download/slcli-linux.tar.gz | tar xz
-sudo mv slcli/slcli /usr/local/bin/
+sudo mkdir -p /usr/local/lib/slcli /usr/local/bin
+sudo cp -R slcli/. /usr/local/lib/slcli/
+sudo ln -s /usr/local/lib/slcli/slcli /usr/local/bin/slcli</code></pre>
 
-# Windows — download slcli.zip from the releases page,
-# extract, and add the folder to your PATH</code></pre>
+            <h4>Windows</h4>
+            <p>Download and extract <code>slcli.zip</code>. Keep the complete extracted <code>slcli</code> directory together and add the directory containing <code>slcli.exe</code> to your user PATH.</p>
           </div>
         </div>
         <div class="step">

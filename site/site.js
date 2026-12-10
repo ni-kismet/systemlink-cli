@@ -10,7 +10,6 @@
   function syncThemeButtons() {
     var isLight = root.dataset.theme === 'light';
     document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
-      btn.setAttribute('aria-pressed', String(isLight));
       btn.setAttribute('aria-label', isLight ? 'Switch to dark theme' : 'Switch to light theme');
     });
   }
