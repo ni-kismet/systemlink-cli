@@ -10,6 +10,7 @@ import pytest
 class TestUserE2E:
     """End-to-end tests for user commands."""
 
+    @pytest.mark.e2e_sls_replay
     def test_user_list_basic(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test basic user list functionality."""
         result = cli_runner(["user", "list", "--format", "json"])
@@ -18,6 +19,7 @@ class TestUserE2E:
         users = cli_helper.get_json_output(result)
         assert isinstance(users, list)
 
+    @pytest.mark.e2e_sls_replay
     def test_user_list_table_format(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test user list with table format."""
         result = cli_runner(["user", "list", "--format", "table"])
@@ -28,6 +30,7 @@ class TestUserE2E:
             "First Name" in result.stdout and "Email" in result.stdout
         ) or "No users found" in result.stdout
 
+    @pytest.mark.e2e_sls_replay
     def test_user_list_with_pagination(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test user list with pagination."""
         result = cli_runner(["user", "list", "--take", "5", "--format", "json"])
@@ -38,6 +41,7 @@ class TestUserE2E:
         # Should return at most 5 users
         assert len(users) <= 5
 
+    @pytest.mark.e2e_sls_replay
     def test_user_list_with_workspace_filter(
         self, cli_runner: Any, cli_helper: Any, configured_workspace: str
     ) -> None:
@@ -49,6 +53,7 @@ class TestUserE2E:
         users = cli_helper.get_json_output(result)
         assert isinstance(users, list)
 
+    @pytest.mark.e2e_no_server
     def test_user_list_invalid_role(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test user list with invalid role filter."""
         result = cli_runner(
@@ -65,6 +70,7 @@ class TestUserE2E:
             pass
 
     @pytest.mark.slow
+    @pytest.mark.e2e_sls_replay
     def test_user_list_pagination_large(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test user pagination with larger dataset."""
         # First, get total count
@@ -83,6 +89,7 @@ class TestUserE2E:
             for i, user in enumerate(paginated_users):
                 assert user["email"] == all_users[i]["email"]
 
+    @pytest.mark.e2e_sls_replay
     def test_user_error_handling(self, cli_runner: Any) -> None:
         """Test error handling for invalid user operations."""
         # Test with invalid workspace

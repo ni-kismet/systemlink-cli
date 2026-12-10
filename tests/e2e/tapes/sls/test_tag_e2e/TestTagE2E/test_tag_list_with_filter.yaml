@@ -1,0 +1,283 @@
+generated:
+  uniqueId:
+  - 6a940c89
+exchanges:
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: PUT /nitag/v2/tags/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e.test.filter.6a940c89.tag1
+  body:
+    path: e2e.test.filter.6a940c89.tag1
+    type: STRING
+    workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+    collectAggregates: false
+  response:
+    status: 201
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: PUT /nitag/v2/tags/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e.test.filter.6a940c89.tag2
+  body:
+    path: e2e.test.filter.6a940c89.tag2
+    type: STRING
+    workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+    collectAggregates: false
+  response:
+    status: 201
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: PUT /nitag/v2/tags/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e.other.6a940c89
+  body:
+    path: e2e.other.6a940c89
+    type: STRING
+    workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+    collectAggregates: false
+  response:
+    status: 201
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: POST /nitag/v2/query-tags-with-values
+  body:
+    filter: workspace = "b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5" && path = "*e2e.test.filter.6a940c89*"
+    take: 1000
+    orderBy: TIMESTAMP
+    descending: true
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      tagsWithValues:
+      - tag:
+          path: e2e.test.filter.6a940c89.tag1
+          type: STRING
+          properties: {}
+          keywords: []
+          collectAggregates: false
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current: null
+        aggregates: null
+      - tag:
+          path: e2e.test.filter.6a940c89.tag2
+          type: STRING
+          properties: {}
+          keywords: []
+          collectAggregates: false
+          workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        current: null
+        aggregates: null
+      continuationToken: null
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: DELETE /nitag/v2/tags/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e.test.filter.6a940c89.tag1
+  response:
+    status: 204
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: DELETE /nitag/v2/tags/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e.test.filter.6a940c89.tag2
+  response:
+    status: 204
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: DELETE /nitag/v2/tags/b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5/e2e.other.6a940c89
+  response:
+    status: 204

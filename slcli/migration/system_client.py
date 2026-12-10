@@ -44,7 +44,7 @@ class SystemClient:
     ) -> None:
         """Initialize a System Management query client."""
         self._url = f"{connection.base_url}/nisysmgmt/v1/query-systems"
-        self._session = session or connection.create_session()
+        self._session = session or connection.create_session(("nisysmgmt/v1/query-systems",))
 
     def query_systems(self) -> Iterator[System]:
         """Yield every source system using System Management offset pagination."""

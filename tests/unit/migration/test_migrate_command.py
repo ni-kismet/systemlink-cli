@@ -18,6 +18,7 @@ from click.testing import CliRunner, Result
 from slcli import migrate_click
 from slcli.migrate_click import register_migrate_command
 from slcli.migration import command, orchestration, trust
+from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.auth import report as authorization_report
 from slcli.migration.auth.requirements import (
     MigrationPermissionReport,
@@ -26,6 +27,7 @@ from slcli.migration.auth.requirements import (
     check_permissions_needed_for_resource_migration,
 )
 from slcli.migration.connection import MigrationConnection
+from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileTransfer
 from slcli.migration.flows import discover as discovery_flow
 from slcli.migration.flows import migrate as migration_flow
@@ -91,6 +93,13 @@ def _named(names: Iterable[str]) -> List[Workspace]:
     return [Workspace(id=f"{name}-id", name=name) for name in names]
 
 
+def _stub_asset_and_feed_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(discovery_flow, "discover_assets_task", lambda *_args: AssetDiscovery())
+    monkeypatch.setattr(discovery_flow, "plan_assets_task", lambda *_args: AssetDiscovery())
+    monkeypatch.setattr(discovery_flow, "discover_feeds_task", lambda *_args: FeedDiscovery())
+    monkeypatch.setattr(discovery_flow, "plan_feeds_task", lambda *_args: FeedDiscovery())
+
+
 @dataclass
 class FakeDiscovery:
     """Records discovery requests in place of a Prefect server and flow."""
@@ -150,6 +159,8 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
             workspaces=discovered,
             files=fake.files_outcome,
             test_monitor=fake.test_monitor_outcome,
+            feeds=FeedDiscovery(),
+            assets=AssetDiscovery(),
         )
         fake.calls.append(
             {
@@ -223,6 +234,8 @@ def test_missing_permissions_stop_before_migration(
         workspaces=discover_workspaces(_named(["Lab"]), None),
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
+        feeds=FeedDiscovery(),
+        assets=AssetDiscovery(),
     )
     monkeypatch.setattr(command, "run_migration", orchestration.run_migration)
     monkeypatch.setattr(orchestration, "run_discovery", lambda *args: discovery)
@@ -329,8 +342,9 @@ def test_discovery_checks_permissions_after_workspaces_before_resources(
     )
     monkeypatch.setattr(discovery_flow, "discover_files_task", discover_files)
     monkeypatch.setattr(discovery_flow, "discover_test_monitor_task", discover_test_monitor)
+    _stub_asset_and_feed_discovery(monkeypatch)
 
-    discovery_flow.discover_flow.fn("migration", "source", "destination", ["Lab"])
+    discovery_flow.discover_flow.fn("migration", "source", "destination", {"Lab": "Lab"})
 
     assert events == ["workspaces", "permissions", "files", "test monitor"]
 
@@ -363,6 +377,7 @@ def test_preflight_continues_when_interactive_user_accepts(
         test_monitor = MagicMock(return_value=TestMonitorDiscovery())
         monkeypatch.setattr(discovery_flow, "discover_files_task", files)
         monkeypatch.setattr(discovery_flow, "discover_test_monitor_task", test_monitor)
+        _stub_asset_and_feed_discovery(monkeypatch)
         discovery_flow.discover_flow.fn("migration", "source", "destination", None)
         files.assert_called_once()
         test_monitor.assert_called_once()
@@ -373,6 +388,8 @@ def test_preflight_continues_when_interactive_user_accepts(
             workspaces=discover_workspaces(_named(["Lab"]), None),
             files=FileDiscovery(),
             test_monitor=TestMonitorDiscovery(),
+            feeds=FeedDiscovery(),
+            assets=AssetDiscovery(),
         )
         orchestration._verify_migration_permissions("source", "destination", discovery, None)
     else:
@@ -402,6 +419,8 @@ def test_authorization_lookup_failure_stops_migration(
                     workspaces=discover_workspaces(_named(["Lab"]), None),
                     files=FileDiscovery(),
                     test_monitor=TestMonitorDiscovery(),
+                    feeds=FeedDiscovery(),
+                    assets=AssetDiscovery(),
                 ),
             )
         )
@@ -789,7 +808,11 @@ def test_destination_readonly_applies_to_workspace_creation(
         inputs = run.inputs
         discovered = discover_workspaces([Workspace(id="lab-id", name="Lab")], None)
         migration_discovery = MigrationDiscovery(
-            workspaces=discovered, files=FileDiscovery(), test_monitor=TEST_MONITOR_DISCOVERY
+            workspaces=discovered,
+            files=FileDiscovery(),
+            test_monitor=TEST_MONITOR_DISCOVERY,
+            feeds=FeedDiscovery(),
+            assets=AssetDiscovery(),
         )
         mapping = synchronize_workspaces_task.fn(
             run.migration_id, inputs.destination_profile, discovered, inputs.workspace_mappings
@@ -984,6 +1007,8 @@ def fake_plan(fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch) ->
                 workspaces=discover_workspaces(_named(["Lab"]), None),
                 files=FileDiscovery(),
                 test_monitor=TEST_MONITOR_DISCOVERY.model_copy(update={"failures": ()}),
+                feeds=FeedDiscovery(),
+                assets=AssetDiscovery(),
             ),
         )
         run.write_plan(plan)
@@ -1025,6 +1050,7 @@ def test_plan_saves_discovery_without_applying(
         "  Products: 1"
     )
     assert f"slcli migrate apply --migration-id {run.migration_id}" in result.output
+    assert "Feeds:\n  Included: 0\n  Excluded: 0" in result.output
     assert "Plan saved: products=1 results=1" in (run.directory / "migration.log").read_text(
         "utf-8"
     )
@@ -1101,6 +1127,8 @@ def test_orchestration_checks_plan_before_writes(
         workspaces=discover_workspaces(_named(["Lab"]), None),
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
+        feeds=FeedDiscovery(),
+        assets=AssetDiscovery(),
     )
     plan = MigrationPlan(migration_id=run.migration_id, discovery=discovery)
     if saved:

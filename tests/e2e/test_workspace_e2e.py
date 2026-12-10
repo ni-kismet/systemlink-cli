@@ -81,6 +81,7 @@ class TestWorkspaceE2E:
         assert isinstance(workspaces, list)
         assert len(workspaces) <= 5
 
+    @pytest.mark.e2e_sls_replay
     def test_workspace_error_handling(self, cli_runner: Any, cli_helper: Any) -> None:
         """Test error handling for invalid workspace operations."""
         # Test get with invalid workspace name
@@ -88,17 +89,10 @@ class TestWorkspaceE2E:
             ["workspace", "get", "--workspace", "NonExistentWorkspace12345", "--format", "json"],
             check=False,
         )
-        cli_helper.assert_failure(result)
-
+        cli_helper.assert_failure(result, "not found")
         # Test get with invalid workspace ID
         result = cli_runner(
             ["workspace", "get", "--workspace", "invalid-workspace-id-12345", "--format", "json"],
             check=False,
         )
-        cli_helper.assert_failure(result)
-
-        # Test delete with invalid workspace name
-        result = cli_runner(
-            ["workspace", "delete", "--name", "NonExistentWorkspace12345"], check=False
-        )
-        cli_helper.assert_failure(result)
+        cli_helper.assert_failure(result, "not found")

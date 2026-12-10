@@ -33,6 +33,8 @@ class SourceAsset(ApiModel):
     """A source Asset Service asset, limited to the fields discovery uses."""
 
     id: str
+    workspace: Optional[str] = None
+    """Workspace ID, when the source Asset Service reports one."""
     discovery_type: Optional[str] = None
     name: Optional[str] = None
     model_name: Optional[str] = None
@@ -81,7 +83,7 @@ class AssetClient:
     ) -> None:
         """Initialize an Asset Service query client."""
         self._url = f"{connection.base_url}/niapm/v1/query-assets"
-        self._session = session or connection.create_session()
+        self._session = session or connection.create_session(("niapm/v1/query-assets",))
 
     def query_assets(self) -> Iterator[SourceAsset]:
         """Yield every source asset using Asset Service offset pagination."""

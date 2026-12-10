@@ -66,7 +66,9 @@ class FakeSource:
     records: Dict[str, List[Record]] = field(default_factory=dict)
     steps_error: Optional[requests.RequestException] = None
 
-    def query_products(self) -> Iterable[client.Product]:
+    def query_products(
+        self, filter_expr: Optional[str] = None, substitutions: Optional[Sequence[str]] = None
+    ) -> Iterable[client.Product]:
         """Migration never queries modeled products."""
         raise NotImplementedError
 

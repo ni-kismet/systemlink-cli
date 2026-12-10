@@ -1,8 +1,9 @@
 """Run migration flows against a Prefect server."""
 
+import logging
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Dict, List, Optional
+from typing import Dict, Optional
 
 import click
 from prefect.events.worker import EventsWorker
@@ -21,6 +22,9 @@ from slcli.migration.flows.discover import discover_flow
 from slcli.migration.flows.migrate import MigrationOutcome, migrate_flow
 from slcli.migration.prefect_server import ManagedPrefectServer
 from slcli.migration.state import MigrationDiscovery, MigrationPlan, MigrationRun
+from slcli.migration.summary import format_feed_summary
+
+_logger = logging.getLogger(__name__)
 
 
 @contextmanager
@@ -60,7 +64,7 @@ def run_discovery(
     run: MigrationRun,
     source_profile: str,
     destination_profile: str,
-    workspaces: Optional[List[str]],
+    workspace_mappings: Optional[Dict[str, str]],
     api_url: str,
 ) -> MigrationDiscovery:
     """Run the discovery flow for a migration run on a Prefect server.
@@ -69,11 +73,14 @@ def run_discovery(
         run: Migration run that provides the client home and result storage.
         source_profile: Name of the source profile.
         destination_profile: Name of the destination profile.
-        workspaces: Source workspace names to discover; all workspaces when None.
+        workspace_mappings: Source to destination names of the workspaces to discover; all
+            workspaces, by name, when None.
         api_url: Prefect API URL from :func:`prefect_server`.
     """
     with _run_settings(run, api_url):
-        return discover_flow(run.migration_id, source_profile, destination_profile, workspaces)
+        return discover_flow(
+            run.migration_id, source_profile, destination_profile, workspace_mappings
+        )
 
 
 def run_migration(
@@ -146,10 +153,8 @@ def finish_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
 def create_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
     """Discover all selected resources and atomically save the completed plan."""
     inputs = run.inputs
-    mappings = inputs.workspace_mappings
-    workspaces = list(mappings) if mappings is not None else None
     discovery = run_discovery(
-        run, inputs.source_profile, inputs.destination_profile, workspaces, api_url
+        run, inputs.source_profile, inputs.destination_profile, inputs.workspace_mappings, api_url
     )
     try:
         plan = MigrationPlan(migration_id=run.migration_id, discovery=discovery)
@@ -160,6 +165,7 @@ def create_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
         run.write_plan(plan)
     except OSError as exc:
         raise click.ClickException(f"Cannot save the migration plan: {exc}") from exc
+    _logger.info("Feed plan saved:\n%s", format_feed_summary(plan.discovery.feeds))
     return plan
 
 

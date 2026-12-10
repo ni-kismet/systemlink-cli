@@ -7,8 +7,10 @@ from unittest.mock import MagicMock
 import click
 import pytest
 
+from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.auth.report import MigrationPermissionReport, PermissionRequirement
 from slcli.migration.connection import MigrationConnection
+from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.models import FileDiscovery, FileTransfer
 from slcli.migration.flows.migrate import migrate_flow as migration_flow
 from slcli.migration.state import MigrationDiscovery
@@ -37,6 +39,8 @@ def test_flow_reviews_users_after_workspace_synchronization(
         workspaces=DiscoveredWorkspaces(),
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
+        feeds=FeedDiscovery(),
+        assets=AssetDiscovery(),
     )
     migration = TestMonitorMigration()
     future = MagicMock()
@@ -100,6 +104,8 @@ def test_flow_does_not_start_migrations_if_review_aborts(
         workspaces=DiscoveredWorkspaces(),
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
+        feeds=FeedDiscovery(),
+        assets=AssetDiscovery(),
     )
 
     with pytest.raises(click.Abort):
@@ -146,6 +152,8 @@ def test_missing_selected_user_permission_stops_after_workspace_synchronization(
         workspaces=DiscoveredWorkspaces(),
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
+        feeds=FeedDiscovery(),
+        assets=AssetDiscovery(),
     )
 
     with pytest.raises(click.ClickException, match="required permissions are missing"):
@@ -225,6 +233,8 @@ def test_resume_after_missing_user_permissions_reuses_workspaces_and_review(
         ),
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
+        feeds=FeedDiscovery(),
+        assets=AssetDiscovery(),
     )
 
     def apply() -> None:
@@ -281,6 +291,8 @@ def test_flow_reports_first_failure_without_joining_later_migrations(
         workspaces=DiscoveredWorkspaces(),
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
+        feeds=FeedDiscovery(),
+        assets=AssetDiscovery(),
     )
 
     with pytest.raises(RuntimeError, match="users failed"):
@@ -327,6 +339,8 @@ def test_flow_resume_after_resource_failure_keeps_user_review(
         ),
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
+        feeds=FeedDiscovery(),
+        assets=AssetDiscovery(),
     )
     file_future = MagicMock()
     file_future.result.return_value = FileTransfer()

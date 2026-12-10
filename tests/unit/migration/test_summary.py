@@ -2,8 +2,26 @@
 
 from datetime import datetime, timezone
 
+from slcli.migration.assets.models import (
+    AssetDiscovery,
+    AssetLocation,
+    DiscoveredAsset,
+    UnmappedFileLink,
+)
+from slcli.migration.feeds.models import (
+    DiscoveredFeed,
+    DiscoveredPackage,
+    FeedDiscovery,
+    FeedExclusionReason,
+)
+from slcli.migration.feeds.planning import plan_feeds
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery
-from slcli.migration.summary import format_migration_summary, format_summary
+from slcli.migration.summary import (
+    format_asset_plan,
+    format_feed_summary,
+    format_migration_summary,
+    format_summary,
+)
 from slcli.migration.testmonitor.models import (
     BatchResult,
     DiscoveredProduct,
@@ -68,7 +86,7 @@ MIGRATION = TestMonitorMigration(
 
 def test_summary_is_deterministic() -> None:
     """The summary reports counts and each failed workspace."""
-    assert format_summary(DISCOVERY, FILES) == (
+    assert format_summary(DISCOVERY, FILES, FeedDiscovery()) == (
         "Test Monitor discovery:\n"
         "  Products: 1\n"
         "  Terminal results: 1\n"
@@ -78,13 +96,21 @@ def test_summary_is_deterministic() -> None:
         "File discovery:\n"
         "  Files: 1\n"
         "  Failed workspaces: 1\n"
-        "    Broken: HTTPError"
+        "    Broken: HTTPError\n"
+        "Feeds:\n"
+        "  Included: 0\n"
+        "  Excluded: 0\n"
+        "  Packages: 0\n"
+        "  Total size: 0 B\n"
+        "  Packages with unknown size: 0\n"
+        "  Packages without MD5: 0\n"
+        "  Feeds outside the selected workspaces: 0"
     )
 
 
 def test_summary_omits_failure_note_without_failures() -> None:
     """The inference caveat appears only when a workspace failed."""
-    summary = format_summary(DISCOVERY.model_copy(update={"failures": ()}), FILES)
+    summary = format_summary(DISCOVERY.model_copy(update={"failures": ()}), FILES, FeedDiscovery())
 
     assert "  Failed workspaces: 0\nFile discovery:" in summary
 
@@ -117,3 +143,179 @@ def test_migration_summary_truncates_long_failure_lists() -> None:
     assert "Failed result r9:" in summary
     assert "Failed result r10:" not in summary
     assert "+2 more failures (see log)" in summary
+
+
+def _feed(
+    feed_id: str,
+    name: str,
+    *packages: DiscoveredPackage,
+    workspace: str = "Lab",
+    platform: str = "windows",
+) -> DiscoveredFeed:
+    return DiscoveredFeed(
+        id=feed_id,
+        name=name,
+        platform=platform,
+        source_workspace=workspace,
+        destination_workspace=workspace,
+        packages=packages,
+        decision="include",
+    )
+
+
+def test_feed_summary_lists_plan_counts_exclusions_and_renames() -> None:
+    """Included and excluded feeds, renames, package totals, and warnings appear."""
+    shared = DiscoveredPackage(id="shared", file_name="s.nipkg", size_bytes=1024, md5="aa")
+    plan = plan_feeds(
+        FeedDiscovery(
+            feeds=(
+                _feed("1", ".NET packages", shared).model_copy(update={"ready": False}),
+                _feed(
+                    "2", "Drivers", shared, DiscoveredPackage(id="u", file_name="u.nipkg")
+                ).model_copy(update={"description": "d" * 501}),
+                _feed("3", "Bad", DiscoveredPackage(id="b", file_name="b.deb", md5="bb")),
+                _feed("4", "Linux", platform="vxworks").model_copy(
+                    update={"package_sources": ("http://example",)}
+                ),
+                DiscoveredFeed(
+                    id="5",
+                    name="Unmapped",
+                    platform="windows",
+                    source_workspace="Other",
+                    decision="exclude",
+                    exclusion_reasons=(FeedExclusionReason.NO_WORKSPACE_MAPPING,),
+                ),
+            ),
+            out_of_scope_count=4,
+        )
+    )
+
+    assert format_feed_summary(plan) == (
+        "Feeds:\n"
+        "  Included: 2\n"
+        "  Excluded: 3\n"
+        "    invalid_packages: 1\n"
+        "    no_workspace_mapping: 1\n"
+        "    unsupported_platform: 1\n"
+        "    Lab/Bad: invalid packages: b.deb (incompatible_extension)\n"
+        '    Lab/Linux: unsupported platform "vxworks"\n'
+        '    Other/Unmapped: no destination workspace mapping for "Other"\n'
+        "  Renamed: 1\n"
+        "    Lab/.NET packages -> NET packages\n"
+        "  Packages: 3\n"
+        "  Total size: 2.0 KiB (2048 bytes)\n"
+        "  Packages with unknown size: 1\n"
+        "  Packages without MD5: 1\n"
+        "  Feeds sharing packages: 2 (each feed gets its own copy; the total size counts "
+        "every copy)\n"
+        "  Feeds not ready on the source: 1\n"
+        "  Feeds with descriptions truncated to 500 characters: 1\n"
+        "  Feeds outside the selected workspaces: 4"
+    )
+
+
+def test_feed_summary_caps_excluded_feeds_but_lists_every_rename() -> None:
+    """Excluded feeds are capped with a pointer to the log; renames are never capped."""
+    excluded = tuple(_feed(f"x{i}", f"Bad{i:02}", platform="vxworks") for i in range(12))
+    renamed = tuple(_feed(f"r{i}", f"{i:02} feed {i}") for i in range(12))
+
+    summary = format_feed_summary(plan_feeds(FeedDiscovery(feeds=excluded + renamed)))
+
+    assert "Lab/Bad09:" in summary
+    assert "Lab/Bad10:" not in summary
+    assert "+2 more excluded feeds (see log)" in summary
+    assert "  Renamed: 12" in summary
+    assert all(f"Lab/{i:02} feed {i} -> feed {i}" in summary for i in range(12))
+
+
+def test_feed_summary_reports_package_sources() -> None:
+    """Included feeds with package sources are counted."""
+    plan = plan_feeds(
+        FeedDiscovery(
+            feeds=(_feed("1", "Lab").model_copy(update={"package_sources": ("http://x",)}),)
+        )
+    )
+
+    assert "  Feeds with package sources that won't be migrated: 1" in format_feed_summary(plan)
+
+
+def test_asset_plan_lists_exclusions_and_warnings_with_guidance() -> None:
+    """Counts precede each exclusion and warning, followed by what the administrator can do."""
+    plan = AssetDiscovery(
+        assets=(
+            DiscoveredAsset(
+                id="a1",
+                workspace="Lab",
+                name="DAQ",
+                decision="include",
+                location=AssetLocation(minion_id="minion-1"),
+                missing_destination_system=True,
+                unmapped_file_links=(
+                    UnmappedFileLink(file_id="f1", cause="workspace-not-selected"),
+                    UnmappedFileLink(file_id="f2", cause="source-file-missing"),
+                ),
+            ),
+            DiscoveredAsset(
+                id="a2",
+                workspace="Lab",
+                decision="exclude",
+                exclusion_reason="no destination workspace mapping",
+            ),
+        ),
+        out_of_scope_count=3,
+    )
+
+    assert format_asset_plan(plan) == (
+        "Asset plan:\n"
+        "  Assets are not migrated yet; this shows how they will be migrated.\n"
+        "  Included: 1\n"
+        "  Excluded: 1\n"
+        "    a2: no destination workspace mapping\n"
+        "  Outside selected workspaces: 3\n"
+        "  Assets without a destination system: 1\n"
+        "    DAQ (a1): minion minion-1\n"
+        "  These assets will still be migrated and connect when their system moves to the "
+        "destination.\n"
+        "  Unmapped file links: 2\n"
+        "    DAQ (a1): file f1 (workspace not selected)\n"
+        "    DAQ (a1): file f2 (missing or inaccessible on the source)\n"
+        "  These assets will be migrated without their unmapped file links. To keep a link, "
+        "select its file's workspace or fix the link on the source, then create a new plan."
+    )
+
+
+def test_asset_plan_lists_only_counts_for_clean_assets() -> None:
+    """An asset plan without warnings shows only counts."""
+    plan = AssetDiscovery(
+        assets=(DiscoveredAsset(id="a1", workspace="Lab", decision="include"),),
+    )
+
+    assert format_asset_plan(plan) == (
+        "Asset plan:\n"
+        "  Assets are not migrated yet; this shows how they will be migrated.\n"
+        "  Included: 1\n"
+        "  Excluded: 0\n"
+        "  Outside selected workspaces: 0\n"
+        "  Assets without a destination system: 0\n"
+        "  Unmapped file links: 0"
+    )
+
+
+def test_asset_plan_truncates_long_warning_lists() -> None:
+    """Only the first links are listed; the remainder points at the saved plan."""
+    plan = AssetDiscovery(
+        assets=(
+            DiscoveredAsset(
+                id="a1",
+                workspace="Lab",
+                decision="include",
+                unmapped_file_links=tuple(UnmappedFileLink(file_id=f"f{i}") for i in range(12)),
+            ),
+        ),
+    )
+
+    summary = format_asset_plan(plan)
+
+    assert "a1: file f9 (cause unknown)" in summary
+    assert "a1: file f10" not in summary
+    assert "+2 more in the saved plan" in summary

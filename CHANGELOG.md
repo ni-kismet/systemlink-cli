@@ -2,6 +2,102 @@
 
 <!-- towncrier release notes start -->
 
+## v3.12.3 (2026-12-09)
+
+### Bug Fixes
+
+- Update dependency cyclonedx-bom to v9. (deps-renovate-major-python)
+
+
+## v3.12.2 (2026-12-09)
+
+### Bug Fixes
+
+- Update Python runtime dependencies. (deps-renovate-python-runtime-dependencies)
+
+
+## v3.12.1 (2026-12-09)
+
+### Other Changes
+
+- Require TLS 1.2 or newer for TLS diagnostics and certificate inspection, and tighten the SBOM source-link check. (codeql-hardening)
+
+
+## v3.12.0 (2026-12-09)
+
+### Features
+
+- Add SystemLink Server feed and package discovery and destination-constraint planning to migrations. (feed-migration-discovery)
+
+
+## v3.11.0 (2026-12-08)
+
+### Features
+
+- Plan source assets against destination workspaces, systems, and files when creating a migration plan, and show excluded assets, assets without a destination system, and unmapped file links with their causes in the plan. (asset-planning)
+
+
+## v3.10.3 (2026-12-08)
+
+### Bug Fixes
+
+- Update Python packages to v2.16.2. (deps-renovate-python)
+
+
+## v3.10.2 (2026-12-08)
+
+### Other Changes
+
+- Refresh the Poetry lockfile with the NI-standard Poetry version for Renovate. (renovate-poetry-version)
+
+
+## v3.10.1 (2026-12-07)
+
+### Other Changes
+
+- Add CodeQL static analysis for Python, JavaScript, and GitHub Actions workflows. (add-codeql)
+
+
+## v3.10.0 (2026-12-04)
+
+### Features
+
+- Discover source assets during migration discovery and plan them against destination workspaces, systems, and files during migration. (asset-migration-flow)
+
+### Other Changes
+
+- Restrict GitHub Actions workflow token permissions to least privilege. (least-privilege-workflow-permissions)
+
+
+## v3.9.4 (2026-12-04)
+
+### Other Changes
+
+- Exercise file migration and result file references with a replayed SLS source.
+  Run Prefect-backed file transfer task tests with migration E2E tests. (file-migration-replay)
+
+
+## v3.9.3 (2026-12-03)
+
+### Other Changes
+
+- Document explicit reasons for remaining SLS E2E skips. (sls-explicit-skips)
+
+
+## v3.9.2 (2026-12-03)
+
+### Documentation
+
+- Add a SECURITY.md describing how to privately report security vulnerabilities. (add-security-policy)
+
+
+## v3.9.1 (2026-12-03)
+
+### Other Changes
+
+- Replay SLS inventory, error handling, and resource lifecycle E2E tests offline. (sls-inventory-replay)
+
+
 ## v3.9.0 (2026-12-03)
 
 ### Features

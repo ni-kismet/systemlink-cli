@@ -1,0 +1,478 @@
+exchanges:
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    take: 1
+    returnCount: true
+    descending: true
+    filter: workspace == @0
+    substitutions:
+    - b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results:
+      - status:
+          statusType: FAILED
+          statusName: null
+        startedAt: '2026-09-03T18:24:38.736Z'
+        updatedAt: '2026-09-03T18:25:40.22513Z'
+        programName: Mobile Device Test.seq
+        id: 0cfda668-029c-45f9-b218-ded24c3f6f1c
+        systemId: e2e-inventory-system
+        hostName: WIN-E2E
+        operator: e2e-operator
+        partNumber: null
+        serialNumber: e2e-device-serial
+        totalTimeInSeconds: 3.6912789
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:24:38.7360000Z'
+        fileIds:
+        - 6a99bb6b4b069ed30a8c7b1f
+        - 6a99bb6d4b069ed30a8c7b20
+        - 6a99bb6d4b069ed30a8c7b21
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 0
+          FAILED: 3
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      continuationToken: MGNmZGE2NjgtMDI5Yy00NWY5LWIyMTgtZGVkMjRjM2Y2ZjFj
+      totalCount: 20
+  note: Machine and operator identifiers replaced with synthetic values.
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    take: 10
+    descending: true
+    filter: workspace == @0
+    substitutions:
+    - b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results:
+      - status:
+          statusType: FAILED
+          statusName: null
+        startedAt: '2026-09-03T18:24:38.736Z'
+        updatedAt: '2026-09-03T18:25:40.22513Z'
+        programName: Mobile Device Test.seq
+        id: 0cfda668-029c-45f9-b218-ded24c3f6f1c
+        systemId: e2e-inventory-system
+        hostName: WIN-E2E
+        operator: e2e-operator
+        partNumber: null
+        serialNumber: e2e-device-serial
+        totalTimeInSeconds: 3.6912789
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:24:38.7360000Z'
+        fileIds:
+        - 6a99bb6b4b069ed30a8c7b1f
+        - 6a99bb6d4b069ed30a8c7b20
+        - 6a99bb6d4b069ed30a8c7b21
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 0
+          FAILED: 3
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: FAILED
+          statusName: null
+        startedAt: '2026-09-02T20:47:36.266Z'
+        updatedAt: '2026-09-03T18:22:37.708098Z'
+        programName: Mobile Device Test.seq
+        id: 1168a439-9022-4ae8-a23c-9a9e08f22027
+        systemId: e2e-inventory-system
+        hostName: WIN-E2E
+        operator: e2e-operator
+        partNumber: null
+        serialNumber: e2e-device-serial
+        totalTimeInSeconds: 4.626629
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-02T20:47:36.2660000Z'
+        fileIds:
+        - 6a988b704b069ed30a8c7b0a
+        - 6a99bab34b069ed30a8c7b16
+        - 6a99bab34b069ed30a8c7b19
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 11
+          FAILED: 1
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: PASSED
+          statusName: null
+        startedAt: '2026-09-03T18:21:26.926Z'
+        updatedAt: '2026-09-03T18:22:37.708098Z'
+        programName: ''
+        id: 1405fcbe-3cdb-4277-b69b-884fc57e1379
+        systemId: e2e-inventory-system
+        hostName: WIN-E2E
+        operator: e2e-operator
+        partNumber: null
+        serialNumber: e2e-device-serial
+        totalTimeInSeconds: 0.0450633
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:21:26.9260000Z'
+        fileIds:
+        - 6a99baa74b069ed30a8c7b15
+        - 6a99bab34b069ed30a8c7b17
+        - 6a99bab34b069ed30a8c7b18
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 1
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: FAILED
+          statusName: null
+        startedAt: '2026-09-03T18:58:51.668Z'
+        updatedAt: '2026-09-03T18:59:55.26397Z'
+        programName: Mobile Device Test.seq
+        id: 26154337-4f3f-46be-ac2a-725dece40fd0
+        systemId: e2e-inventory-system
+        hostName: WIN-E2E
+        operator: e2e-operator
+        partNumber: null
+        serialNumber: ''
+        totalTimeInSeconds: 7.1664881
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:58:51.6680000Z'
+        fileIds:
+        - 6a99c3734b069ed30a8c7b25
+        - 6a99c38b4b069ed30a8c7b29
+        - 6a99c38b4b069ed30a8c7b2a
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 9
+          FAILED: 3
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: TIMED_OUT
+          statusName: Timed Out
+        startedAt: '2026-09-04T21:23:01.893Z'
+        updatedAt: '2026-09-06T20:42:50.728492Z'
+        programName: Mobile Device Test.seq
+        id: 2913b698-e997-4fc9-95cc-5ed448013f52
+        systemId: e2e-inventory-system
+        hostName: WIN-E2E
+        operator: e2e-operator
+        partNumber: null
+        serialNumber: ''
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-04T21:23:01.8930000Z'
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: FAILED
+          statusName: null
+        startedAt: '2026-09-03T18:24:02.859Z'
+        updatedAt: '2026-09-03T18:25:40.22513Z'
+        programName: Mobile Device Test.seq
+        id: 3d3253c0-8764-4f41-8f15-8d606a58cbe4
+        systemId: e2e-inventory-system
+        hostName: WIN-E2E
+        operator: e2e-operator
+        partNumber: null
+        serialNumber: e2e-device-serial
+        totalTimeInSeconds: 4.4399791
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:24:02.8590000Z'
+        fileIds:
+        - 6a99bb484b069ed30a8c7b1a
+        - 6a99bb6d4b069ed30a8c7b20
+        - 6a99bb6d4b069ed30a8c7b21
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 11
+          FAILED: 1
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: FAILED
+          statusName: null
+        startedAt: '2026-09-03T18:59:38.735Z'
+        updatedAt: '2026-09-03T19:00:56.145936Z'
+        programName: Mobile Device Test.seq
+        id: 46e6b912-4a4a-4c07-9908-f4e6f7055f25
+        systemId: e2e-inventory-system
+        hostName: WIN-E2E
+        operator: e2e-operator
+        partNumber: null
+        serialNumber: e2e-device-serial
+        totalTimeInSeconds: 4.9102808
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:59:38.7350000Z'
+        fileIds:
+        - 6a99c3a04b069ed30a8c7b2b
+        - 6a99c3a84b069ed30a8c7b2e
+        - 6a99c3a84b069ed30a8c7b2d
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 11
+          FAILED: 1
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: PASSED
+          statusName: null
+        startedAt: '2026-09-03T18:58:33.339Z'
+        updatedAt: '2026-09-03T18:59:55.26397Z'
+        programName: Mobile Device Test.seq
+        id: 4d258c46-935e-49f6-bf3e-1cc9ad43a408
+        systemId: e2e-inventory-system
+        hostName: WIN-E2E
+        operator: e2e-operator
+        partNumber: null
+        serialNumber: e2e-device-serial
+        totalTimeInSeconds: 4.1761439
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:58:33.3390000Z'
+        fileIds:
+        - 6a99c35e4b069ed30a8c7b22
+        - 6a99c38b4b069ed30a8c7b29
+        - 6a99c38b4b069ed30a8c7b2a
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 12
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: PASSED
+          statusName: null
+        startedAt: '2026-09-03T18:58:41.404Z'
+        updatedAt: '2026-09-03T18:59:55.26397Z'
+        programName: Mobile Device Test.seq
+        id: 5bc13677-8ff1-4014-a3e6-696e25b3cba2
+        systemId: e2e-inventory-system
+        hostName: WIN-E2E
+        operator: e2e-operator
+        partNumber: null
+        serialNumber: e2e-device-serial
+        totalTimeInSeconds: 3.2739802
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:58:41.4040000Z'
+        fileIds:
+        - 6a99c3654b069ed30a8c7b23
+        - 6a99c38b4b069ed30a8c7b29
+        - 6a99c38b4b069ed30a8c7b2a
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 12
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: PASSED
+          statusName: null
+        startedAt: '2026-09-03T18:24:32.169Z'
+        updatedAt: '2026-09-03T18:25:40.22513Z'
+        programName: Mobile Device Test.seq
+        id: 624306ff-ad1c-46d4-8e2a-b0bd32a8be7b
+        systemId: e2e-inventory-system
+        hostName: WIN-E2E
+        operator: e2e-operator
+        partNumber: null
+        serialNumber: ''
+        totalTimeInSeconds: 3.1711194
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:24:32.1690000Z'
+        fileIds:
+        - 6a99bb644b069ed30a8c7b1e
+        - 6a99bb6d4b069ed30a8c7b20
+        - 6a99bb6d4b069ed30a8c7b21
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 12
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      continuationToken: NjI0MzA2ZmYtYWQxYy00NmQ0LThlMmEtYjBiZDMyYThiZTdi
+  note: Machine and operator identifiers replaced with synthetic values.

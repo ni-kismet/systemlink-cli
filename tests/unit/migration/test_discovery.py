@@ -29,7 +29,9 @@ class FakeTestMonitor:
         self._products = products
         self._results = results_by_workspace_id
 
-    def query_products(self) -> Iterable[Product]:
+    def query_products(
+        self, filter_expr: Optional[str] = None, substitutions: Optional[Sequence[str]] = None
+    ) -> Iterable[Product]:
         """Return every product."""
         return self._products
 

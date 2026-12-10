@@ -6,10 +6,12 @@ on:
     types: [opened, reopened, synchronize]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   add-towncrier-fragment:
+    permissions:
+      contents: write
     if: >
       github.repository == 'ni-kismet/systemlink-cli' &&
       github.event.pull_request.head.repo.full_name == github.repository &&

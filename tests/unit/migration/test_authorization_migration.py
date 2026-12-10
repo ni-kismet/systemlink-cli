@@ -8,6 +8,7 @@ import click
 import pytest
 
 from slcli.migration import orchestration
+from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.auth.client import AuthClient
 from slcli.migration.auth.eval import grants
 from slcli.migration.auth.requirements import (
@@ -16,6 +17,7 @@ from slcli.migration.auth.requirements import (
     check_permissions_needed_for_resource_migration,
 )
 from slcli.migration.connection import MigrationConnection
+from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery
 from slcli.migration.state import MigrationDiscovery
 from slcli.migration.testmonitor.models import (
@@ -48,6 +50,8 @@ def _discovery() -> MigrationDiscovery:
         ),
         files=FileDiscovery(),
         test_monitor=TestMonitorDiscovery(),
+        feeds=FeedDiscovery(),
+        assets=AssetDiscovery(),
     )
 
 
@@ -270,6 +274,8 @@ def test_source_and_destination_permissions_for_file_migration(at_least_one_file
             )
         ),
         test_monitor=TestMonitorDiscovery(),
+        feeds=FeedDiscovery(),
+        assets=AssetDiscovery(),
     )
 
     requirements = _source_requirements_for_resource_migration(
@@ -315,6 +321,8 @@ def test_source_resource_permissions_cover_all_selected_workspaces() -> None:
                 ),
             )
         ),
+        feeds=FeedDiscovery(),
+        assets=AssetDiscovery(),
     )
 
     requirements = _source_requirements_for_resource_migration(source, discovery)
