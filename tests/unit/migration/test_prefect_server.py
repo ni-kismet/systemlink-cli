@@ -2,6 +2,7 @@
 
 import subprocess
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -58,6 +59,100 @@ def test_stop_escalates_to_kill_for_owned_child(
 
     assert process.calls == ["terminate", "wait", "kill", "wait"]
     assert server.process_id is None
+
+
+def test_interrupted_server_does_not_start(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An interruption before launch prevents a later child from escaping cleanup."""
+    server = ManagedPrefectServer(tmp_path)
+    server.kill()
+    monkeypatch.setattr(prefect_server.subprocess, "Popen", lambda *args, **kwargs: pytest.fail())
+
+    with pytest.raises(RuntimeError, match="startup was interrupted"):
+        server._start(5000)
+    server.stop()
+
+
+def test_kill_does_not_inspect_exited_child_pid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A PID belonging to an exited child may have been reused."""
+    server = ManagedPrefectServer(tmp_path)
+    server._process = FakeProcess(exit_code=0)  # type: ignore[assignment]
+    monkeypatch.setattr(prefect_server, "_process_tree", lambda pid: pytest.fail("PID was reused"))
+
+    server.kill()
+
+
+def test_interrupt_waits_for_in_progress_launch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A child spawned just before interruption is tracked and terminated."""
+    launching = threading.Event()
+    release = threading.Event()
+    process = FakeProcess()
+    server = ManagedPrefectServer(tmp_path)
+
+    def popen(*args: Any, **kwargs: Any) -> FakeProcess:
+        launching.set()
+        assert release.wait(5)
+        return process
+
+    monkeypatch.setattr(prefect_server.subprocess, "Popen", popen)
+    monkeypatch.setattr(prefect_server, "_process_tree", lambda pid: [process])
+    monkeypatch.setattr(server, "_wait_until_ready", lambda *args: None)
+    starter = threading.Thread(target=server._start, args=(5000,))
+    stopper = threading.Thread(target=server.kill)
+    starter.start()
+    try:
+        assert launching.wait(5)
+        stopper.start()
+    finally:
+        release.set()
+        starter.join(timeout=5)
+        if stopper.ident is not None:
+            stopper.join(timeout=5)
+
+    assert not starter.is_alive()
+    assert not stopper.is_alive()
+    assert process.calls == ["kill"]
+    server.stop()
+
+
+def test_kill_does_not_wait_for_normal_server_stop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Emergency shutdown can kill a child while normal cleanup is waiting."""
+    waiting = threading.Event()
+    release = threading.Event()
+
+    class WaitingProcess(FakeProcess):
+        def wait(self, timeout: float) -> int:
+            waiting.set()
+            assert release.wait(5)
+            return super().wait(timeout)
+
+    process = WaitingProcess()
+    monkeypatch.setattr(prefect_server, "_process_tree", lambda pid: [process])
+    server = ManagedPrefectServer(tmp_path)
+    server._process = process  # type: ignore[assignment]
+    first = threading.Thread(target=server.stop)
+    second = threading.Thread(target=server.kill)
+    first.start()
+    try:
+        assert waiting.wait(5)
+        second.start()
+        second.join(timeout=5)
+        assert not second.is_alive()
+        assert process.calls == ["terminate", "kill"]
+    finally:
+        release.set()
+        first.join(timeout=5)
+        if second.ident is not None:
+            second.join(timeout=5)
+
+    assert not first.is_alive()
+    assert not second.is_alive()
+    assert process.calls == ["terminate", "kill", "wait"]
 
 
 _LAUNCHER_SCRIPT = """
