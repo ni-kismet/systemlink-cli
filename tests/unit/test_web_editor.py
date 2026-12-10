@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -179,3 +180,18 @@ def test_resolve_proxy_target_rejects_unsupported_workspace_query_param() -> Non
     """Workspace proxying should reject unexpected query parameters."""
     with pytest.raises(ValueError, match="unsupported workspace query parameters"):
         _resolve_proxy_target("GET", "/niuser/v1/workspaces", "admin=true")
+
+
+def test_editor_config_keeps_secret_off_disk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The editor config with the session secret is served from memory, not written to disk."""
+    monkeypatch.setattr("slcli.web_editor.get_base_url", lambda: "https://sl.example/")
+    editor = DFFWebEditor(port=0)
+    editor._temp_path = tmp_path
+    editor._secret = "session-secret"
+
+    config = editor._build_editor_config(None)
+
+    assert json.loads(config) == {"serverUrl": "https://sl.example", "secret": "session-secret"}
+    assert list(tmp_path.iterdir()) == []
