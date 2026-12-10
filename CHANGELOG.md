@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.13.1 (2026-12-10)
+
+### Bug Fixes
+
+- Harden the local custom fields editor: keep the session secret in memory instead of writing it to a temporary file, and verify Monaco CDN assets with subresource integrity. (dff-editor-security)
+
+
 ## v3.13.0 (2026-12-10)
 
 ### Features
