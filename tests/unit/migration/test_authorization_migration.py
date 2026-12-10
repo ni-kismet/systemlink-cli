@@ -297,27 +297,36 @@ def test_source_and_destination_permissions_for_file_migration(
         for item in requirements
         if item.action in {"file:Download", "file:Upload"}
     ]
-    expected = [
-        ("file:Download", "Lab", "workspace-1", "*"),
-        ("file:Download", "Other", "workspace-2", "*"),
-    ]
+    expected = []
     if at_least_one_file:
+        expected.extend(
+            [
+                ("file:Download", "Lab", "workspace-1", "*"),
+                ("file:Download", "Other", "workspace-2", "*"),
+            ]
+        )
         expected.append(("file:Upload", "*", "*", "*"))
     assert sorted(file_requirements) == sorted(expected)
 
 
-def test_source_resource_permissions_cover_all_selected_workspaces() -> None:
+def test_source_resource_permissions_follow_resources_in_selected_workspaces() -> None:
     source = MigrationConnection("source", "https://source", {})
     discovery = MigrationDiscovery(
         workspaces=DiscoveredWorkspaces(
             source={
                 "Lab": Workspace(id="lab-id", name="Lab"),
                 "Other": Workspace(id="other-id", name="Other"),
+                "Empty": Workspace(id="empty-id", name="Empty"),
                 "Unselected": Workspace(id="unselected-id", name="Unselected"),
             },
-            selected=("Lab", "Other"),
+            selected=("Lab", "Other", "Empty"),
         ),
-        files=FileDiscovery(files=(DiscoveredFile(id="file", workspace="Other"),)),
+        files=FileDiscovery(
+            files=(
+                DiscoveredFile(id="file", workspace="Other"),
+                DiscoveredFile(id="unselected", workspace="Unselected"),
+            )
+        ),
         test_monitor=TestMonitorDiscovery(
             results=(
                 DiscoveredResult(
@@ -340,11 +349,83 @@ def test_source_resource_permissions_cover_all_selected_workspaces() -> None:
         for item in requirements
         if item.action == "file:Download" or item.resource == "Step"
     } == {
-        ("file:Download", "*", "lab-id"),
         ("file:Download", "*", "other-id"),
         ("testmonitor:Query", "Step", "lab-id"),
-        ("testmonitor:Query", "Step", "other-id"),
     }
+
+
+@pytest.mark.parametrize(
+    ("has_files", "has_results", "has_products", "expected_missing"),
+    [
+        (False, False, False, set()),
+        (False, False, True, set()),
+        (True, False, False, {("file:Download", "*")}),
+        (False, True, False, {("testmonitor:Query", "Step")}),
+        (True, True, False, {("file:Download", "*"), ("testmonitor:Query", "Step")}),
+    ],
+)
+def test_source_preflight_reports_only_permissions_needed_for_discovered_resources(
+    monkeypatch: pytest.MonkeyPatch,
+    has_files: bool,
+    has_results: bool,
+    has_products: bool,
+    expected_missing: set[tuple[str, str]],
+) -> None:
+    source = MigrationConnection("source", "https://source", {})
+    destination = MigrationConnection("destination", "https://destination", {})
+    _setup_session_mock(
+        monkeypatch,
+        source_policies=[
+            {
+                "statements": [
+                    {
+                        "actions": ["workspace:Read", "file:Query", "user:Read", "policy:Read"],
+                        "resource": "*",
+                        "workspace": "*",
+                    },
+                    {
+                        "actions": "testmonitor:Query",
+                        "resource": ["Product", "Result"],
+                        "workspace": "*",
+                    },
+                ]
+            }
+        ],
+        destination_policies=_everything_allowed,
+        destination_workspaces=[{"id": "dest-id", "name": "Lab"}],
+    )
+    discovery = _discovery().model_copy(
+        update={
+            "files": FileDiscovery(
+                files=(DiscoveredFile(id="file", workspace="Lab"),) if has_files else ()
+            ),
+            "test_monitor": TestMonitorDiscovery(
+                products=(
+                    (DiscoveredProduct(id="product", workspace="Lab"),) if has_products else ()
+                ),
+                results=(
+                    (
+                        DiscoveredResult(
+                            id="result",
+                            product_id=None,
+                            workspace="Lab",
+                            status="PASSED",
+                            updated_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                        ),
+                    )
+                    if has_results
+                    else ()
+                ),
+            ),
+        }
+    )
+
+    report = check_permissions_needed_for_resource_migration(source, destination, discovery, None)
+
+    assert {(item.action, item.resource) for item in report.missing} == expected_missing
+    assert all(
+        item.profile == "source" and item.workspace_id == "source-id" for item in report.missing
+    )
 
 
 @pytest.mark.parametrize("kind", ["product", "result"])
