@@ -1,4 +1,4 @@
-"""Versioned compact models for Asset Service discovery."""
+"""Versioned compact models for Asset Service discovery and reconciliation."""
 
 from typing import Dict, Literal, Optional, Tuple
 
@@ -8,6 +8,9 @@ from slcli.migration.schema import VersionedModel
 
 AssetDecision = Literal["include", "exclude"]
 UnmappedFileLinkCause = Literal["workspace-not-selected", "source-file-missing"]
+ReconciliationDecision = Literal[
+    "create", "skipped", "recreate", "resume-merge", "accepted-existing", "conflict"
+]
 
 
 class _Persisted(BaseModel):
@@ -91,3 +94,16 @@ class AssetDiscovery(_Persisted, VersionedModel):
 
     assets: Tuple[DiscoveredAsset, ...] = ()
     out_of_scope_count: int = 0
+
+
+class AssetReconciliation(_Persisted):
+    """How a planned asset reconciles with the existing destination asset, if any."""
+
+    source_id: str
+    decision: ReconciliationDecision
+    destination_id: Optional[str] = None
+    """The matching destination asset, or None when there is no single match."""
+    reason: Optional[str] = None
+    """Why the asset is a conflict."""
+    expected_workspace: Optional[str] = None
+    """The mapped workspace of an accepted asset that is in a different workspace."""
