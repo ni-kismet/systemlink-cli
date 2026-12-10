@@ -408,3 +408,25 @@ def test_report_permission_findings_prints_warning_if_none_missing_but_flag_set_
         "and explicit workspace mappings were not provided; inaccessible workspaces "
         "will be silently omitted from migration."
     )
+
+
+@pytest.mark.parametrize("continue_anyway", [True, False])
+def test_workspace_omission_warning_after_missing_permissions(
+    monkeypatch: pytest.MonkeyPatch, continue_anyway: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    report = MigrationPermissionReport(
+        missing=(PermissionRequirement("source", "https://one", "Lab", "id-1", "file:Query"),),
+        might_silently_omit_workspaces=True,
+    )
+    monkeypatch.setattr(authorization_report, "is_interactive_environment", lambda: True)
+    monkeypatch.setattr(click, "confirm", lambda *args, **kwargs: continue_anyway)
+
+    if continue_anyway:
+        _report_permission_findings(report)
+    else:
+        with pytest.raises(click.ClickException, match="required permissions are missing"):
+            _report_permission_findings(report)
+
+    captured = capsys.readouterr()
+    assert "file:Query" in captured.err
+    assert ("inaccessible workspaces" in captured.out) == continue_anyway

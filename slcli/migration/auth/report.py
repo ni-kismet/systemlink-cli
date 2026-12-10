@@ -41,9 +41,8 @@ def _report_permission_findings(report: MigrationPermissionReport) -> None:
                 "Migration stopped because required permissions are missing."
             )
         _logger.warning("Continuing despite missing permissions.")
-        return
-
-    _logger.info("All required permissions are present.")
+    else:
+        _logger.info("All required permissions are present.")
 
     if report.might_silently_omit_workspaces:
         warning_message = (
