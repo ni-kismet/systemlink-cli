@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.13.2 (2026-12-10)
+
+### Other Changes
+
+- Simplify generated webapp bulk-edit browser tests to cover the core edit-and-save workflow. (webapp-bulk-edit-smoke)
+
+
 ## v3.13.1 (2026-12-10)
 
 ### Bug Fixes
