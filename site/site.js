@@ -1,0 +1,131 @@
+(function () {
+  // ── Theme toggle ──
+  var root = document.documentElement;
+  var saved = null;
+  try { saved = localStorage.getItem('slcli-theme'); } catch (_) {}
+  if (saved === 'light' || saved === 'dark') {
+    root.dataset.theme = saved;
+  }
+
+  function syncThemeButtons() {
+    var isLight = root.dataset.theme === 'light';
+    document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', String(isLight));
+      btn.setAttribute('aria-label', isLight ? 'Switch to dark theme' : 'Switch to light theme');
+    });
+  }
+  syncThemeButtons();
+
+  document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var next = root.dataset.theme === 'light' ? 'dark' : 'light';
+      root.dataset.theme = next;
+      try { localStorage.setItem('slcli-theme', next); } catch (_) {}
+      syncThemeButtons();
+    });
+  });
+
+  // ── Copy to clipboard ──
+  function copyText(text, btn) {
+    if (!navigator.clipboard) return;
+    navigator.clipboard.writeText(text).then(function () {
+      var orig = btn.textContent;
+      btn.textContent = 'Copied';
+      btn.classList.add('copied');
+      setTimeout(function () {
+        btn.textContent = orig;
+        btn.classList.remove('copied');
+      }, 1600);
+    });
+  }
+
+  document.querySelectorAll('[data-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      copyText(btn.getAttribute('data-copy') || '', btn);
+    });
+  });
+
+  document.querySelectorAll('.docs-content pre, .code-block pre').forEach(function (pre) {
+    if (pre.parentElement && pre.parentElement.classList.contains('code-wrap')) return;
+    var wrap = document.createElement('div');
+    wrap.className = 'code-wrap';
+    pre.parentNode.insertBefore(wrap, pre);
+    wrap.appendChild(pre);
+
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy-btn';
+    btn.textContent = 'Copy';
+    btn.setAttribute('aria-label', 'Copy code to clipboard');
+    btn.addEventListener('click', function () {
+      var code = pre.querySelector('code');
+      copyText((code ? code.textContent : pre.textContent).trim(), btn);
+    });
+    wrap.appendChild(btn);
+  });
+
+  // ── Accessible install tabs ──
+  var tabBtns = Array.prototype.slice.call(document.querySelectorAll('.install-tab-btn'));
+  if (tabBtns.length) {
+    function activateTab(btn) {
+      var tab = btn.dataset.tab;
+      tabBtns.forEach(function (b) {
+        var active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+        b.tabIndex = active ? 0 : -1;
+      });
+      document.querySelectorAll('.install-tab-pane').forEach(function (p) {
+        p.classList.toggle('active', p.dataset.pane === tab);
+      });
+    }
+
+    tabBtns.forEach(function (btn, idx) {
+      btn.addEventListener('click', function () { activateTab(btn); });
+      btn.addEventListener('keydown', function (e) {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        e.preventDefault();
+        var next = (idx + (e.key === 'ArrowRight' ? 1 : -1) + tabBtns.length) % tabBtns.length;
+        activateTab(tabBtns[next]);
+        tabBtns[next].focus();
+      });
+    });
+  }
+
+  // ── Live command filter (commands.html) ──
+  var filterInput = document.querySelector('[data-cmd-filter]');
+  if (filterInput) {
+    var emptyMsg = document.querySelector('[data-cmd-empty]');
+    function applyFilter() {
+      var q = filterInput.value.trim().toLowerCase();
+      var visibleCards = 0;
+
+      document.querySelectorAll('.cmd-group').forEach(function (card) {
+        var match = !q || card.textContent.toLowerCase().indexOf(q) !== -1;
+        card.hidden = !match;
+        if (match) visibleCards++;
+      });
+
+      document.querySelectorAll('.sidebar-group[data-cmd-group]').forEach(function (group) {
+        var any = false;
+        group.querySelectorAll('.sidebar-link').forEach(function (link) {
+          var match = !q || link.textContent.toLowerCase().indexOf(q) !== -1;
+          link.hidden = !match;
+          if (match) any = true;
+        });
+        group.hidden = !any;
+      });
+
+      if (emptyMsg) emptyMsg.hidden = visibleCards > 0;
+    }
+
+    filterInput.addEventListener('input', applyFilter);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === '/' && document.activeElement !== filterInput &&
+          !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+        e.preventDefault();
+        filterInput.focus();
+      }
+    });
+  }
+})();
