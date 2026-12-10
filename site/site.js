@@ -26,15 +26,22 @@
   });
 
   // ── Copy to clipboard ──
+  var copyFeedback = new WeakMap();
   function copyText(text, btn) {
     if (!navigator.clipboard) return;
     navigator.clipboard.writeText(text).then(function () {
-      var orig = btn.textContent;
+      var state = copyFeedback.get(btn);
+      if (!state) {
+        state = { label: btn.textContent };
+        copyFeedback.set(btn, state);
+      }
+      clearTimeout(state.timer);
       btn.textContent = 'Copied';
       btn.classList.add('copied');
-      setTimeout(function () {
-        btn.textContent = orig;
+      state.timer = setTimeout(function () {
+        btn.textContent = state.label;
         btn.classList.remove('copied');
+        copyFeedback.delete(btn);
       }, 1600);
     });
   }
