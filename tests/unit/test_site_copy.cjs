@@ -19,6 +19,7 @@ function setup(clipboard) {
   });
   const install = makeButton('Copy install');
   const generated = makeButton('');
+  let status;
   const parent = { classList: { contains() { return false; } }, insertBefore() {} };
   const pre = {
     parentElement: parent,
@@ -28,6 +29,7 @@ function setup(clipboard) {
   };
   const document = {
     documentElement: { dataset: {} },
+    body: { appendChild(element) { status = element; } },
     querySelector() { return null; },
     querySelectorAll(selector) {
       if (selector === '[data-copy]') return [install];
@@ -35,7 +37,12 @@ function setup(clipboard) {
       return [];
     },
     createElement(tag) {
-      return tag === 'button' ? generated : { appendChild() {} };
+      return tag === 'button' ? generated : {
+        textContent: '',
+        attributes: {},
+        appendChild() {},
+        setAttribute(name, value) { this.attributes[name] = value; },
+      };
     },
   };
   const advance = (ms) => {
@@ -61,7 +68,7 @@ function setup(clipboard) {
     },
     clearTimeout(id) { timers.delete(id); },
   });
-  return { install, generated, advance, alerts, errors };
+  return { install, generated, advance, alerts, errors, status };
 }
 
 test('repeated copies restore each button label after the last click', async () => {
@@ -77,6 +84,18 @@ test('repeated copies restore each button label after the last click', async () 
   advance(800);
   assert.equal(install.textContent, 'Copy install');
   assert.equal(generated.textContent, 'Copy');
+});
+
+test('both copy buttons provide successful copy feedback in a live status region', async () => {
+  const { install, generated, status } = setup({ writeText: async () => {} });
+  assert.equal(status.attributes.role, 'status');
+  assert.equal(status.attributes['aria-live'], 'polite');
+  for (const button of [install, generated, generated]) {
+    button.click();
+    assert.equal(status.textContent, '');
+    await new Promise(setImmediate);
+    assert.equal(status.textContent, 'Copied to clipboard.');
+  }
 });
 
 test('missing or rejected clipboard access reports failure and permits recovery', async () => {
@@ -101,6 +120,7 @@ test('missing or rejected clipboard access reports failure and permits recovery'
   fixture.generated.click();
   await new Promise(setImmediate);
   assert.match(fixture.alerts[0], /Copy failed.*manually/);
+  assert.equal(fixture.status.textContent, '');
   assert.equal(fixture.errors.length, 1);
   assert.equal(fixture.generated.textContent, 'Copy');
   fixture.advance(1600);
@@ -127,6 +147,7 @@ test('an older copy result does not override newer feedback', async () => {
   pending[0].resolve();
   await new Promise(setImmediate);
   assert.equal(fixture.install.textContent, 'Copy install');
+  assert.equal(fixture.status.textContent, '');
 
   fixture.install.click();
   fixture.install.click();
@@ -150,6 +171,8 @@ test('command filtering works without a global character shortcut', () => {
   const cards = [{ textContent: 'Asset commands' }, { textContent: 'System commands' }];
   const document = {
     documentElement: { dataset: {} },
+    body: { appendChild() {} },
+    createElement() { return { setAttribute() {} }; },
     querySelector(selector) { return selector === '[data-cmd-filter]' ? filter : null; },
     querySelectorAll(selector) { return selector === '.cmd-group' ? cards : []; },
     addEventListener(event) { documentEvents.push(event); },

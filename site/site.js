@@ -27,7 +27,15 @@
 
   // ── Copy to clipboard ──
   var copyFeedback = new WeakMap();
+  var copyStatus = document.createElement('div');
+  copyStatus.className = 'visually-hidden';
+  copyStatus.setAttribute('role', 'status');
+  copyStatus.setAttribute('aria-live', 'polite');
+  copyStatus.setAttribute('aria-atomic', 'true');
+  document.body.appendChild(copyStatus);
+
   async function copyText(text, btn) {
+    copyStatus.textContent = '';
     var state = copyFeedback.get(btn);
     if (!state) {
       state = { label: btn.textContent, request: 0 };
@@ -41,6 +49,7 @@
       if (copyFeedback.get(btn) !== state || state.request !== request) return;
       btn.textContent = 'Copied';
       btn.classList.add('copied');
+      copyStatus.textContent = 'Copied to clipboard.';
       state.timer = setTimeout(function () {
         btn.textContent = state.label;
         btn.classList.remove('copied');

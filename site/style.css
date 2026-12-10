@@ -34,11 +34,11 @@
   --nav-bg:       rgba(255, 255, 255, .9);
   --border:       #d8dee4;
   --border-light: #bac3cd;
-  --accent:       #008a3e;
-  --accent-hover: #007333;
-  --accent-soft:  rgba(0, 138, 62, .08);
-  --accent-border:rgba(0, 138, 62, .28);
-  --accent-glow:  rgba(0, 138, 62, .16);
+  --accent:       #007333;
+  --accent-hover: #005d29;
+  --accent-soft:  rgba(0, 115, 51, .08);
+  --accent-border:rgba(0, 115, 51, .28);
+  --accent-glow:  rgba(0, 115, 51, .16);
   --text:         #111827;
   --text-muted:   #4b5563;
   --text-faint:   #6b7280;
@@ -47,6 +47,17 @@
 
 /* ─── RESET ─── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 html { scroll-behavior: smooth; }
 body {
   font-family: var(--font-sans);
