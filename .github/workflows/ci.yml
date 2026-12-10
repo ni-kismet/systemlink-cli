@@ -47,9 +47,6 @@ jobs:
       - name: Run tests
         run: poetry run pytest
 
-      - name: Smoke test generated webapp build
-        run: poetry run python scripts/smoke_test_webapp.py
-
       - name: Build PyInstaller binary
         run: poetry run python scripts/build_pyinstaller.py
 

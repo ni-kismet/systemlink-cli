@@ -1,0 +1,105 @@
+@use '@ni/nimble-angular/styles/tokens' as *;
+
+:host {
+  display: block;
+  height: 100%;
+}
+.master-detail__workspace {
+  display: grid;
+  grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
+  gap: $ni-nimble-large-padding;
+  flex: 1;
+  min-height: 0;
+}
+
+.master-detail__master {
+  display: flex;
+  flex-direction: column;
+  gap: $ni-nimble-medium-padding;
+  min-height: 0;
+  padding-right: $ni-nimble-large-padding;
+  border-right: 1px solid var(--app-divider);
+}
+
+.master-detail__list {
+  flex: 1;
+  min-height: 0;
+}
+
+.master-detail__detail {
+  display: flex;
+  flex-direction: column;
+  gap: $ni-nimble-large-padding;
+}
+
+.master-detail__detail-header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: $ni-nimble-medium-padding;
+}
+
+.master-detail__detail-header h3,
+.master-detail__detail-header p {
+  margin: 0;
+}
+
+.master-detail__detail-header p,
+.master-detail__detail-grid span {
+  color: var(--app-muted);
+}
+
+.master-detail__detail-grid,
+.master-detail__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $ni-nimble-medium-padding $ni-nimble-large-padding;
+}
+
+.master-detail__detail-grid div,
+.master-detail__facts div {
+  padding-top: $ni-nimble-medium-padding;
+  border-top: 1px solid var(--app-divider);
+}
+
+.master-detail__detail-grid span,
+.master-detail__facts dt {
+  display: block;
+  margin-bottom: $ni-nimble-small-padding;
+  font-size: $ni-nimble-subtitle-font-size;
+  text-transform: uppercase;
+}
+
+.master-detail__facts {
+  margin: 0;
+}
+
+.master-detail__facts dd {
+  margin: 0;
+}
+
+.master-detail__edit-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $ni-nimble-medium-padding;
+}
+
+@media (max-width: 960px) {
+  .master-detail__workspace,
+  .master-detail__detail-grid,
+  .master-detail__facts,
+  .master-detail__edit-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .master-detail__master {
+    padding-right: 0;
+    padding-bottom: $ni-nimble-large-padding;
+    border-right: 0;
+    border-bottom: 1px solid var(--app-divider);
+  }
+
+  .master-detail__detail-header {
+    flex-direction: column;
+  }
+}
