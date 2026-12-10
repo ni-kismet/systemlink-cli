@@ -4,8 +4,10 @@ const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
 
-test('repeated copies restore each button label after the last click', async () => {
+function setup(clipboard) {
   const timers = new Map();
+  const alerts = [];
+  const errors = [];
   let now = 0;
   let nextTimer = 0;
   const makeButton = (label) => ({
@@ -48,8 +50,10 @@ test('repeated copies restore each button label after the last click', async () 
   const source = fs.readFileSync(path.join(__dirname, '../../site/site.js'), 'utf8');
   vm.runInNewContext(source, {
     document,
-    navigator: { clipboard: { writeText: async () => {} } },
+    navigator: { clipboard },
     localStorage: { getItem() { return null; } },
+    window: { alert(message) { alerts.push(message); } },
+    console: { error(...args) { errors.push(args); } },
     setTimeout(callback, delay) {
       const id = ++nextTimer;
       timers.set(id, { callback, at: now + delay });
@@ -57,16 +61,107 @@ test('repeated copies restore each button label after the last click', async () 
     },
     clearTimeout(id) { timers.delete(id); },
   });
+  return { install, generated, advance, alerts, errors };
+}
 
+test('repeated copies restore each button label after the last click', async () => {
+  const { install, generated, advance } = setup({ writeText: async () => {} });
   for (const button of [install, generated]) button.click();
-  await Promise.resolve();
+  await new Promise(setImmediate);
   advance(800);
   for (const button of [install, generated]) button.click();
-  await Promise.resolve();
+  await new Promise(setImmediate);
   advance(800);
   assert.equal(install.textContent, 'Copied');
   assert.equal(generated.textContent, 'Copied');
   advance(800);
   assert.equal(install.textContent, 'Copy install');
   assert.equal(generated.textContent, 'Copy');
+});
+
+test('missing or rejected clipboard access reports failure and permits recovery', async () => {
+  const missing = setup(undefined);
+  for (const button of [missing.install, missing.generated]) button.click();
+  assert.equal(missing.alerts.length, 2);
+  assert.ok(missing.alerts.every((message) => /Copy failed.*manually/.test(message)));
+  assert.equal(missing.errors.length, 2);
+  assert.equal(missing.install.textContent, 'Copy install');
+  assert.equal(missing.generated.textContent, 'Copy');
+
+  let reject = false;
+  const fixture = setup({
+    writeText: async () => {
+      if (reject) throw new Error('Permission denied');
+    },
+  });
+  fixture.generated.click();
+  await new Promise(setImmediate);
+  assert.equal(fixture.generated.textContent, 'Copied');
+  reject = true;
+  fixture.generated.click();
+  await new Promise(setImmediate);
+  assert.match(fixture.alerts[0], /Copy failed.*manually/);
+  assert.equal(fixture.errors.length, 1);
+  assert.equal(fixture.generated.textContent, 'Copy');
+  fixture.advance(1600);
+  assert.equal(fixture.generated.textContent, 'Copy');
+  reject = false;
+  fixture.generated.click();
+  await new Promise(setImmediate);
+  assert.equal(fixture.generated.textContent, 'Copied');
+  fixture.advance(1600);
+  assert.equal(fixture.generated.textContent, 'Copy');
+});
+
+test('an older copy result does not override newer feedback', async () => {
+  const pending = [];
+  const fixture = setup({
+    writeText: () => new Promise((resolve, reject) => pending.push({ resolve, reject })),
+  });
+  fixture.install.click();
+  fixture.install.click();
+  pending[1].reject(new Error('Permission denied'));
+  await new Promise(setImmediate);
+  assert.equal(fixture.install.textContent, 'Copy install');
+  assert.equal(fixture.alerts.length, 1);
+  pending[0].resolve();
+  await new Promise(setImmediate);
+  assert.equal(fixture.install.textContent, 'Copy install');
+
+  fixture.install.click();
+  fixture.install.click();
+  pending[3].resolve();
+  await new Promise(setImmediate);
+  assert.equal(fixture.install.textContent, 'Copied');
+  pending[2].reject(new Error('Permission denied'));
+  await new Promise(setImmediate);
+  assert.equal(fixture.install.textContent, 'Copied');
+  assert.equal(fixture.alerts.length, 2);
+  fixture.advance(1600);
+  assert.equal(fixture.install.textContent, 'Copy install');
+});
+
+test('command filtering works without a global character shortcut', () => {
+  const documentEvents = [];
+  const filter = {
+    value: 'asset',
+    addEventListener(event, listener) { if (event === 'input') this.input = listener; },
+  };
+  const cards = [{ textContent: 'Asset commands' }, { textContent: 'System commands' }];
+  const document = {
+    documentElement: { dataset: {} },
+    querySelector(selector) { return selector === '[data-cmd-filter]' ? filter : null; },
+    querySelectorAll(selector) { return selector === '.cmd-group' ? cards : []; },
+    addEventListener(event) { documentEvents.push(event); },
+  };
+  const source = fs.readFileSync(path.join(__dirname, '../../site/site.js'), 'utf8');
+  vm.runInNewContext(source, {
+    document,
+    localStorage: { getItem() { return null; } },
+  });
+  filter.input();
+  assert.deepEqual(cards.map((card) => card.hidden), [false, true]);
+  assert.ok(!documentEvents.includes('keydown'));
+  const commands = fs.readFileSync(path.join(__dirname, '../../site/commands.html'), 'utf8');
+  assert.ok(!commands.includes('Filter commands… (/)'));
 });

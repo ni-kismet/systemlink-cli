@@ -27,15 +27,18 @@
 
   // ── Copy to clipboard ──
   var copyFeedback = new WeakMap();
-  function copyText(text, btn) {
-    if (!navigator.clipboard) return;
-    navigator.clipboard.writeText(text).then(function () {
-      var state = copyFeedback.get(btn);
-      if (!state) {
-        state = { label: btn.textContent };
-        copyFeedback.set(btn, state);
-      }
-      clearTimeout(state.timer);
+  async function copyText(text, btn) {
+    var state = copyFeedback.get(btn);
+    if (!state) {
+      state = { label: btn.textContent, request: 0 };
+      copyFeedback.set(btn, state);
+    }
+    clearTimeout(state.timer);
+    var request = ++state.request;
+    try {
+      if (!navigator.clipboard) throw new Error('Clipboard API is unavailable');
+      await navigator.clipboard.writeText(text);
+      if (copyFeedback.get(btn) !== state || state.request !== request) return;
       btn.textContent = 'Copied';
       btn.classList.add('copied');
       state.timer = setTimeout(function () {
@@ -43,7 +46,15 @@
         btn.classList.remove('copied');
         copyFeedback.delete(btn);
       }, 1600);
-    });
+    } catch (error) {
+      if (copyFeedback.get(btn) === state && state.request === request) {
+        btn.textContent = state.label;
+        btn.classList.remove('copied');
+        copyFeedback.delete(btn);
+      }
+      console.error('Unable to copy to clipboard:', error);
+      window.alert('Copy failed. Please select and copy the text manually.');
+    }
   }
 
   document.querySelectorAll('[data-copy]').forEach(function (btn) {
@@ -127,12 +138,5 @@
     }
 
     filterInput.addEventListener('input', applyFilter);
-    document.addEventListener('keydown', function (e) {
-      if (e.key === '/' && document.activeElement !== filterInput &&
-          !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
-        e.preventDefault();
-        filterInput.focus();
-      }
-    });
   }
 })();
