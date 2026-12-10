@@ -234,15 +234,21 @@ scoop install slcli</code></pre>
           </div>
         </div>
         <div class="install-tab-pane" role="tabpanel" id="pane-binary" aria-labelledby="tab-binary" data-pane="binary">
-          <p class="install-note">No Python or package manager required.</p>
+          <p class="install-note">No Python or package manager required. These commands are for a fresh standalone installation.</p>
           <div class="code-block">
             <pre><code># macOS
 curl -fsSL https://github.com/ni-kismet/systemlink-cli/releases/latest/download/slcli-macos.tar.gz | tar xz
-sudo mv slcli/slcli /usr/local/bin/
+sudo mkdir -p /usr/local/lib /usr/local/bin
+sudo mkdir /usr/local/lib/slcli &amp;&amp; \
+  sudo cp -R slcli/. /usr/local/lib/slcli/ &amp;&amp; \
+  sudo ln -s /usr/local/lib/slcli/slcli /usr/local/bin/slcli
 
 # Linux
 curl -fsSL https://github.com/ni-kismet/systemlink-cli/releases/latest/download/slcli-linux.tar.gz | tar xz
-sudo mv slcli/slcli /usr/local/bin/</code></pre>
+sudo mkdir -p /usr/local/lib /usr/local/bin
+sudo mkdir /usr/local/lib/slcli &amp;&amp; \
+  sudo cp -R slcli/. /usr/local/lib/slcli/ &amp;&amp; \
+  sudo ln -s /usr/local/lib/slcli/slcli /usr/local/bin/slcli</code></pre>
           </div>
         </div>
       </div>
