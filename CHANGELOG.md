@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.13.0 (2026-12-10)
+
+### Features
+
+- Provide one batteries-included example app per framework, removing the template-type option. Add React support with Vite or Vite+ and update Angular to match, with table/detail examples, charts, comments, Master Detail, and shared bulk edit, plus Playwright browser tests. Remove the Assets page. Update SBOM tooling to remove vulnerable dependencies and clarify install-script warnings. (react-webapp-toolchains)
+
+
 ## v3.12.3 (2026-12-09)
 
 ### Bug Fixes
