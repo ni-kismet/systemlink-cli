@@ -7,8 +7,8 @@ import click
 from prefect import flow
 from pydantic import ConfigDict
 
-from slcli.migration.authorization import check_permissions_needed_for_user_migration
-from slcli.migration.authorization_report import report_permission_findings
+from slcli.migration.auth.report import report_missing_permissions_and_prompt_to_continue
+from slcli.migration.auth.requirements import check_permissions_needed_for_user_migration
 from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.files.models import FileTransfer
 from slcli.migration.files.transfer_task import transfer_files_task
@@ -119,9 +119,11 @@ def _verify_user_migration_permissions(
     profile: str, selected_users: UserMigrationSelections
 ) -> None:
     if selected_users.users:
-        destination = resolve_migration_connection(profile)
-        report = check_permissions_needed_for_user_migration(destination, selected_users)
-        report_permission_findings(report, "user")
+        report_missing_permissions_and_prompt_to_continue(
+            lambda: check_permissions_needed_for_user_migration(
+                resolve_migration_connection(profile), selected_users
+            )
+        )
 
 
 def join(label: str, future: Any) -> Any:

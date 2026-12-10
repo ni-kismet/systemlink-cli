@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 import click
 import pytest
 
-from slcli.migration.authorization_report import MigrationPermissionReport, PermissionRequirement
+from slcli.migration.auth.report import MigrationPermissionReport, PermissionRequirement
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.files.models import FileDiscovery, FileTransfer
 from slcli.migration.flows.migrate import migrate_flow as migration_flow
@@ -133,7 +133,7 @@ def test_missing_selected_user_permission_stops_after_workspace_synchronization(
         lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
     )
     monkeypatch.setattr(
-        "slcli.migration.flows.migrate.check_user_migration_permissions",
+        "slcli.migration.flows.migrate.check_permissions_needed_for_user_migration",
         lambda *_args: MigrationPermissionReport(missing=(missing,)),
     )
     synchronize = MagicMock(return_value=make_mapping())
@@ -203,7 +203,9 @@ def test_resume_after_missing_user_permissions_reuses_workspaces_and_review(
             MigrationPermissionReport(),
         ]
     )
-    monkeypatch.setattr("slcli.migration.flows.migrate.check_user_migration_permissions", check)
+    monkeypatch.setattr(
+        "slcli.migration.flows.migrate.check_permissions_needed_for_user_migration", check
+    )
     file_future = MagicMock()
     file_future.result.return_value = FileTransfer()
     test_future = MagicMock()
@@ -315,7 +317,7 @@ def test_flow_resume_after_resource_failure_keeps_user_review(
         lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
     )
     monkeypatch.setattr(
-        "slcli.migration.flows.migrate.check_user_migration_permissions",
+        "slcli.migration.flows.migrate.check_permissions_needed_for_user_migration",
         lambda *_args: MigrationPermissionReport(),
     )
     discovery = MigrationDiscovery(

@@ -5,12 +5,14 @@ from unittest.mock import MagicMock
 import click
 import pytest
 
-from slcli.migration.authorization_report import (
+from slcli.migration.auth import report as authorization_report
+from slcli.migration.auth.report import (
     MigrationPermissionReport,
     PermissionRequirement,
     _build_missing_permissions_message,
     _group_missing_permissions,
-    report_permission_findings,
+    _report_permission_findings,
+    report_missing_permissions_and_prompt_to_continue,
 )
 
 
@@ -187,7 +189,7 @@ def test_build_missing_permission_message_formats_table_correctly() -> None:
 
     message = _build_missing_permissions_message(report)
     assert message == (
-        "Cannot proceed with migration because the following permissions are required but missing:\n"
+        "The following permissions are required but missing:\n"
         "\n"
         "    WORKSPACE SCOPES  RESOURCE  ACTIONS\n"
         "    ----------------  --------  -------\n"
@@ -201,6 +203,26 @@ def test_build_missing_permission_message_formats_table_correctly() -> None:
         "    *                 *         file:Upload\n"
         "    QA                *         file:Query"
     )
+
+
+def test_build_missing_permission_message_strips_system_url_credentials() -> None:
+    report = MigrationPermissionReport(
+        missing=(
+            PermissionRequirement(
+                "source",
+                "https://username:password@example.com",
+                "Lab",
+                "lab-id",
+                "file:Query",
+            ),
+        )
+    )
+
+    message = _build_missing_permissions_message(report)
+
+    assert 'On "source" (https://example.com)' in message
+    assert "username" not in message
+    assert "password" not in message
 
 
 def test_build_missing_permissions_message_wraps_scopes_and_actions_columns() -> None:
@@ -225,7 +247,7 @@ def test_build_missing_permissions_message_wraps_scopes_and_actions_columns() ->
     )
 
     assert _build_missing_permissions_message(report) == (
-        "Cannot proceed with migration because the following permissions are required but missing:\n"
+        "The following permissions are required but missing:\n"
         "\n"
         "    WORKSPACE SCOPES                    RESOURCE  ACTIONS\n"
         "    ----------------------------------  --------  -------\n"
@@ -249,7 +271,7 @@ def test_build_missing_permissions_message_sorts_global_scope_first_and_formats_
     )
 
     assert _build_missing_permissions_message(report) == (
-        "Cannot proceed with migration because the following permissions are required but missing:\n"
+        "The following permissions are required but missing:\n"
         "\n"
         "    WORKSPACE SCOPES  RESOURCE  ACTIONS\n"
         "    ----------------  --------  -------\n"
@@ -271,9 +293,105 @@ def test_report_permission_findings_throws_and_prints_to_console(
     monkeypatch.setattr(click, "echo", echo)
 
     with pytest.raises(click.ClickException, match="required permissions are missing"):
-        report_permission_findings(report, "plan")
+        _report_permission_findings(report)
 
     echo.assert_called_once_with(message, err=True)
+
+
+@pytest.mark.parametrize("continue_anyway", [True, False])
+def test_missing_permissions_prompt_before_continuing(
+    monkeypatch: pytest.MonkeyPatch, continue_anyway: bool, capsys: pytest.CaptureFixture[str]
+) -> None:
+    report = MigrationPermissionReport(
+        missing=(PermissionRequirement("source", "https://one", "Lab", "id-1", "file:Query"),)
+    )
+    monkeypatch.setattr(authorization_report, "is_interactive_environment", lambda: True)
+    confirm = MagicMock(return_value=continue_anyway)
+    monkeypatch.setattr(click, "confirm", confirm)
+
+    if continue_anyway:
+        _report_permission_findings(report)
+    else:
+        with pytest.raises(click.ClickException, match="required permissions are missing"):
+            _report_permission_findings(report)
+
+    assert "file:Query" in capsys.readouterr().err
+    confirm.assert_called_once_with("Continue migration anyway?", default=False)
+
+
+@pytest.mark.parametrize("continue_anyway", [True, False])
+def test_failed_permission_check_prompts_before_continuing(
+    monkeypatch: pytest.MonkeyPatch,
+    continue_anyway: bool,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    error = RuntimeError("authorization service unavailable")
+    check = MagicMock(side_effect=error)
+    monkeypatch.setattr(authorization_report, "is_interactive_environment", lambda: True)
+    confirm = MagicMock(return_value=continue_anyway)
+    monkeypatch.setattr(click, "confirm", confirm)
+
+    if continue_anyway:
+        report_missing_permissions_and_prompt_to_continue(check)
+    else:
+        with pytest.raises(RuntimeError, match="authorization service unavailable") as raised:
+            report_missing_permissions_and_prompt_to_continue(check)
+        assert raised.value is error
+
+    assert f"An error occurred while checking permissions: {error}" in capsys.readouterr().err
+    confirm.assert_called_once_with("Continue migration anyway?", default=False)
+
+
+def test_failed_permission_check_without_terminal_does_not_prompt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    error = RuntimeError("authorization service unavailable")
+    monkeypatch.setattr(authorization_report, "is_interactive_environment", lambda: False)
+    confirm = MagicMock()
+    monkeypatch.setattr(click, "confirm", confirm)
+
+    with pytest.raises(RuntimeError, match="authorization service unavailable") as raised:
+        report_missing_permissions_and_prompt_to_continue(MagicMock(side_effect=error))
+
+    assert raised.value is error
+    confirm.assert_not_called()
+
+
+def test_missing_permissions_without_terminal_does_not_prompt(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    report = MigrationPermissionReport(
+        missing=(PermissionRequirement("source", "https://one", "Lab", "id-1", "file:Query"),)
+    )
+    monkeypatch.setattr(authorization_report, "is_interactive_environment", lambda: False)
+    confirm = MagicMock()
+    monkeypatch.setattr(click, "confirm", confirm)
+
+    with pytest.raises(click.ClickException, match="required permissions are missing"):
+        report_missing_permissions_and_prompt_to_continue(lambda: report)
+
+    confirm.assert_not_called()
+
+
+def test_cancelled_permission_check_is_not_bypassed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(authorization_report, "is_interactive_environment", lambda: True)
+    confirm = MagicMock(return_value=True)
+    monkeypatch.setattr(click, "confirm", confirm)
+
+    with pytest.raises(click.Abort):
+        report_missing_permissions_and_prompt_to_continue(MagicMock(side_effect=click.Abort()))
+
+    confirm.assert_not_called()
+
+
+def test_successful_permission_check_does_not_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(authorization_report, "is_interactive_environment", lambda: True)
+    confirm = MagicMock()
+    monkeypatch.setattr(click, "confirm", confirm)
+
+    report_missing_permissions_and_prompt_to_continue(lambda: MigrationPermissionReport())
+
+    confirm.assert_not_called()
 
 
 def test_report_permission_findings_prints_warning_if_none_missing_but_flag_set_in_report(
@@ -283,7 +401,7 @@ def test_report_permission_findings_prints_warning_if_none_missing_but_flag_set_
     echo = MagicMock()
     monkeypatch.setattr(click, "echo", echo)
 
-    report_permission_findings(report, "")
+    _report_permission_findings(report)
 
     echo.assert_called_once_with(
         'Warning: the source profile lacks generic ("*") workspace read access, '

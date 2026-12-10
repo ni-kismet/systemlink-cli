@@ -4,8 +4,8 @@ from typing import List, Optional
 
 from prefect import flow
 
-from slcli.migration.authorization import check_permissions_needed_for_discovery
-from slcli.migration.authorization_report import report_permission_findings
+from slcli.migration.auth.report import report_missing_permissions_and_prompt_to_continue
+from slcli.migration.auth.requirements import check_permissions_needed_for_discovery
 from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.state import MigrationDiscovery
@@ -39,19 +39,13 @@ def discover_flow(
     workspaces = discover_workspaces_task(
         migration_id, source_profile, explicit_workspace_selection
     )
-    source = resolve_migration_connection(source_profile)
-    report = check_permissions_needed_for_discovery(
-        source, workspaces, explicit_workspace_selection
+    report_missing_permissions_and_prompt_to_continue(
+        lambda: check_permissions_needed_for_discovery(
+            resolve_migration_connection(source_profile), workspaces, explicit_workspace_selection
+        )
     )
-    report_permission_findings(report, "discovery")
     return MigrationDiscovery(
         workspaces=workspaces,
         files=discover_files_task(migration_id, source_profile, destination_profile, workspaces),
         test_monitor=discover_test_monitor_task(migration_id, source_profile, workspaces),
     )
-
-
-def _verify_source_permissions(profile: str, mappings: dict[str, str] | None) -> None:
-    source = resolve_migration_connection(profile)
-    report = check_permissions_needed_for_discovery(source, mappings)
-    report_permission_findings(report, "discovery")

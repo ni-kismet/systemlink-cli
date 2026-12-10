@@ -1,53 +1,66 @@
 """Authorization requirements and CLI reporting for migration preflight."""
 
 import logging
-from dataclasses import dataclass
 from textwrap import fill, indent
-from typing import Dict, FrozenSet, List, Set, Tuple
+from typing import Callable, Dict, FrozenSet, List, Set, Tuple
 
 import click
 from tabulate import tabulate
 
+from slcli.cli_utils import is_interactive_environment
+from slcli.migration.auth.models import MigrationPermissionReport, PermissionRequirement
+
 _logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True)
-class PermissionRequirement:
-    """A required action and resource; ``*`` is all workspaces."""
-
-    profile: str
-    system: str
-    workspace: str
-    workspace_id: str
-    action: str
-    resource: str = "*"
-
-
-@dataclass(frozen=True)
-class MigrationPermissionReport:
-    """Permission findings and workspace-listing limitations for one migration."""
-
-    missing: Tuple[PermissionRequirement, ...] = ()
-    might_silently_omit_workspaces: bool = False
+def report_missing_permissions_and_prompt_to_continue(
+    check: Callable[[], MigrationPermissionReport],
+) -> None:
+    """Run a preflight check, allowing interactive continuation if it fails."""
+    try:
+        report = check()
+    except click.Abort:
+        raise
+    except Exception as exc:
+        click.echo(f"An error occurred while checking permissions: {exc}", err=True)
+        if not is_interactive_environment() or not _confirm_continue():
+            raise
+        _logger.exception("Continuing after the authorization check failed.")
+        return
+    _report_permission_findings(report)
 
 
-def report_permission_findings(report: MigrationPermissionReport, stage: str) -> None:
-    """Display authorization findings and stop when required permissions are missing."""
+def _report_permission_findings(report: MigrationPermissionReport) -> None:
+    """Display authorization findings and ask before continuing with missing permissions."""
     if report.missing:
-        click.echo(_build_missing_permissions_message(report), err=True)
-        raise click.ClickException(
-            f"Migration stopped because required permissions are missing "
-            f"from the {stage} authorization check."
-        )
+        formatted_report = _build_missing_permissions_message(report)
+        _logger.warning("Reporting missing permissions:\n%s", formatted_report)
+        click.echo(formatted_report, err=True)
+        if not _confirm_continue():
+            raise click.ClickException(
+                "Migration stopped because required permissions are missing."
+            )
+        _logger.warning("Continuing despite missing permissions.")
+        return
 
-    _logger.info("No missing permissions in the %s check.", stage)
+    _logger.info("All required permissions are present.")
 
     if report.might_silently_omit_workspaces:
-        click.echo(
+        warning_message = (
             'Warning: the source profile lacks generic ("*") workspace read access, '
             "and explicit workspace mappings were not provided; inaccessible workspaces "
-            "will be silently omitted from migration.",
+            "will be silently omitted from migration."
         )
+        _logger.warning(
+            "Reporting warning about potential silent workspace omissions:\n%s", warning_message
+        )
+        click.echo(warning_message)
+
+
+def _confirm_continue() -> bool:
+    return is_interactive_environment() and click.confirm(
+        "Continue migration anyway?", default=False
+    )
 
 
 def _build_missing_permissions_message(report: MigrationPermissionReport) -> str:
@@ -103,7 +116,7 @@ def _build_missing_permissions_message(report: MigrationPermissionReport) -> str
         [len("RESOURCE")] + [len(resource) for _, _, rows in tables for _, resource, _ in rows]
     )
     lines = [
-        "Cannot proceed with migration because the following permissions are required but missing:",
+        "The following permissions are required but missing:",
         "",
         f'    {"WORKSPACE SCOPES":<{scope_width}}  {"RESOURCE":<{resource_width}}  ACTIONS',
         f'    {"-" * scope_width}  {"-" * resource_width}  -------',
@@ -119,7 +132,7 @@ def _build_missing_permissions_message(report: MigrationPermissionReport) -> str
         ]
         if index:
             lines.append("")
-        lines.append(f'On "{profile}" ({system})')
+        lines.append(f'On "{profile}" ({_strip_credentials(system)})')
         lines.append(
             indent(
                 tabulate(
@@ -129,6 +142,14 @@ def _build_missing_permissions_message(report: MigrationPermissionReport) -> str
             )
         )
     return "\n".join(lines)
+
+
+def _strip_credentials(url: str) -> str:
+    from urllib.parse import urlsplit, urlunsplit
+
+    parts = urlsplit(url)
+    display_url = urlunsplit(parts._replace(netloc=parts.netloc.rsplit("@", 1)[-1]))
+    return display_url
 
 
 def _group_missing_permissions(

@@ -14,8 +14,8 @@ from prefect.settings import (
 )
 from pydantic import ValidationError
 
-from slcli.migration.authorization import check_permissions_needed_for_resource_migration
-from slcli.migration.authorization_report import report_permission_findings
+from slcli.migration.auth.report import report_missing_permissions_and_prompt_to_continue
+from slcli.migration.auth.requirements import check_permissions_needed_for_resource_migration
 from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.flows.discover import discover_flow
 from slcli.migration.flows.migrate import MigrationOutcome, migrate_flow
@@ -169,9 +169,11 @@ def _verify_migration_permissions(
     discovery: MigrationDiscovery,
     workspace_mappings: Optional[Dict[str, str]],
 ) -> None:
-    source = resolve_migration_connection(source_profile)
-    destination = resolve_migration_connection(destination_profile)
-    report = check_permissions_needed_for_resource_migration(
-        source, destination, discovery, workspace_mappings
+    report_missing_permissions_and_prompt_to_continue(
+        lambda: check_permissions_needed_for_resource_migration(
+            resolve_migration_connection(source_profile),
+            resolve_migration_connection(destination_profile),
+            discovery,
+            workspace_mappings,
+        )
     )
-    report_permission_findings(report, "plan")

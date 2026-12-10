@@ -1,9 +1,11 @@
 """Tests for discovery permission preflight."""
 
+from typing import Any
+
 import click
 import pytest
 
-from slcli.migration.authorization import check_permissions_needed_for_discovery
+from slcli.migration.auth.requirements import check_permissions_needed_for_discovery
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.workspace_client import Workspace
 from slcli.migration.workspaces import DiscoveredWorkspaces
@@ -77,8 +79,12 @@ def test_check_permissions_needed_for_discovery_reports_missing_permissions_for_
 
     report = check_permissions_needed_for_discovery(source, workspaces, ["Lab", "Other"])
 
-    assert {item.workspace for item in report.missing} == {"Other"}
-    assert len(report.missing) == 4
+    assert {(item.action, item.resource, item.workspace) for item in report.missing} == {
+        ("workspace:Read", "*", "Other"),
+        ("testmonitor:Query", "Product", "Other"),
+        ("testmonitor:Query", "Result", "Other"),
+        ("file:Query", "*", "Other"),
+    }
     assert not report.might_silently_omit_workspaces
 
 
@@ -130,3 +136,49 @@ def test_check_permissions_failure_throws(monkeypatch: pytest.MonkeyPatch, failu
         "invalid-json": "Invalid authorization response",
     }[failure]
     assert detail in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        {"actions": "*", "resource": "*", "workspace": "*"},
+        {"actions": ["*"], "resource": ["*"], "workspace": "*"},
+    ],
+)
+def test_authorization_response_accepts_single_and_multiple_actions_and_resources(
+    monkeypatch: pytest.MonkeyPatch, statement: dict[str, Any]
+) -> None:
+    session = _Session(source_auth_response_payload={"policies": [{"statements": [statement]}]})
+    monkeypatch.setattr(MigrationConnection, "create_session", lambda self, query_paths=(): session)
+    source = MigrationConnection("source", "https://source", {})
+    workspaces = DiscoveredWorkspaces(
+        source={"Lab": Workspace(id="workspace-1", name="Lab")},
+        selected=("Lab",),
+    )
+
+    report = check_permissions_needed_for_discovery(source, workspaces, None)
+
+    assert not report.missing
+    assert not report.might_silently_omit_workspaces
+
+
+@pytest.mark.parametrize(
+    "policy",
+    [
+        {"statements": [{"actions": ["*"], "resource": ["*"]}]},
+        {"statements": [{"action": "*", "resource": "*", "workspace": "*"}]},
+        {"statements": [{"actions": ["*", 1], "resource": "*", "workspace": "*"}]},
+        {"statements": "invalid"},
+    ],
+)
+def test_malformed_nested_authorization_response_is_reported(
+    monkeypatch: pytest.MonkeyPatch, policy: dict[str, Any]
+) -> None:
+    session = _Session(source_auth_response_payload={"policies": [policy]})
+    monkeypatch.setattr(MigrationConnection, "create_session", lambda self, query_paths=(): session)
+    source = MigrationConnection("source", "https://source", {})
+
+    with pytest.raises(
+        click.ClickException, match="Invalid authorization response for profile 'source'"
+    ):
+        check_permissions_needed_for_discovery(source, DiscoveredWorkspaces(), None)

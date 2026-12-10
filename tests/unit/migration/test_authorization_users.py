@@ -2,7 +2,7 @@
 
 import pytest
 
-from slcli.migration.authorization import check_permissions_needed_for_user_migration
+from slcli.migration.auth.requirements import check_permissions_needed_for_user_migration
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.users.client import User
 from slcli.migration.users.models import UserMigrationSelections, UserToMigrate

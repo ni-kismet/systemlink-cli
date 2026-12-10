@@ -13,7 +13,7 @@ import click
 import pytest
 
 from slcli.migration import orchestration
-from slcli.migration.authorization import MigrationPermissionReport
+from slcli.migration.auth.models import MigrationPermissionReport
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.files.client import FileContent, SourceFile
 from slcli.migration.files.discovery_task import discover_files_task
@@ -83,12 +83,12 @@ def fake_source(monkeypatch: pytest.MonkeyPatch) -> FakeSource:
         lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
     )
     monkeypatch.setattr(
-        "slcli.migration.flows.discover.check_discovery_permissions",
+        "slcli.migration.flows.discover.check_permissions_needed_for_discovery",
         lambda *args: MigrationPermissionReport(might_silently_omit_workspaces=True),
     )
     monkeypatch.setattr(
         orchestration,
-        "check_migration_permissions",
+        "check_permissions_needed_for_resource_migration",
         lambda *args: MigrationPermissionReport(might_silently_omit_workspaces=True),
     )
     monkeypatch.setattr(
