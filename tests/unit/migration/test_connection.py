@@ -305,3 +305,16 @@ def test_tls_honors_environment(
     config = _config(Profile("source", server="https://source", api_key="key"))
 
     assert resolve_migration_connection("source", config).ssl_verify == expected
+
+
+@pytest.mark.parametrize(
+    ("base_url", "hostname"),
+    [
+        ("https://sls.example.com", "sls.example.com"),
+        ("https://sls.example.com:8443/path", "sls.example.com"),
+        ("sls.example.com", "sls.example.com"),
+    ],
+)
+def test_hostname_is_the_servers_host_name(base_url: str, hostname: str) -> None:
+    """The hostname is the host of the base URL, or the base URL when it has no host."""
+    assert MigrationConnection("source", base_url, {}).hostname == hostname

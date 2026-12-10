@@ -3,7 +3,6 @@
 import hashlib
 import json
 from typing import Dict, List
-from urllib.parse import urlparse
 
 from prefect import task, unmapped
 from prefect.cache_policies import INPUTS
@@ -32,10 +31,9 @@ from slcli.migration.workspaces import WorkspaceMapping
 
 
 def _context(migration_id: str, source_profile: str, mapping: WorkspaceMapping) -> MigrationContext:
-    source = resolve_migration_connection(source_profile)
     return MigrationContext(
         migration_id=migration_id,
-        source_hostname=urlparse(source.base_url).hostname or source.base_url,
+        source_hostname=resolve_migration_connection(source_profile).hostname,
         mapping=mapping,
     )
 

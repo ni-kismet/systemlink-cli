@@ -4,6 +4,7 @@ import logging
 from dataclasses import dataclass, field
 from types import TracebackType
 from typing import Any, Dict, Iterable, Optional, Union
+from urllib.parse import urlparse
 
 import click
 import requests
@@ -104,6 +105,11 @@ class MigrationConnection:
     headers: Dict[str, str] = field(repr=False)
     ssl_verify: Union[bool, str] = True
     readonly: bool = False
+
+    @property
+    def hostname(self) -> str:
+        """Return the server hostname, as ``Migration.SourceHostname`` annotations record it."""
+        return urlparse(self.base_url).hostname or self.base_url
 
     def create_session(self, query_paths: Iterable[str] = ()) -> requests.Session:
         """Return a session bound to this connection's credentials and TLS.
