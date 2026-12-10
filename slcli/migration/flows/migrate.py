@@ -8,6 +8,9 @@ from prefect import flow
 from prefect.futures import PrefectFuture
 from pydantic import ConfigDict
 
+from slcli.migration.auth.report import report_missing_permissions_and_prompt_to_continue
+from slcli.migration.auth.requirements import check_permissions_needed_for_user_migration
+from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.files.models import FileTransfer
 from slcli.migration.files.transfer_task import transfer_files_task
 from slcli.migration.flows.service import migration_task_runner
@@ -17,6 +20,7 @@ from slcli.migration.state import MigrationDiscovery
 from slcli.migration.testmonitor.migration_task import migrate_test_monitor_task
 from slcli.migration.testmonitor.models import TestMonitorMigration
 from slcli.migration.users.migration_task import migrate_users_task
+from slcli.migration.users.models import UserMigrationSelections
 from slcli.migration.users.select_task import select_users_task
 from slcli.migration.workspace_task import synchronize_workspaces_task
 from slcli.migration.workspaces import WorkspaceMapping
@@ -86,6 +90,8 @@ def migrate_flow(
     raise_if_interrupted()
     selected_users = select_users_task(source_profile, mapping)
     raise_if_interrupted()
+    _verify_user_migration_permissions(destination_profile, selected_users)
+    raise_if_interrupted()
     users_future = migrate_users_task.submit(destination_profile, selected_users)
     files_future = transfer_files_task.submit(
         migration_id, source_profile, destination_profile, discovery.files, mapping
@@ -114,6 +120,17 @@ def migrate_flow(
         test_monitor=test_monitor_result,
         files=files,
     )
+
+
+def _verify_user_migration_permissions(
+    profile: str, selected_users: UserMigrationSelections
+) -> None:
+    if selected_users.users:
+        report_missing_permissions_and_prompt_to_continue(
+            lambda: check_permissions_needed_for_user_migration(
+                resolve_migration_connection(profile), selected_users
+            )
+        )
 
 
 def join(label: str, future: PrefectFuture[_T]) -> _T:

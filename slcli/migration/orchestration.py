@@ -15,6 +15,9 @@ from prefect.settings import (
 )
 from pydantic import ValidationError
 
+from slcli.migration.auth.report import report_missing_permissions_and_prompt_to_continue
+from slcli.migration.auth.requirements import check_permissions_needed_for_resource_migration
+from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.flows.discover import discover_flow
 from slcli.migration.flows.migrate import MigrationOutcome, migrate_flow
 from slcli.migration.interrupt import raise_if_interrupted
@@ -116,6 +119,9 @@ def apply_saved_plan(run: MigrationRun, api_url: str) -> MigrationOutcome:
 def _execute_plan(run: MigrationRun, api_url: str, plan: MigrationPlan) -> MigrationOutcome:
     raise_if_interrupted()
     inputs = run.inputs
+    _verify_migration_permissions(
+        inputs.source_profile, inputs.destination_profile, plan.discovery, inputs.workspace_mappings
+    )
     with _run_settings(run, api_url):
         try:
             return migrate_flow(
@@ -151,10 +157,10 @@ def finish_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
     try:
         return _read_plan(run)
     except FileNotFoundError:
-        return run_plan(run, api_url)
+        return create_plan(run, api_url)
 
 
-def run_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
+def create_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
     """Discover all selected resources and atomically save the completed plan."""
     inputs = run.inputs
     discovery = run_discovery(
@@ -172,3 +178,19 @@ def run_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
         raise click.ClickException(f"Cannot save the migration plan: {exc}") from exc
     _logger.info("Feed plan saved:\n%s", format_feed_summary(plan.discovery.feeds))
     return plan
+
+
+def _verify_migration_permissions(
+    source_profile: str,
+    destination_profile: str,
+    discovery: MigrationDiscovery,
+    workspace_mappings: Optional[Dict[str, str]],
+) -> None:
+    report_missing_permissions_and_prompt_to_continue(
+        lambda: check_permissions_needed_for_resource_migration(
+            resolve_migration_connection(source_profile),
+            resolve_migration_connection(destination_profile),
+            discovery,
+            workspace_mappings,
+        )
+    )

@@ -42,6 +42,9 @@ def test_discover_flow_plans_discovered_feeds(monkeypatch: pytest.MonkeyPatch) -
     """Feed tasks get the discovered workspaces and mappings; the plan is returned."""
     calls: List[Any] = []
     monkeypatch.setattr(discover, "discover_workspaces_task", lambda *args: WORKSPACES)
+    monkeypatch.setattr(
+        discover, "report_missing_permissions_and_prompt_to_continue", lambda _: None
+    )
     monkeypatch.setattr(discover, "discover_files_task", lambda *args: FileDiscovery())
     monkeypatch.setattr(
         discover, "discover_test_monitor_task", lambda *args: TestMonitorDiscovery()
@@ -103,6 +106,7 @@ def test_run_migration_saves_feed_plan_before_migrating(
     monkeypatch.setattr(orchestration, "_run_settings", no_settings)
     monkeypatch.setattr(orchestration, "discover_flow", discover_flow)
     monkeypatch.setattr(orchestration, "migrate_flow", migrate_flow)
+    monkeypatch.setattr(orchestration, "_verify_migration_permissions", lambda *_args: None)
 
     with caplog.at_level("INFO", logger="slcli.migration.orchestration"):
         orchestration.run_migration(run, "http://prefect")

@@ -172,7 +172,7 @@ def test_cancelled_orchestration_does_not_save_or_apply(
 
     with pytest.raises(interrupt.MigrationInterruptedError):
         if stage == "plan":
-            orchestration.run_plan(run, "http://unused/api")
+            orchestration.create_plan(run, "http://unused/api")
         else:
             orchestration.apply_saved_plan(run, "http://unused/api")
 
