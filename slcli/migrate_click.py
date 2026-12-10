@@ -201,8 +201,7 @@ def register_migrate_command(cli: click.Group) -> None:
 
         Use 'run' to plan and apply, or 'plan' then 'apply' to review discovery
         before writing. Pass --migration-id to 'run' or 'plan' to continue saved work.
-        Press Ctrl+C to cancel queued tasks and wait for active batches.
-        Press Ctrl+C again to stop immediately.
+        Press Ctrl+C to request shutdown; press it twice to force shutdown.
 
         Test results use mapped file IDs. Unresolved source IDs are omitted and
         recorded in Migration.UnresolvedFileIds. Results stay INCOMPLETE until

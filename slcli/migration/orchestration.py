@@ -42,11 +42,11 @@ def prefect_server(
     if api_url is not None:
         yield api_url
         return
-    try:
-        with managed_server or ManagedPrefectServer(run.server_home) as managed_api_url:
+    with managed_server or ManagedPrefectServer(run.server_home) as managed_api_url:
+        try:
             yield managed_api_url
-    finally:
-        _logger.info("Shutdown: prefect_server=managed")
+        finally:
+            _logger.info("Shutdown: prefect_server=managed")
 
 
 @contextmanager
