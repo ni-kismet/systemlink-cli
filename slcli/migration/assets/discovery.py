@@ -161,9 +161,15 @@ def unmapped_file_ids(
 
 
 def _identification_gaps(asset: DiscoveredAsset) -> List[str]:
-    """Return the missing identification fields required by Asset Service."""
+    """Return the missing identification fields required by Asset Service.
+
+    Asset Service uses the identification as a unique key and rejects an asset without a
+    complete one.
+    """
     identification = identify(asset)
     gaps = []
+    # serial_number is the system's minion ID if the asset has no serial number, so a
+    # blank or "0" here means it has neither.
     if identification.serial_number in ("", "0"):
         gaps.append("no serial number or system")
     if not (identification.model_number or identification.model_name):

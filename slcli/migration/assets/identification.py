@@ -12,9 +12,13 @@ def _text(value: Optional[str]) -> Optional[str]:
 def identify(asset: DiscoveredAsset) -> AssetIdentification:
     """Return an asset's identification as Asset Service stores it.
 
-    Asset Service trims text fields, and reports unset model and vendor numbers as 0,
-    so blank text and 0 are treated as unset. It creates an asset whose serial number is
-    blank or "0" with its system's minion ID as the serial number instead.
+    Asset Service uses the serial number, model, and vendor as a unique key per
+    organization. Creating an asset requires a valid identification, and an asset
+    whose identification already exists is not created again. Substituting defaults
+    would not help, since assets that share them would collide.
+
+    Text is trimmed, and blank text and 0 numbers are unset. A blank or "0" serial number
+    is replaced by the system's minion ID, as Asset Service does on create.
     """
     serial_number = (asset.serial_number or "").strip()
     if serial_number in ("", "0"):

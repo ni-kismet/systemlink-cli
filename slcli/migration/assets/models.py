@@ -15,9 +15,15 @@ class _Persisted(BaseModel):
 
 
 class AssetIdentification(_Persisted):
-    """Fields that Asset Service uses to identify an asset uniquely."""
+    """Fields that Asset Service uses to identify an asset uniquely.
+
+    A model or vendor can have a number, a name, or both. Asset Service matches by number
+    when it is set, else by name. A valid identification has at least one of the two for
+    each.
+    """
 
     serial_number: str
+    """The serial number, or the system's minion ID when the asset has no serial number."""
     model_name: Optional[str] = None
     model_number: Optional[int] = None
     vendor_name: Optional[str] = None
