@@ -13,10 +13,11 @@ import requests
 from pydantic import ValidationError
 from requests.adapters import HTTPAdapter
 
+from slcli.migration.annotations import SOURCE_ID
 from slcli.migration.connection import MigrationConnection
-from slcli.migration.files.client import FileContent, FilesClient, _multipart_body
+from slcli.migration.files.client import FileContent, FilesClient, SourceFile, _multipart_body
 from slcli.migration.files.client import PAGE_SIZE as FILES_PAGE_SIZE
-from slcli.migration.testmonitor.client import TestMonitorClient
+from slcli.migration.testmonitor.client import MigratedResultQuery, TestMonitorClient
 from slcli.migration.workspace_client import PAGE_SIZE as WORKSPACE_PAGE_SIZE
 from slcli.migration.workspace_client import WorkspaceClient
 
@@ -63,6 +64,7 @@ def _result(result_id: str) -> Dict[str, object]:
         "partNumber": "part",
         "status": {"statusType": "PASSED", "statusName": "Passed"},
         "updatedAt": "2026-01-01T00:00:00Z",
+        "startedAt": "2026-01-01T00:00:00Z",
         "unusedField": True,
     }
 
@@ -148,6 +150,23 @@ def test_query_products_filters_and_pages(
     ]
 
 
+def test_query_results_skips_and_warns_for_a_result_without_started_at(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Test Monitor always stores startedAt, so a result without one is skipped, not migrated."""
+    undated = {key: value for key, value in _result("r1").items() if key != "startedAt"}
+    session = FakeSession([{"results": [undated, _result("r2")]}])
+    client = TestMonitorClient(CONNECTION, session)  # type: ignore[arg-type]
+
+    with caplog.at_level("WARNING"):
+        results = list(client.query_results())
+
+    assert ([r.id for r in results], caplog.messages) == (
+        ["r2"],
+        ["Skipped: result=r1 reason=no startedAt"],
+    )
+
+
 def test_query_results_accepts_null_property_values() -> None:
     """Null result properties do not prevent discovery of the entire workspace."""
     session = FakeSession(
@@ -157,6 +176,68 @@ def test_query_results_accepts_null_property_values() -> None:
 
     [result] = client.query_results()
     assert result.properties == {"TEST_STOP_TIME": None, "owner": "test"}
+
+
+def test_query_migrated_results_bounds_a_dated_batch_by_whole_seconds() -> None:
+    """The window widens to whole seconds so server precision cannot drop a result."""
+    session = FakeSession([{"results": [_result("r1")]}])
+    client = TestMonitorClient(CONNECTION, session)  # type: ignore[arg-type]
+    query = MigratedResultQuery(
+        migration_id="migration-id",
+        source_hostname="source.example",
+        workspace_id="workspace-id",
+        source_ids=("r1", "r2"),
+        started_at=(
+            datetime.fromisoformat("2025-01-01T10:00:00.123456-05:00"),
+            datetime.fromisoformat("2025-01-01T15:00:02.999999+00:00"),
+        ),
+    )
+
+    list(client.query_migrated_results(query))
+
+    assert [call["json"] for call in session.calls] == [
+        {
+            "filter": (
+                'workspace == @0 && properties["Migration.Id"] == @1 && '
+                'properties["Migration.SourceHostname"] == @2 && '
+                "startedAt >= @3 && startedAt <= @4 && "
+                '(properties["Migration.SourceId"] == @5 || '
+                'properties["Migration.SourceId"] == @6)'
+            ),
+            "substitutions": [
+                "workspace-id",
+                "migration-id",
+                "source.example",
+                "2025-01-01T15:00:00+00:00",
+                "2025-01-01T15:00:03+00:00",
+                "r1",
+                "r2",
+            ],
+            "take": 1000,
+            "descending": False,
+        }
+    ]
+
+
+def test_query_migrated_products_matches_this_migration_and_source_ids() -> None:
+    session = FakeSession([{"products": []}])
+    client = TestMonitorClient(CONNECTION, session)  # type: ignore[arg-type]
+
+    list(client.query_migrated_products("migration-id", "source.example", ["p1", "p2"]))
+
+    assert [call["json"] for call in session.calls] == [
+        {
+            "filter": (
+                'properties["Migration.Id"] == @0 && '
+                'properties["Migration.SourceHostname"] == @1 && '
+                '(properties["Migration.SourceId"] == @2 || '
+                'properties["Migration.SourceId"] == @3)'
+            ),
+            "substitutions": ["migration-id", "source.example", "p1", "p2"],
+            "take": 1000,
+            "descending": False,
+        }
+    ]
 
 
 def test_query_files_pages_with_skip_until_short_page() -> None:
@@ -202,6 +283,30 @@ def test_query_files_fetches_empty_page_after_exact_full_page() -> None:
 
     assert len(files) == FILES_PAGE_SIZE
     assert [call["params"]["skip"] for call in session.calls] == [0, FILES_PAGE_SIZE]
+
+
+def test_query_files_by_ids_returns_metadata_in_bounded_chunks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("slcli.migration.files.client.ID_QUERY_SIZE", 1)
+    session = FakeSession(
+        [
+            {"availableFiles": [{"id": "f1", "properties": {SOURCE_ID: "s1"}}]},
+            {"availableFiles": [{"id": "f2", "properties": {SOURCE_ID: "s2"}}]},
+        ]
+    )
+    client = FilesClient(CONNECTION, session)  # type: ignore[arg-type]
+
+    files = list(client.query_files_by_ids(["f1", "f2"]))
+
+    assert files == [
+        SourceFile(id="f1", properties={SOURCE_ID: "s1"}),
+        SourceFile(id="f2", properties={SOURCE_ID: "s2"}),
+    ]
+    assert [call["json"] for call in session.calls] == [
+        {"idsQuery": {"operation": "EQUAL", "ids": ["f1"]}},
+        {"idsQuery": {"operation": "EQUAL", "ids": ["f2"]}},
+    ]
 
 
 def test_files_client_enables_post_retries_only_for_query_files_route() -> None:
@@ -404,7 +509,7 @@ def test_upload_file_is_rejected_for_a_readonly_profile() -> None:
 
 def test_query_rejects_malformed_response() -> None:
     """Responses that do not match the API contract fail at the client boundary."""
-    session = FakeSession([{"results": [{"id": "r1"}]}])
+    session = FakeSession([{"results": [{"id": "r1", "startedAt": "2026-01-01T00:00:00Z"}]}])
     client = TestMonitorClient(CONNECTION, session)  # type: ignore[arg-type]
 
     with pytest.raises(ValidationError):

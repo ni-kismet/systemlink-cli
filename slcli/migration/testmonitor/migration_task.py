@@ -8,8 +8,13 @@ from urllib.parse import urlparse
 from prefect import task, unmapped
 from prefect.cache_policies import INPUTS
 
-from slcli.migration.connection import resolve_migration_connection
-from slcli.migration.flows.batching import after_all, gather_batches, partition, shared_task_args
+from slcli.migration.connection import MigrationConnection, resolve_migration_connection
+from slcli.migration.flows.batching import (
+    after_all,
+    gather_batches,
+    partition,
+    shared_task_args,
+)
 from slcli.migration.flows.service import service_task
 from slcli.migration.flows.task_log import log_task_outcome
 from slcli.migration.testmonitor.client import TestMonitorClient
@@ -27,12 +32,19 @@ from slcli.migration.testmonitor.models import (
     TestMonitorDiscovery,
     TestMonitorMigration,
 )
+from slcli.migration.testmonitor.reconciliation import (
+    merge_reconciliation,
+    reconcile_products,
+    reconcile_results,
+    split_result_batches,
+)
 from slcli.migration.testmonitor.writer import TestMonitorWriter
 from slcli.migration.workspaces import WorkspaceMapping
 
 
-def _context(migration_id: str, source_profile: str, mapping: WorkspaceMapping) -> MigrationContext:
-    source = resolve_migration_connection(source_profile)
+def _context(
+    migration_id: str, source: MigrationConnection, mapping: WorkspaceMapping
+) -> MigrationContext:
     return MigrationContext(
         migration_id=migration_id,
         source_hostname=urlparse(source.base_url).hostname or source.base_url,
@@ -40,9 +52,8 @@ def _context(migration_id: str, source_profile: str, mapping: WorkspaceMapping) 
     )
 
 
-# A completed batch is cached even when some items failed: without reconciliation,
-# re-running it would duplicate the items that did migrate. A batch that raises
-# before writing is not cached and runs again on the next attempt.
+# Prefect only runs this body for an uncached batch. Reconciliation handles
+# destination writes left by a batch that was cancelled or crashed.
 @task(
     name="migrate-test-monitor-products",
     task_run_name="products-{batch}",
@@ -61,17 +72,22 @@ def migrate_products_task(
     products: List[DiscoveredProduct],
 ) -> BatchResult:
     """Migrate one batch of products. Inputs are references, never credentials."""
-    context = _context(migration_id, source_profile, mapping)
-    source = TestMonitorClient(resolve_migration_connection(source_profile))
-    destination = TestMonitorWriter(resolve_migration_connection(destination_profile))
-    result = migrate_products(source, destination, context, batch, products)
+    source_connection = resolve_migration_connection(source_profile)
+    destination_connection = resolve_migration_connection(destination_profile)
+    context = _context(migration_id, source_connection, mapping)
+    source = TestMonitorClient(source_connection)
+    destination = TestMonitorWriter(destination_connection)
+    reconciliation = reconcile_products(
+        TestMonitorClient(destination_connection), context, products
+    )
+    result = migrate_products(source, destination, context, batch, reconciliation.to_migrate)
+    result = merge_reconciliation(result, reconciliation)
     log_batch(result)
     return result
 
 
-# A completed batch is cached even when some items failed: without reconciliation,
-# re-running it would duplicate the items that did migrate. A batch that raises
-# before writing is not cached and runs again on the next attempt.
+# Prefect only runs this body for an uncached batch. Reconciliation handles
+# destination writes left by a batch that was cancelled or crashed.
 @task(
     name="migrate-test-monitor-results",
     task_run_name="results-{batch}",
@@ -92,10 +108,21 @@ def migrate_results_task(
     file_id_map_digest: str,  # for caching purposes, we include a digest of the map instead of hashing the entire map
 ) -> BatchResult:
     """Migrate results; the shared file map's digest participates in the cache key."""
-    context = _context(migration_id, source_profile, mapping)
-    source = TestMonitorClient(resolve_migration_connection(source_profile))
-    destination = TestMonitorWriter(resolve_migration_connection(destination_profile))
-    result = migrate_results(source, destination, context, batch, results, file_id_map)
+    source_connection = resolve_migration_connection(source_profile)
+    destination_connection = resolve_migration_connection(destination_profile)
+    context = _context(migration_id, source_connection, mapping)
+    source = TestMonitorClient(source_connection)
+    destination = TestMonitorWriter(destination_connection)
+    reconciliation = reconcile_results(
+        TestMonitorClient(destination_connection),
+        destination,
+        context,
+        results,
+    )
+    result = migrate_results(
+        source, destination, context, batch, reconciliation.to_migrate, file_id_map
+    )
+    result = merge_reconciliation(result, reconciliation)
     log_batch(result)
     return result
 
@@ -132,12 +159,16 @@ def migrate_test_monitor_task(
     Raises:
         ValueError: If the destination profile is readonly or a completion update fails.
     """
+    destination = resolve_migration_connection(destination_profile)
+    # Reject before batches run; reconciliation can delete incomplete results.
+    if destination.readonly:
+        raise ValueError(f"Profile '{destination_profile}' is in readonly mode")
     common = shared_task_args(migration_id, source_profile, destination_profile, mapping)
     product_batches = partition(discovery.products, product_batch_size)
     products = migrate_products_task.map(
         *common, list(range(len(product_batches))), product_batches
     )
-    result_batches = partition(discovery.results, result_batch_size)
+    result_batches = split_result_batches(discovery.results, result_batch_size)
     file_id_map_digest = hashlib.sha256(
         json.dumps(file_id_map, sort_keys=True).encode("utf-8")
     ).hexdigest()
@@ -154,8 +185,5 @@ def migrate_test_monitor_task(
         products=tuple(gather_batches("products", product_batches, products)),
         results=tuple(gather_batches("results", result_batches, results)),
     )
-    destination = resolve_migration_connection(destination_profile)
-    if destination.readonly:
-        raise ValueError(f"Profile '{destination_profile}' is in readonly mode")
     complete_results(TestMonitorWriter(destination), migration)
     return migration

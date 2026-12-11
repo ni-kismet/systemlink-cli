@@ -2,19 +2,28 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
+from pathlib import Path
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 import pytest
+from prefect import flow
+from prefect.settings import temporary_settings
+from prefect.testing.utilities import prefect_test_harness
 
+from slcli.migration.annotations import MIGRATION_ID, SOURCE_HOSTNAME, SOURCE_ID
 from slcli.migration.connection import MigrationConnection
-from slcli.migration.files.client import FileContent
+from slcli.migration.files.client import FileContent, SourceFile
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
+from slcli.migration.files.reconciliation import FileReconciliation, reconcile_files
 from slcli.migration.files.transfer import (
     MIGRATED_SOURCE_ID,
     split_into_batches,
     transfer_batch,
 )
-from slcli.migration.files.transfer_task import transfer_files_task
+from slcli.migration.files.transfer_task import (
+    transfer_file_batch_task,
+    transfer_files_task,
+)
 from slcli.migration.workspaces import MappedWorkspace, WorkspaceMapping
 
 MAPPING = WorkspaceMapping(
@@ -30,6 +39,22 @@ MAPPING = WorkspaceMapping(
         ),
     )
 )
+MIGRATION = "00000000-0000-4000-8000-000000000001"
+SOURCE = "source.example"
+
+
+def _transfer(
+    files: "FakeFiles", batch: List[DiscoveredFile], id_map: Mapping[str, str]
+) -> FileTransfer:
+    return transfer_batch(
+        files,
+        files,
+        batch,
+        id_map,
+        MAPPING,
+        MIGRATION,
+        SOURCE,
+    )
 
 
 def _discovery(*files: DiscoveredFile) -> FileDiscovery:
@@ -45,21 +70,23 @@ class FakeFiles:
 
     def __init__(
         self,
-        existing: Optional[Dict[str, Dict[str, Dict[str, Any]]]] = None,
+        existing: Optional[Dict[str, Dict[str, Any]]] = None,
         download_failures: Optional[Dict[str, int]] = None,
         assigned_ids: Optional[Dict[str, str]] = None,
+        upload_failures: int = 0,
     ) -> None:
         """Arrange the destination and the faults to inject.
 
         Args:
-            existing: Destination file properties by file ID, per destination workspace.
+            existing: Destination file properties by destination file ID.
             download_failures: Number of times each source file fails to download.
             assigned_ids: IDs the destination assigns instead of the requested ones.
+            upload_failures: Upload attempts to reject before writing.
         """
         self.existing = existing or {}
         self.download_failures = download_failures or {}
         self.assigned_ids = assigned_ids or {}
-        self.queried: List[List[str]] = []
+        self.upload_failures = upload_failures
         self.downloads: List[str] = []
         self.uploads: List[Dict[str, Any]] = []
 
@@ -71,12 +98,12 @@ class FakeFiles:
             raise RuntimeError("download failed")
         yield FileContent(chunks=[file_id.encode()], length=len(file_id))
 
-    def query_existing_ids(self, ids: Sequence[str]) -> Set[str]:
-        self.queried.append(list(ids))
-        known: Set[str] = set()
-        for files in self.existing.values():
-            known.update(files)
-        return {file_id for file_id in ids if file_id in known}
+    def query_files_by_ids(self, ids: Sequence[str]) -> List[SourceFile]:
+        return [
+            SourceFile(id=file_id, properties=self.existing[file_id])
+            for file_id in ids
+            if file_id in self.existing
+        ]
 
     def upload_file(
         self,
@@ -95,7 +122,12 @@ class FakeFiles:
                 "data": b"".join(content.chunks),
             }
         )
-        return self.assigned_ids.get(file_id, file_id)
+        if self.upload_failures:
+            self.upload_failures -= 1
+            raise RuntimeError("upload failed")
+        actual_id = self.assigned_ids.get(file_id, file_id)
+        self.existing[actual_id] = dict(properties)
+        return actual_id
 
 
 def test_batch_uploads_files_under_intended_ids() -> None:
@@ -103,7 +135,7 @@ def test_batch_uploads_files_under_intended_ids() -> None:
     files = FakeFiles()
     batch = [DiscoveredFile(id="f1", workspace="Lab", name="a.txt", properties={"Name": "a.txt"})]
 
-    transfer = transfer_batch(files, files, batch, {"f1": "new-f1"}, MAPPING)
+    transfer = _transfer(files, batch, {"f1": "new-f1"})
 
     assert transfer == FileTransfer(transferred=1)
     assert files.uploads == [
@@ -111,24 +143,42 @@ def test_batch_uploads_files_under_intended_ids() -> None:
             "id": "new-f1",
             "workspace": "sh-id",
             "filename": "a.txt",
-            "properties": {"Name": "a.txt", MIGRATED_SOURCE_ID: "f1"},
+            "properties": {
+                "Name": "a.txt",
+                MIGRATED_SOURCE_ID: "f1",
+                SOURCE_ID: "f1",
+                SOURCE_HOSTNAME: SOURCE,
+                MIGRATION_ID: MIGRATION,
+            },
             "data": b"f1",
         }
     ]
-    assert files.queried == [["new-f1"]]
 
 
-def test_intended_ids_already_on_the_destination_are_skipped() -> None:
-    """A file whose intended ID already exists on the destination is not downloaded or uploaded."""
-    files = FakeFiles(existing={"sh-id": {"new-f1": {"Name": "renamed.txt"}}})
-    batch = [DiscoveredFile(id="f1", workspace="Lab"), DiscoveredFile(id="f2", workspace="Lab")]
+def test_reconciliation_splits_batch_by_what_holds_each_destination_id() -> None:
+    """Free IDs migrate, this migration's uploads are skipped, and other files are conflicts."""
+    free, uploaded, taken = (
+        DiscoveredFile(id=file_id, workspace="Lab") for file_id in ("free", "uploaded", "taken")
+    )
+    files = FakeFiles(
+        existing={
+            "new-uploaded": {
+                SOURCE_ID: "uploaded",
+                SOURCE_HOSTNAME: SOURCE,
+                MIGRATION_ID: MIGRATION,
+            },
+            "new-taken": {SOURCE_ID: "taken", SOURCE_HOSTNAME: SOURCE, MIGRATION_ID: "other"},
+        }
+    )
+    id_map = {file.id: f"new-{file.id}" for file in (free, uploaded, taken)}
 
-    transfer = transfer_batch(files, files, batch, {"f1": "new-f1", "f2": "new-f2"}, MAPPING)
+    reconciliation = reconcile_files(files, [free, uploaded, taken], id_map, MIGRATION, SOURCE)
 
-    assert transfer == FileTransfer(transferred=1, already_present=1)
-    assert files.downloads == ["f2"]
-    assert [upload["id"] for upload in files.uploads] == ["new-f2"]
-    assert files.queried == [["new-f1", "new-f2"]]
+    assert reconciliation == FileReconciliation(
+        to_migrate=(free,),
+        already_migrated=(uploaded,),
+        failures=(FileFailure(id="taken", workspace="Lab", error_type="DestinationIdConflict"),),
+    )
 
 
 def test_batch_routes_each_file_to_its_own_destination_workspace() -> None:
@@ -136,14 +186,13 @@ def test_batch_routes_each_file_to_its_own_destination_workspace() -> None:
     files = FakeFiles()
     batch = [DiscoveredFile(id="f1", workspace="Lab"), DiscoveredFile(id="f2", workspace="Default")]
 
-    transfer = transfer_batch(files, files, batch, {"f1": "new-f1", "f2": "new-f2"}, MAPPING)
+    transfer = _transfer(files, batch, {"f1": "new-f1", "f2": "new-f2"})
 
     assert transfer == FileTransfer(transferred=2)
     assert {upload["id"]: upload["workspace"] for upload in files.uploads} == {
         "new-f1": "sh-id",
         "new-f2": "d-id",
     }
-    assert files.queried == [["new-f1", "new-f2"]]
 
 
 def test_batches_split_by_bytes_regardless_of_workspace() -> None:
@@ -176,59 +225,18 @@ def test_failed_transfer_is_retried_once() -> None:
     files = FakeFiles(download_failures={"f1": 1})
     batch = [DiscoveredFile(id="f1", workspace="Lab")]
 
-    transfer = transfer_batch(files, files, batch, {"f1": "new-f1"}, MAPPING)
+    transfer = _transfer(files, batch, {"f1": "new-f1"})
 
     assert transfer == FileTransfer(transferred=1)
     assert files.downloads == ["f1", "f1"]
 
 
-def test_retry_recovers_successful_upload_with_lost_response() -> None:
-    """A lost response is reconciled by checking the intended ID, without a second upload."""
-
-    class LostResponse(FakeFiles):
-        def upload_file(
-            self,
-            file_id: str,
-            workspace_id: str,
-            filename: str,
-            properties: Mapping[str, Any],
-            content: FileContent,
-        ) -> str:
-            super().upload_file(file_id, workspace_id, filename, properties, content)
-            self.existing.setdefault(workspace_id, {})[file_id] = dict(properties)
-            raise RuntimeError("response lost")
-
-    files = LostResponse()
-    batch = [DiscoveredFile(id="f1", workspace="Lab")]
-
-    transfer = transfer_batch(files, files, batch, {"f1": "new-f1"}, MAPPING)
-
-    assert transfer == FileTransfer(transferred=1)
-    assert len(files.uploads) == 1
-    assert files.downloads == ["f1"]
-
-
 def test_failed_upload_reopens_download_for_retry() -> None:
     """A failed streamed upload gets fresh bytes on its second attempt."""
-
-    class FailOnce(FakeFiles):
-        def upload_file(
-            self,
-            file_id: str,
-            workspace_id: str,
-            filename: str,
-            properties: Mapping[str, Any],
-            content: FileContent,
-        ) -> str:
-            actual_id = super().upload_file(file_id, workspace_id, filename, properties, content)
-            if len(self.uploads) == 1:
-                raise RuntimeError("upload failed")
-            return actual_id
-
-    files = FailOnce()
+    files = FakeFiles(upload_failures=1)
     batch = [DiscoveredFile(id="f1", workspace="Lab")]
 
-    transfer = transfer_batch(files, files, batch, {"f1": "new-f1"}, MAPPING)
+    transfer = _transfer(files, batch, {"f1": "new-f1"})
 
     assert transfer == FileTransfer(transferred=1)
     assert files.downloads == ["f1", "f1"]
@@ -240,11 +248,12 @@ def test_server_assigned_different_id_fails_the_file() -> None:
     files = FakeFiles(assigned_ids={"new-f1": "server-id"})
     batch = [DiscoveredFile(id="f1", workspace="Lab")]
 
-    transfer = transfer_batch(files, files, batch, {"f1": "new-f1"}, MAPPING)
+    transfer = _transfer(files, batch, {"f1": "new-f1"})
 
-    assert transfer.transferred == 0
-    assert transfer.failures == (FileFailure(id="f1", workspace="Lab", error_type="ValueError"),)
-    assert len(files.uploads) == 1
+    assert transfer == FileTransfer(
+        failures=(FileFailure(id="f1", workspace="Lab", error_type="ValueError"),)
+    )
+    assert [upload["id"] for upload in files.uploads] == ["new-f1"]
 
 
 def test_failed_file_is_isolated_from_the_others() -> None:
@@ -252,32 +261,26 @@ def test_failed_file_is_isolated_from_the_others() -> None:
     files = FakeFiles(download_failures={"f1": 2})
     batch = [DiscoveredFile(id="f1", workspace="Lab"), DiscoveredFile(id="f2", workspace="Lab")]
 
-    transfer = transfer_batch(files, files, batch, {"f1": "new-f1", "f2": "new-f2"}, MAPPING)
+    transfer = _transfer(files, batch, {"f1": "new-f1", "f2": "new-f2"})
 
-    assert transfer.transferred == 1
-    assert transfer.failures == (FileFailure(id="f1", workspace="Lab", error_type="RuntimeError"),)
+    assert transfer == FileTransfer(
+        transferred=1,
+        failures=(FileFailure(id="f1", workspace="Lab", error_type="RuntimeError"),),
+    )
     assert files.downloads == ["f1", "f1", "f2"]
     assert [upload["id"] for upload in files.uploads] == ["new-f2"]
 
 
-def test_transfer_result_survives_a_json_round_trip() -> None:
-    """The result is persisted as JSON by Prefect, so it must load back unchanged."""
-    transfer = FileTransfer(
-        transferred=1,
-        already_present=2,
-        failures=(FileFailure(id="f", workspace="Lab", error_type="HTTPError"),),
-    )
-
-    assert FileTransfer.model_validate_json(transfer.model_dump_json()) == transfer
-
-
 @pytest.fixture
 def task_files(monkeypatch: pytest.MonkeyPatch) -> FakeFiles:
-    files = FakeFiles(download_failures={"bad": 2})
+    files = FakeFiles()
     monkeypatch.setattr(
         "slcli.migration.files.transfer_task.resolve_migration_connection",
         lambda profile: MigrationConnection(
-            profile, f"https://{profile}", {}, readonly=profile == "readonly"
+            profile,
+            f"https://{SOURCE if profile == 'source' else profile}",
+            {},
+            readonly=profile == "readonly",
         ),
     )
     monkeypatch.setattr(
@@ -286,13 +289,93 @@ def task_files(monkeypatch: pytest.MonkeyPatch) -> FakeFiles:
     return files
 
 
+def test_batch_task_merges_already_migrated_files_with_transfers(task_files: FakeFiles) -> None:
+    """Reconcile first, then transfer only the files left to migrate and return both outcomes."""
+    task_files.existing = {
+        "new-f1": {SOURCE_ID: "f1", SOURCE_HOSTNAME: SOURCE, MIGRATION_ID: MIGRATION}
+    }
+    result = transfer_file_batch_task.fn(
+        MIGRATION,
+        "source",
+        "destination",
+        MAPPING,
+        0,
+        [DiscoveredFile(id="f1", workspace="Lab"), DiscoveredFile(id="f2", workspace="Lab")],
+        {"f1": "new-f1", "f2": "new-f2"},
+    )
+
+    assert result == FileTransfer(transferred=1, already_present=1)
+    assert task_files.downloads == ["f2"]
+
+
+def test_batch_task_preserves_reconciliation_and_transfer_failures(task_files: FakeFiles) -> None:
+    """A conflicting ID is never uploaded, and does not hide another file's upload failure."""
+    task_files.existing = {"new-f1": {}}
+    task_files.download_failures = {"bad": 2}
+    result = transfer_file_batch_task.fn(
+        MIGRATION,
+        "source",
+        "destination",
+        MAPPING,
+        0,
+        [DiscoveredFile(id="f1", workspace="Lab"), DiscoveredFile(id="bad", workspace="Lab")],
+        {"f1": "new-f1", "bad": "new-bad"},
+    )
+
+    assert result == FileTransfer(
+        failures=(
+            FileFailure(id="f1", workspace="Lab", error_type="DestinationIdConflict"),
+            FileFailure(id="bad", workspace="Lab", error_type="RuntimeError"),
+        )
+    )
+    assert task_files.downloads == ["bad", "bad"]
+    assert task_files.uploads == []
+
+
+@pytest.fixture
+def file_batch_cache(tmp_path: Path) -> Iterator[None]:
+    """Keep actual Prefect cache behavior isolated from other tests and saved runs."""
+    with (
+        prefect_test_harness(),
+        temporary_settings(updates={"results.local_storage_path": str(tmp_path / "results")}),
+    ):
+        yield
+
+
+@flow
+def _run_file_transfer(discovery: FileDiscovery) -> FileTransfer:
+    """Run the real service and its mapped batches under a flow's task runner."""
+    return transfer_files_task(MIGRATION, "source", "destination", discovery, MAPPING)
+
+
+def test_partial_file_batches_are_reported_and_reused_on_resume(
+    task_files: FakeFiles, file_batch_cache: None
+) -> None:
+    """An exhausted file error permits other transfers and is not retried on resume."""
+    task_files.download_failures = {"bad": 2}
+    discovery = _discovery(
+        DiscoveredFile(id="bad", workspace="Lab"), DiscoveredFile(id="good", workspace="Lab")
+    )
+
+    first = _run_file_transfer(discovery)
+    resumed = _run_file_transfer(discovery)
+
+    expected = FileTransfer(
+        transferred=1,
+        failures=(FileFailure(id="bad", workspace="Lab", error_type="RuntimeError"),),
+    )
+    assert [first, resumed] == [expected, expected]
+    assert task_files.downloads == ["bad", "bad", "good"]
+    assert [upload["id"] for upload in task_files.uploads] == ["new-good"]
+
+
 def test_task_rejects_readonly_destination_before_transferring(task_files: FakeFiles) -> None:
     discovery = _discovery(DiscoveredFile(id="good", workspace="Lab"))
 
     with pytest.raises(ValueError, match="profile 'readonly' is in readonly mode"):
         transfer_files_task.fn("run-id", "source", "readonly", discovery, MAPPING)
 
-    assert task_files.queried == []
+    assert task_files.downloads == []
     assert task_files.uploads == []
 
 

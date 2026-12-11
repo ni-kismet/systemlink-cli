@@ -61,12 +61,14 @@ def _result(
     part_number: str,
     updated_at: str = "2026-01-01T00:00:00Z",
     status: str = "PASSED",
+    started_at: str = "2025-01-01T00:00:00Z",
 ) -> Result:
     return Result(
         id=result_id,
         part_number=part_number,
         status=ResultStatus(status_type=status),
         updated_at=datetime.fromisoformat(updated_at),
+        started_at=datetime.fromisoformat(started_at),
     )
 
 
@@ -102,6 +104,19 @@ def test_product_belongs_to_workspace_of_newest_result() -> None:
     assert [(r.id, r.workspace, r.product_id) for r in discovery.results] == [
         ("old", "Alpha", "product-p"),
         ("new", "Beta", "product-p"),
+    ]
+
+
+def test_discovery_preserves_execution_dates() -> None:
+    """Reconciliation windows use execution times, never the latest update time."""
+    source = FakeTestMonitor(
+        [], {"Lab-id": [_result("dated", "p", started_at="2024-01-01T00:00:00Z")]}
+    )
+
+    discovery = discover_test_monitor(source, _workspaces("Lab"))
+
+    assert [(result.id, result.started_at) for result in discovery.results] == [
+        ("dated", datetime.fromisoformat("2024-01-01T00:00:00Z")),
     ]
 
 

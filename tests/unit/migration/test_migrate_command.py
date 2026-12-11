@@ -28,7 +28,7 @@ from slcli.migration.auth.requirements import (
 )
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.feeds.models import FeedDiscovery
-from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileTransfer
+from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
 from slcli.migration.flows import discover as discovery_flow
 from slcli.migration.flows import migrate as migration_flow
 from slcli.migration.flows.discover import MigrationDiscovery
@@ -70,6 +70,7 @@ TEST_MONITOR_DISCOVERY = TestMonitorDiscovery(
             workspace="Lab",
             status="PASSED",
             updated_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+            started_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
         ),
     ),
     failures=(WorkspaceFailure(workspace="Broken", error_type="HTTPError"),),
@@ -113,6 +114,7 @@ class FakeDiscovery:
     destination_workspaces: Tuple[str, ...] = ("Lab", "Default", "Dest")
     created_destination_workspaces: List[str] = field(default_factory=list)
     migration: TestMonitorMigration = TestMonitorMigration()
+    file_transfer: FileTransfer = FileTransfer()
     inputs: List[RunInputs] = field(default_factory=list)
     destination_error: Optional[Exception] = None
     certificates: Dict[str, str] = field(default_factory=dict)
@@ -189,7 +191,7 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
             mapping=mapping,
             discovery=migration_discovery,
             test_monitor=fake.migration,
-            files=FileTransfer(),
+            files=fake.file_transfer,
         )
 
     monkeypatch.setattr(
@@ -959,6 +961,19 @@ def test_failed_items_exit_non_zero_after_summary(fake_discovery: FakeDiscovery)
 
     assert result.exit_code == 1
     assert "Results failed: 1" in result.output
+    assert "1 items failed to migrate." in result.output
+
+
+def test_file_failures_exit_non_zero_after_summary(fake_discovery: FakeDiscovery) -> None:
+    """Completed partial file batches still fail the command after reporting outcomes."""
+    fake_discovery.file_transfer = FileTransfer(
+        transferred=1,
+        failures=(FileFailure(id="f", workspace="Lab", error_type="HTTPError"),),
+    )
+
+    result = _migrate("run", "--source-profile", "source", "--destination-profile", "destination")
+
+    assert result.exit_code == 1, result.output
     assert "1 items failed to migrate." in result.output
 
 
