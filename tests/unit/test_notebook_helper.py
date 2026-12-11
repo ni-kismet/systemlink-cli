@@ -182,6 +182,24 @@ def test_validate_detects_result_glue_calls_using_python_syntax() -> None:
     assert 'outputs are declared but no cell calls sb.glue("result", ...)' in errors
 
 
+def test_validate_treats_ipython_cell_magic_as_unknown_code() -> None:
+    """An unparseable IPython magic cell does not cause a false missing-glue error."""
+    notebook = make_notebook(
+        papermill={},
+        systemlink={
+            "outputs": [{"display_name": "Output", "id": "my_output", "type": "scalar"}],
+            "version": 2,
+        },
+        parameter_source="# no parameters\n",
+        output_source='%%time\nsb.glue("result", [{"id": "my_output"}])\n',
+    )
+
+    errors, warnings = validate_notebook(notebook)
+
+    assert errors == []
+    assert warnings == ["code cell could not be parsed; scrapbook calls cannot be checked"]
+
+
 def test_validate_checks_declared_output_ids_in_glued_result() -> None:
     """Literal glued results must contain every output declared in metadata."""
     notebook = make_notebook(
@@ -225,6 +243,46 @@ def test_validate_warns_when_glued_results_are_dynamic() -> None:
 
     notebook["cells"][1]["source"] = 'result = result\nsb.glue("result", result)\n'
     errors, warnings = validate_notebook(notebook)
+    assert errors == []
+    assert warnings == [
+        'the result passed to sb.glue("result", ...) is dynamic; '
+        "output IDs cannot be checked statically"
+    ]
+
+
+@pytest.mark.parametrize(
+    "output_source",
+    [
+        'result = []\nresult.append({"id": "total", "type": "scalar", "value": 5})\n'
+        'sb.glue("result", result)\n',
+        'result = [{"id": "total", "type": "scalar", "value": 5}]\n'
+        'result += [{"id": "other", "type": "scalar", "value": 5}]\n'
+        'sb.glue("result", result)\n',
+        'result = [{"id": "total", "type": "scalar", "value": 5}]\n'
+        'result[0] = {"id": "other", "type": "scalar", "value": 5}\n'
+        'sb.glue("result", result)\n',
+        'result = [{"id": "total", "type": "scalar", "value": 5}]\n'
+        "if condition:\n"
+        '    result = [{"id": "other", "type": "scalar", "value": 5}]\n'
+        'sb.glue("result", result)\n',
+    ],
+)
+def test_validate_warns_when_result_literals_are_mutated_or_nested(
+    output_source: str,
+) -> None:
+    """Mutations and conditional assignments invalidate cached output literals."""
+    notebook = make_notebook(
+        papermill={},
+        systemlink={
+            "outputs": [{"display_name": "Total", "id": "total", "type": "scalar"}],
+            "version": 2,
+        },
+        parameter_source="# no parameters\n",
+        output_source=output_source,
+    )
+
+    errors, warnings = validate_notebook(notebook)
+
     assert errors == []
     assert warnings == [
         'the result passed to sb.glue("result", ...) is dynamic; '

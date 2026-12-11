@@ -128,6 +128,15 @@ def _assignment_names(target: ast.expr) -> list[str]:
     return []
 
 
+def _target_root_names(target: ast.expr) -> list[str]:
+    if isinstance(target, (ast.Attribute, ast.Subscript)):
+        value = target.value
+        while isinstance(value, (ast.Attribute, ast.Subscript)):
+            value = value.value
+        return [value.id] if isinstance(value, ast.Name) else []
+    return _assignment_names(target)
+
+
 def _parameter_assignments(source: str) -> tuple[dict[str, ast.expr | None], SyntaxError | None]:
     try:
         module = ast.parse(source)
@@ -194,6 +203,22 @@ def _literal_result_ids(
         elif id_value is not None:
             return result_ids, False
     return result_ids, True
+
+
+def _invalidate_changed_assignments(
+    statement: ast.stmt, assignments: dict[str, ast.expr | None]
+) -> None:
+    for node in ast.walk(statement):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            if isinstance(node.func.value, ast.Name):
+                assignments[node.func.value.id] = None
+        if isinstance(node, ast.AugAssign):
+            for name in _target_root_names(node.target):
+                assignments[name] = None
+        elif node is not statement and isinstance(node, (ast.Assign, ast.AnnAssign)):
+            for target in (node.targets if isinstance(node, ast.Assign) else [node.target]):
+                for name in _target_root_names(target):
+                    assignments[name] = None
 
 
 def _validate_named_entries(
@@ -418,12 +443,14 @@ def validate_notebook(notebook: Any, interface: str | None = None) -> tuple[list
     ]
     if outputs:
         has_glue_call = False
+        has_unparseable_code = False
         result_payloads: list[tuple[ast.expr | None, dict[str, ast.expr | None]]] = []
         code_assignments: dict[str, ast.expr | None] = {}
         for cell in code_cells:
             try:
                 module = ast.parse(_cell_source(cell))
             except SyntaxError:
+                has_unparseable_code = True
                 warnings.append("code cell could not be parsed; scrapbook calls cannot be checked")
                 continue
             for statement in module.body:
@@ -445,15 +472,20 @@ def validate_notebook(notebook: Any, interface: str | None = None) -> tuple[list
                             code_assignments[name] = (
                                 statement.value if isinstance(target, ast.Name) else None
                             )
+                        if not names:
+                            for name in _target_root_names(target):
+                                code_assignments[name] = None
                 elif isinstance(statement, ast.AnnAssign) and statement.value is not None:
                     for name in _assignment_names(statement.target):
                         code_assignments[name] = (
                             statement.value if isinstance(statement.target, ast.Name) else None
                         )
+                _invalidate_changed_assignments(statement, code_assignments)
 
         if version == 2:
             if not result_payloads:
-                errors.append('outputs are declared but no cell calls sb.glue("result", ...)')
+                if not has_unparseable_code:
+                    errors.append('outputs are declared but no cell calls sb.glue("result", ...)')
             else:
                 result_ids: set[str] = set()
                 statically_checkable = True
@@ -481,7 +513,7 @@ def validate_notebook(notebook: Any, interface: str | None = None) -> tuple[list
                         f"output {output['id']!r} type {output.get('type')!r} is not "
                         "rendered by dashboards or Grafana"
                     )
-        elif not has_glue_call:
+        elif not has_glue_call and not has_unparseable_code:
             warnings.append("outputs are declared but no cell calls sb.glue(...)")
 
     if interface is not None:
