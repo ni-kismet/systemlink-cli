@@ -146,6 +146,92 @@ def test_validate_warns_when_parameter_cell_default_is_not_literal() -> None:
     assert warnings == ["parameters cell default for 'count' cannot be checked statically"]
 
 
+def test_validate_rejects_annotation_without_parameter_default() -> None:
+    """A variable annotation alone does not provide a runtime parameter default."""
+    notebook = make_notebook(
+        papermill={"count": 3},
+        systemlink={
+            "parameters": [{"display_name": "Count", "id": "count", "type": "integer"}],
+            "version": 2,
+        },
+        parameter_source="count: int\n",
+    )
+
+    errors, warnings = validate_notebook(notebook)
+
+    assert "parameters cell does not assign a default to 'count'" in errors
+    assert not warnings
+
+
+def test_validate_detects_result_glue_calls_using_python_syntax() -> None:
+    """Whitespace in a valid scrapbook call is accepted, but comments do not count."""
+    notebook = make_notebook(
+        papermill={},
+        systemlink={
+            "outputs": [{"display_name": "Output", "id": "my_output", "type": "scalar"}],
+            "version": 2,
+        },
+        parameter_source="# no parameters\n",
+        output_source='result = [{"id": "my_output"}]\nsb.glue ("result", result)\n',
+    )
+
+    assert validate_notebook(notebook) == ([], [])
+
+    notebook["cells"][1]["source"] = '# sb.glue("result", result)\n'
+    errors, _ = validate_notebook(notebook)
+    assert 'outputs are declared but no cell calls sb.glue("result", ...)' in errors
+
+
+def test_validate_checks_declared_output_ids_in_glued_result() -> None:
+    """Literal glued results must contain every output declared in metadata."""
+    notebook = make_notebook(
+        papermill={},
+        systemlink={
+            "outputs": [{"display_name": "Total", "id": "total", "type": "scalar"}],
+            "version": 2,
+        },
+        parameter_source="# no parameters\n",
+        output_source=(
+            "total = 5\n"
+            'result = [{"id": "count", "type": "scalar", "value": total}]\n'
+            'sb.glue("result", result)\n'
+        ),
+    )
+
+    errors, _ = validate_notebook(notebook)
+
+    assert "glued result is missing declared output id 'total'" in errors
+
+
+def test_validate_warns_when_glued_results_are_dynamic() -> None:
+    """The validator reports when it cannot inspect dynamically built output IDs."""
+    notebook = make_notebook(
+        papermill={},
+        systemlink={
+            "outputs": [{"display_name": "Total", "id": "total", "type": "scalar"}],
+            "version": 2,
+        },
+        parameter_source="# no parameters\n",
+        output_source='sb.glue("result", build_results())\n',
+    )
+
+    errors, warnings = validate_notebook(notebook)
+
+    assert errors == []
+    assert warnings == [
+        'the result passed to sb.glue("result", ...) is dynamic; '
+        "output IDs cannot be checked statically"
+    ]
+
+    notebook["cells"][1]["source"] = 'result = result\nsb.glue("result", result)\n'
+    errors, warnings = validate_notebook(notebook)
+    assert errors == []
+    assert warnings == [
+        'the result passed to sb.glue("result", ...) is dynamic; '
+        "output IDs cannot be checked statically"
+    ]
+
+
 def test_validate_boolean_dropdown_options() -> None:
     """Boolean parameters accept [true, false] options and reject other values."""
 
@@ -205,6 +291,28 @@ def test_build_notebook_supports_scalar_parameter_types() -> None:
     assert namespace["enabled"] is True
     query_parameter = parameters_cell["metadata"]["systemlink"]["parameters"][4]
     assert query_parameter["default_display"]["results_filter"][0]["queryOperandValue"] == 30
+
+
+def test_build_notebook_does_not_apply_default_query_display_to_custom_query() -> None:
+    """A custom query default does not get the unrelated 30-day query-builder display."""
+    notebook = build_notebook(
+        {
+            "parameters": [
+                {
+                    "id": "query",
+                    "display_name": "Query",
+                    "type": "test_monitor_result_query",
+                    "default": 'status.statusType == "PASSED"',
+                }
+            ]
+        }
+    )
+    parameter = notebook["cells"][3]["metadata"]["systemlink"]["parameters"][0]
+
+    assert "default_display" not in parameter
+    errors, warnings = validate_notebook(notebook)
+    assert errors == []
+    assert any("default_display is missing" in warning for warning in warnings)
 
 
 @pytest.mark.parametrize(

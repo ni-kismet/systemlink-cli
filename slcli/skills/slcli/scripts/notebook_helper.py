@@ -6,7 +6,6 @@ import argparse
 import ast
 import json
 import keyword
-import re
 import sys
 import uuid
 from pathlib import Path
@@ -74,8 +73,6 @@ INTERFACE_VERSIONS = {"Work Item Automations": 1}
 INTERFACE_OUTPUTS: dict[str, dict[str, str]] = {
     "Systems Grid": {"id": "systems_column", "display_name": "Systems Column", "type": "data_frame"}
 }
-
-_RESULT_GLUE_PATTERN = re.compile(r"""sb\.glue\(\s*["']result["']""")
 
 
 def _cell_source(cell: dict[str, Any]) -> str:
@@ -145,11 +142,58 @@ def _parameter_assignments(source: str) -> tuple[dict[str, ast.expr | None], Syn
                 for name in names:
                     assignments[name] = statement.value if isinstance(target, ast.Name) else None
         elif isinstance(statement, ast.AnnAssign):
+            if statement.value is None:
+                continue
             for name in _assignment_names(statement.target):
                 assignments[name] = (
                     statement.value if isinstance(statement.target, ast.Name) else None
                 )
     return assignments, None
+
+
+def _is_scrapbook_glue_call(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "sb"
+        and node.func.attr == "glue"
+    )
+
+
+def _literal_result_ids(
+    expression: ast.expr,
+    assignments: dict[str, ast.expr | None],
+    resolving: set[str] | None = None,
+) -> tuple[set[str], bool]:
+    resolving = resolving or set()
+    if isinstance(expression, ast.Name):
+        if expression.id in resolving:
+            return set(), False
+        assigned_value = assignments.get(expression.id)
+        if assigned_value is None:
+            return set(), False
+        return _literal_result_ids(assigned_value, assignments, resolving | {expression.id})
+    if not isinstance(expression, (ast.List, ast.Tuple)):
+        return set(), False
+
+    result_ids: set[str] = set()
+    for item in expression.elts:
+        if not isinstance(item, ast.Dict):
+            return result_ids, False
+        id_value = next(
+            (
+                value
+                for key, value in zip(item.keys, item.values)
+                if isinstance(key, ast.Constant) and key.value == "id"
+            ),
+            None,
+        )
+        if isinstance(id_value, ast.Constant) and isinstance(id_value.value, str):
+            result_ids.add(id_value.value)
+        elif id_value is not None:
+            return result_ids, False
+    return result_ids, True
 
 
 def _validate_named_entries(
@@ -365,26 +409,79 @@ def validate_notebook(notebook: Any, interface: str | None = None) -> tuple[list
     for name in sorted(assigned - set(papermill_parameters) - declared_ids):
         warnings.append(f"parameters cell variable {name!r} is not a papermill parameter")
 
-    code = "\n".join(
-        _cell_source(cell)
+    code_cells = [
+        cell
         for cell in cells
         if isinstance(cell, dict)
         and cell.get("cell_type") == "code"
         and cell is not parameters_cell
-    )
+    ]
     if outputs:
+        has_glue_call = False
+        result_payloads: list[tuple[ast.expr | None, dict[str, ast.expr | None]]] = []
+        code_assignments: dict[str, ast.expr | None] = {}
+        for cell in code_cells:
+            try:
+                module = ast.parse(_cell_source(cell))
+            except SyntaxError:
+                warnings.append("code cell could not be parsed; scrapbook calls cannot be checked")
+                continue
+            for statement in module.body:
+                for node in ast.walk(statement):
+                    if not isinstance(node, ast.Call) or not _is_scrapbook_glue_call(node):
+                        continue
+                    has_glue_call = True
+                    if (
+                        node.args
+                        and isinstance(node.args[0], ast.Constant)
+                        and node.args[0].value == "result"
+                    ):
+                        payload = node.args[1] if len(node.args) > 1 else None
+                        result_payloads.append((payload, dict(code_assignments)))
+                if isinstance(statement, ast.Assign):
+                    for target in statement.targets:
+                        names = _assignment_names(target)
+                        for name in names:
+                            code_assignments[name] = (
+                                statement.value if isinstance(target, ast.Name) else None
+                            )
+                elif isinstance(statement, ast.AnnAssign) and statement.value is not None:
+                    for name in _assignment_names(statement.target):
+                        code_assignments[name] = (
+                            statement.value if isinstance(statement.target, ast.Name) else None
+                        )
+
         if version == 2:
-            if not _RESULT_GLUE_PATTERN.search(code):
+            if not result_payloads:
                 errors.append('outputs are declared but no cell calls sb.glue("result", ...)')
+            else:
+                result_ids: set[str] = set()
+                statically_checkable = True
+                for payload, assignments_at_call in result_payloads:
+                    if payload is None:
+                        statically_checkable = False
+                        continue
+                    payload_ids, is_checkable = _literal_result_ids(payload, assignments_at_call)
+                    result_ids.update(payload_ids)
+                    statically_checkable = statically_checkable and is_checkable
+                if not statically_checkable:
+                    warnings.append(
+                        'the result passed to sb.glue("result", ...) is dynamic; '
+                        "output IDs cannot be checked statically"
+                    )
+                else:
+                    for output in outputs:
+                        if output["id"] not in result_ids:
+                            errors.append(
+                                f"glued result is missing declared output id {output['id']!r}"
+                            )
             for output in outputs:
-                if output["id"] not in code:
-                    warnings.append(f"output id {output['id']!r} is not referenced in code")
                 if output.get("type") not in REPORT_OUTPUT_TYPES | {"vector"}:
                     warnings.append(
                         f"output {output['id']!r} type {output.get('type')!r} is not "
                         "rendered by dashboards or Grafana"
                     )
-        elif "sb.glue(" not in code:
+        elif not has_glue_call:
             warnings.append("outputs are declared but no cell calls sb.glue(...)")
 
     if interface is not None:
@@ -511,6 +608,13 @@ def build_notebook(spec: dict[str, Any], interface: str | None = None) -> dict[s
     papermill_parameters: dict[str, Any] = {}
     for parameter in spec.get("parameters", []):
         param_type = parameter.get("type", "string")
+        if "default" in parameter:
+            default = parameter["default"]
+        elif parameter.get("options"):
+            default = parameter["options"][0]
+        else:
+            default = _default_for_type(param_type)
+
         entry: dict[str, Any] = {
             "display_name": parameter.get("display_name", parameter.get("id", "")),
             "id": parameter.get("id", ""),
@@ -519,19 +623,14 @@ def build_notebook(spec: dict[str, Any], interface: str | None = None) -> dict[s
         if "options" in parameter:
             entry["options"] = parameter["options"]
         if param_type == "test_monitor_result_query":
-            entry["default_display"] = parameter.get(
-                "default_display", DEFAULT_RESULT_QUERY_DISPLAY
-            )
+            if "default_display" in parameter:
+                entry["default_display"] = parameter["default_display"]
+            elif default == DEFAULT_RESULT_QUERY:
+                entry["default_display"] = DEFAULT_RESULT_QUERY_DISPLAY
         elif "default_display" in parameter:
             entry["default_display"] = parameter["default_display"]
         systemlink_parameters.append(entry)
 
-        if "default" in parameter:
-            default = parameter["default"]
-        elif parameter.get("options"):
-            default = parameter["options"][0]
-        else:
-            default = _default_for_type(param_type)
         papermill_parameters[entry["id"]] = default
     papermill_parameters.update(spec.get("hidden_parameters", {}))
 
