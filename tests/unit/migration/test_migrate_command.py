@@ -18,7 +18,12 @@ from click.testing import CliRunner, Result
 from slcli import migrate_click
 from slcli.migrate_click import register_migrate_command
 from slcli.migration import command, orchestration, trust
-from slcli.migration.assets.models import AssetDiscovery
+from slcli.migration.assets.models import (
+    AssetBatchFailure,
+    AssetDiscovery,
+    AssetMigration,
+    AssetReconciliation,
+)
 from slcli.migration.auth import report as authorization_report
 from slcli.migration.auth.requirements import (
     MigrationPermissionReport,
@@ -113,6 +118,7 @@ class FakeDiscovery:
     destination_workspaces: Tuple[str, ...] = ("Lab", "Default", "Dest")
     created_destination_workspaces: List[str] = field(default_factory=list)
     migration: TestMonitorMigration = TestMonitorMigration()
+    assets: AssetMigration = AssetMigration()
     inputs: List[RunInputs] = field(default_factory=list)
     destination_error: Optional[Exception] = None
     certificates: Dict[str, str] = field(default_factory=dict)
@@ -190,6 +196,7 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
             discovery=migration_discovery,
             test_monitor=fake.migration,
             files=FileTransfer(),
+            assets=fake.assets,
         )
 
     monkeypatch.setattr(
@@ -970,6 +977,37 @@ def test_conflicts_alone_succeed(fake_discovery: FakeDiscovery) -> None:
 
     assert result.exit_code == 0, result.output
     assert "Product conflicts: 1" in result.output
+
+
+def test_asset_conflicts_are_reported_without_failing(fake_discovery: FakeDiscovery) -> None:
+    """Asset conflicts appear in the reconciliation summary and do not fail the run."""
+    fake_discovery.assets = AssetMigration(
+        reconciliations=(
+            AssetReconciliation(source_id="a1", decision="create"),
+            AssetReconciliation(
+                source_id="a2", decision="conflict", reason="multiple destination assets match"
+            ),
+        )
+    )
+
+    result = _migrate("run", "--source-profile", "source", "--destination-profile", "destination")
+
+    assert result.exit_code == 0, result.output
+    assert "  To create: 1" in result.output
+    assert "    a2: multiple destination assets match" in result.output
+
+
+def test_failed_asset_batches_exit_non_zero_after_summary(fake_discovery: FakeDiscovery) -> None:
+    """Each asset of a failed reconciliation batch counts as a failed item."""
+    fake_discovery.assets = AssetMigration(
+        failures=(AssetBatchFailure(batch=0, source_ids=("a1", "a2"), error_type="HTTPError"),)
+    )
+
+    result = _migrate("run", "--source-profile", "source", "--destination-profile", "destination")
+
+    assert result.exit_code == 1
+    assert "batch 0 (2 assets): HTTPError" in result.output
+    assert "2 items failed to migrate." in result.output
 
 
 def test_batch_sizes_are_persisted(fake_discovery: FakeDiscovery) -> None:

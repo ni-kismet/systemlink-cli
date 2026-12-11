@@ -1,9 +1,15 @@
 """Human-readable summaries of migration discovery, mapping, and outcomes."""
 
 from collections import Counter
-from typing import List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence
 
-from slcli.migration.assets.models import AssetDiscovery, DiscoveredAsset, UnmappedFileLinkCause
+from slcli.migration.assets.models import (
+    AssetDiscovery,
+    AssetMigration,
+    DiscoveredAsset,
+    ReconciliationDecision,
+    UnmappedFileLinkCause,
+)
 from slcli.migration.feeds.models import FeedDiscovery, FeedWarning
 from slcli.migration.feeds.validation import MAX_DESCRIPTION_UTF16_UNITS
 from slcli.migration.files.models import FileDiscovery
@@ -15,6 +21,14 @@ MAX_LISTED_ITEMS = 10
 _UNMAPPED_FILE_CAUSES = {
     "workspace-not-selected": "workspace not selected",
     "source-file-missing": "missing or inaccessible on the source",
+}
+_RECONCILIATION_LABELS: Dict[ReconciliationDecision, str] = {
+    "create": "To create",
+    "recreate": "To recreate",
+    "resume-merge": "To resume",
+    "accepted-existing": "Existing, to adopt",
+    "skipped": "Already migrated",
+    "conflict": "Conflicts",
 }
 
 
@@ -130,10 +144,10 @@ def _cause(cause: Optional[UnmappedFileLinkCause]) -> str:
     return _UNMAPPED_FILE_CAUSES[cause] if cause else "cause unknown"
 
 
-def _limited(items: Sequence[str]) -> List[str]:
+def _limited(items: Sequence[str], where: str = "in the saved plan") -> List[str]:
     lines = [f"    {item}" for item in items[:MAX_LISTED_ITEMS]]
     if len(items) > MAX_LISTED_ITEMS:
-        lines.append(f"    +{len(items) - MAX_LISTED_ITEMS} more in the saved plan")
+        lines.append(f"    +{len(items) - MAX_LISTED_ITEMS} more {where}")
     return lines
 
 
@@ -177,6 +191,41 @@ def format_asset_plan(plan: AssetDiscovery) -> str:
             "select its file's workspace or fix the link on the source, then create a new plan."
         )
     return "\n".join(lines)
+
+
+def format_asset_reconciliation(migration: AssetMigration) -> str:
+    """Return how planned assets reconcile with the destination, with the first problems."""
+    counts = Counter(reconciliation.decision for reconciliation in migration.reconciliations)
+    conflicts = [
+        f"{reconciliation.source_id}: {reconciliation.reason}"
+        for reconciliation in migration.reconciliations
+        if reconciliation.decision == "conflict"
+    ]
+    elsewhere = [
+        f"{reconciliation.source_id}: expected workspace {reconciliation.expected_workspace}"
+        for reconciliation in migration.reconciliations
+        if reconciliation.expected_workspace
+    ]
+    failures = [
+        f"batch {failure.batch} ({len(failure.source_ids)} assets): {failure.error_type}"
+        for failure in migration.failures
+    ]
+    return "\n".join(
+        [
+            "Asset reconciliation:",
+            "  Assets are not created or changed yet; this shows how they reconcile with the "
+            "destination.",
+            *(
+                f"  {label}: {counts[decision]}"
+                for decision, label in _RECONCILIATION_LABELS.items()
+            ),
+            *_limited(conflicts, "conflicts (see log)"),
+            f"  Existing assets in another workspace: {len(elsewhere)}",
+            *_limited(elsewhere, "(see log)"),
+            f"  Failed batches: {len(failures)}",
+            *_limited(failures, "failures (see log)"),
+        ]
+    )
 
 
 def failed_items(batches: Sequence[BatchResult]) -> List[FailedItem]:
