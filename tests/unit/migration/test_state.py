@@ -5,10 +5,11 @@ import stat
 import sys
 import uuid
 from pathlib import Path
+from typing import Any, Dict
 
 import pytest
 
-from slcli.migration.assets.models import AssetDiscovery
+from slcli.migration.assets.models import AssetDiscovery, DiscoveredAsset, UnmappedFileLink
 from slcli.migration.feeds.models import DiscoveredFeed, DiscoveredPackage, FeedDiscovery
 from slcli.migration.feeds.planning import plan_feeds
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery
@@ -168,6 +169,53 @@ def test_saved_plan_preserves_file_ids_and_cannot_be_used_by_another_run(tmp_pat
     other.plan_path.write_bytes(created.plan_path.read_bytes())
     with pytest.raises(ValueError, match="different migration"):
         other.read_plan()
+
+
+def _plan_with(asset: DiscoveredAsset) -> MigrationPlan:
+    return MigrationPlan(
+        migration_id=str(uuid.uuid4()),
+        discovery=MigrationDiscovery(
+            workspaces=DiscoveredWorkspaces(),
+            files=FileDiscovery(
+                files=(DiscoveredFile(id="mapped", workspace="Lab"),),
+                source_to_destination_id_map={"mapped": "ef" * 12},
+            ),
+            test_monitor=TestMonitorDiscovery(),
+            feeds=FeedDiscovery(),
+            assets=AssetDiscovery(assets=(asset,)),
+        ),
+    )
+
+
+def _included(**changes: Any) -> DiscoveredAsset:
+    fields: Dict[str, Any] = {
+        "id": "asset",
+        "workspace": "Lab",
+        "decision": "include",
+        "destination_workspace": "Lab",
+    }
+    return DiscoveredAsset(**{**fields, **changes})
+
+
+def test_plan_accepts_planned_assets() -> None:
+    """Excluded assets, and included assets with mapped or unmapped file links, are valid."""
+    unmapped = UnmappedFileLink(file_id="other", cause="workspace-not-selected")
+    _plan_with(DiscoveredAsset(id="asset", workspace="Lab", decision="exclude"))
+    _plan_with(_included(file_ids=("mapped", "other"), unmapped_file_links=(unmapped,)))
+
+
+@pytest.mark.parametrize(
+    ("asset", "message"),
+    [
+        (DiscoveredAsset(id="asset", workspace="Lab"), "Asset asset is not planned"),
+        (_included(destination_workspace=None), "has no destination workspace"),
+        (_included(file_ids=("other",)), "links a file that is not in the plan"),
+    ],
+)
+def test_plan_rejects_inconsistent_assets(asset: DiscoveredAsset, message: str) -> None:
+    """A plan cannot be loaded when an asset's decision does not match the rest of the plan."""
+    with pytest.raises(ValueError, match=message):
+        _plan_with(asset)
 
 
 def test_rejects_unknown_migration_id(tmp_path: Path) -> None:

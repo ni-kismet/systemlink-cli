@@ -54,6 +54,15 @@ class MigrationPlan(VersionedModel):
         planned_ids = self.discovery.files.source_to_destination_id_map
         if planned_ids.keys() != {file.id for file in self.discovery.files.files}:
             raise ValueError("The plan does not map every discovered file")
+        for asset in self.discovery.assets.assets:
+            if asset.decision is None:
+                raise ValueError(f"Asset {asset.id} is not planned")
+            if asset.decision == "include":
+                if asset.destination_workspace is None:
+                    raise ValueError(f"Asset {asset.id} has no destination workspace")
+                unmapped = {link.file_id for link in asset.unmapped_file_links}
+                if not set(asset.file_ids) - unmapped <= planned_ids.keys():
+                    raise ValueError(f"Asset {asset.id} links a file that is not in the plan")
         return self
 
 
