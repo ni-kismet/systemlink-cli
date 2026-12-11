@@ -11,6 +11,7 @@ UnmappedFileLinkCause = Literal["workspace-not-selected", "source-file-missing"]
 ReconciliationDecision = Literal[
     "create", "skipped", "recreate", "resume-merge", "accepted-existing", "conflict"
 ]
+OwnershipKind = Literal["create", "adopt"]
 
 
 class _Persisted(BaseModel):
@@ -106,4 +107,14 @@ class AssetReconciliation(_Persisted):
     reason: Optional[str] = None
     """Why the asset is a conflict."""
     expected_workspace: Optional[str] = None
-    """The mapped workspace of an accepted asset that is in a different workspace."""
+    """The workspace the asset is mapped to. 
+
+    Set only when the accepted existing asset is in a different workspace.
+    """
+
+
+class OwnershipCheckpoint(_Persisted, VersionedModel):
+    """Proof that this migration created or adopted the destination asset for a source asset."""
+
+    source_id: str
+    kind: OwnershipKind

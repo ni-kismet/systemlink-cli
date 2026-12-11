@@ -13,8 +13,12 @@ from slcli.migration.annotations import (
     STATUS,
 )
 from slcli.migration.assets.client import DestinationAsset
-from slcli.migration.assets.models import AssetReconciliation, DiscoveredAsset
-from slcli.migration.assets.ownership import OwnershipCheckpoint, OwnershipKind
+from slcli.migration.assets.models import (
+    AssetReconciliation,
+    DiscoveredAsset,
+    OwnershipCheckpoint,
+    OwnershipKind,
+)
 from slcli.migration.assets.reconciliation import reconcile_assets
 
 MIGRATION = "migration-1"
