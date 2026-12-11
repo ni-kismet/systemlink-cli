@@ -10,6 +10,7 @@ from slcli.migration.annotations import INCOMPLETE, MIGRATION_ID, SOURCE_HOSTNAM
 from slcli.migration.assets import migration_task
 from slcli.migration.assets.client import DestinationAsset
 from slcli.migration.assets.models import (
+    AssetBatchFailure,
     AssetDiscovery,
     AssetMigration,
     AssetReconciliation,
@@ -120,3 +121,30 @@ def test_migration_reconciles_each_batch_against_the_destination(
         ),
         AssetReconciliation(source_id="a3", decision="recreate", destination_id="d3"),
     ]
+
+
+class _FailingAssetClient(_FakeAssetClient):
+    def query_by_serial_numbers(self, serial_numbers: Iterable[str]) -> List[DestinationAsset]:
+        if "sn-2" in serial_numbers:
+            raise RuntimeError("query failed")
+        return super().query_by_serial_numbers(serial_numbers)
+
+
+def test_migration_records_batches_that_fail_and_reconciles_the_rest(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, prefect_results: None
+) -> None:
+    """A failed batch lists its assets and error type while other batches are reconciled."""
+    monkeypatch.setattr(
+        migration_task,
+        "resolve_migration_connection",
+        lambda profile: MigrationConnection(profile, f"https://{profile}.example.com", {}),
+    )
+    monkeypatch.setattr(migration_task, "AssetClient", _FailingAssetClient)
+    discovery = AssetDiscovery(assets=(_planned("a1", "sn-1"), _planned("a2", "sn-2")))
+
+    migration = _migrate_assets(discovery, tmp_path)
+
+    assert migration.reconciliations == (AssetReconciliation(source_id="a1", decision="create"),)
+    assert migration.failures == (
+        AssetBatchFailure(batch=1, source_ids=("a2",), error_type="RuntimeError"),
+    )

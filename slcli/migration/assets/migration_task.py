@@ -1,5 +1,6 @@
 """Prefect tasks that migrate planned assets in batches."""
 
+import logging
 from pathlib import Path
 from typing import Dict, List, Mapping, Tuple
 
@@ -9,6 +10,7 @@ from prefect.cache_policies import NO_CACHE
 from slcli.migration.assets.client import AssetClient
 from slcli.migration.assets.identification import identify
 from slcli.migration.assets.models import (
+    AssetBatchFailure,
     AssetDiscovery,
     AssetMigration,
     AssetReconciliation,
@@ -17,8 +19,11 @@ from slcli.migration.assets.models import (
 from slcli.migration.assets.ownership import OwnershipCheckpoint, load_checkpoints
 from slcli.migration.assets.reconciliation import batch_assets, reconcile_assets
 from slcli.migration.connection import resolve_migration_connection
+from slcli.migration.flows.batching import failed_batch_error_type
 from slcli.migration.flows.service import service_task
 from slcli.migration.workspaces import WorkspaceMapping
+
+_logger = logging.getLogger(__name__)
 
 
 # Reconciliation reads destination state, which can change between runs, so its
@@ -66,6 +71,9 @@ def migrate_assets_task(
 ) -> AssetMigration:
     """Reconcile the planned assets with the destination in batch tasks.
 
+    A batch that raises is recorded in the result's failures with its assets; the other
+    batches still complete.
+
     Args:
         migration_id: Migration whose annotations and checkpoints identify its assets.
         source_profile: Name of the source profile.
@@ -88,8 +96,18 @@ def migrate_assets_task(
         list(range(len(batches))),
         batches,
     )
-    return AssetMigration(
-        reconciliations=tuple(
-            reconciliation for future in futures for reconciliation in future.result()
+    reconciliations: List[AssetReconciliation] = []
+    failures: List[AssetBatchFailure] = []
+    for index, (batch, future) in enumerate(zip(batches, futures)):
+        future.wait()
+        if future.state.is_completed():
+            reconciliations.extend(future.result())
+            continue
+        error_type = failed_batch_error_type(future)
+        _logger.error("Batch assets[%d] failed before reconciling: %s", index, error_type)
+        failures.append(
+            AssetBatchFailure(
+                batch=index, source_ids=tuple(asset.id for asset in batch), error_type=error_type
+            )
         )
-    )
+    return AssetMigration(reconciliations=tuple(reconciliations), failures=tuple(failures))
