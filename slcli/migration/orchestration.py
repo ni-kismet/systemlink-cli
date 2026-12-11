@@ -132,6 +132,8 @@ def _execute_plan(run: MigrationRun, api_url: str, plan: MigrationPlan) -> Migra
                 inputs.product_batch_size,
                 inputs.result_batch_size,
                 plan.discovery,
+                inputs.asset_batch_size,
+                run.asset_ownership_path,
             )
         except ValueError as exc:
             raise click.ClickException(str(exc)) from exc

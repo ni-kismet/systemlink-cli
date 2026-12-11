@@ -20,6 +20,7 @@ from slcli.migration.assets.models import (
     DiscoveredAsset,
 )
 from slcli.migration.assets.ownership import OwnershipCheckpoint
+from slcli.migration.flows.batching import partition_by_weight
 
 
 def _same_part(
@@ -48,6 +49,23 @@ def _same_asset(planned: AssetIdentification, existing: AssetIdentification) -> 
             planned.vendor_number, planned.vendor_name, existing.vendor_number, existing.vendor_name
         )
     )
+
+
+def batch_assets(assets: Iterable[DiscoveredAsset], size: int) -> List[List[DiscoveredAsset]]:
+    """Split included assets into stable batches that keep each serial number together.
+
+    Assets that Asset Service treats as the same asset share a serial number, so
+    keeping them in one batch lets :func:`reconcile_assets` report them as conflicts.
+    A serial number with more than ``size`` assets forms a batch of its own.
+    """
+    by_serial: Dict[str, List[DiscoveredAsset]] = {}
+    for asset in assets:
+        if asset.decision == "include":
+            by_serial.setdefault(identify(asset).serial_number, []).append(asset)
+    return [
+        [asset for group in batch for asset in group]
+        for batch in partition_by_weight(list(by_serial.values()), size, len)
+    ]
 
 
 def reconcile_assets(

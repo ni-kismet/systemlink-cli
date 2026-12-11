@@ -41,6 +41,7 @@ from slcli.migration.state import (
 from slcli.migration.summary import (
     failed_items,
     format_asset_plan,
+    format_asset_reconciliation,
     format_migration_summary,
     format_summary,
     format_workspace_mapping,
@@ -343,6 +344,29 @@ def _apply(
         feeds = outcome.discovery.feeds
         migration = outcome.test_monitor
         failed = len(failed_items(migration.products)) + len(failed_items(migration.results))
+        failed += sum(len(failure.source_ids) for failure in outcome.assets.failures)
+        for reconciliation in outcome.assets.reconciliations:
+            if reconciliation.decision == "conflict":
+                _logger.info(
+                    "Asset conflict: source=%s destination=%s reason=%s",
+                    reconciliation.source_id,
+                    reconciliation.destination_id,
+                    reconciliation.reason,
+                )
+            elif reconciliation.expected_workspace:
+                _logger.info(
+                    "Existing asset in another workspace: source=%s destination=%s expected=%s",
+                    reconciliation.source_id,
+                    reconciliation.destination_id,
+                    reconciliation.expected_workspace,
+                )
+        for failure in outcome.assets.failures:
+            _logger.info(
+                "Asset batch %d failed: assets=%s error=%s",
+                failure.batch,
+                list(failure.source_ids),
+                failure.error_type,
+            )
         _logger.info(
             "Migration completed: products=%d results=%d files=%d feeds_included=%d "
             "feeds_excluded=%d failed_workspaces=%s failed_file_workspaces=%s failed_items=%d",
@@ -358,6 +382,7 @@ def _apply(
     click.echo(format_workspace_mapping(outcome.mapping))
     click.echo(format_summary(test_monitor, files, feeds))
     click.echo(format_migration_summary(migration))
+    click.echo(format_asset_reconciliation(outcome.assets))
     click.echo(f"Log: {log_path}")
     if _all_workspaces_failed(test_monitor, files):
         raise click.ClickException("Discovery failed for every workspace.")
