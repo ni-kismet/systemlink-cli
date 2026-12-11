@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.15.1 (2026-12-11)
+
+### Documentation
+
+- Refresh the documentation website design and improve navigation, install guidance, and command discovery. (docs-website-redesign)
+
+
 ## v3.15.0 (2026-12-10)
 
 ### Features
