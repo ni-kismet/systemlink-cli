@@ -766,6 +766,10 @@ def test_webapp_new_react_generates_hosted_starter(
     assert "@ni/nimble-react" in package["dependencies"]
     assert "@ni/ok-components" in package["dependencies"]
     assert (
+        package["devDependencies"]["typescript"]
+        == webapp_bootstrap._WEBAPP_REACT_VERSIONS["typescript"]
+    )
+    assert (
         package["dependencies"]["@ni/ok-components"]
         == webapp_bootstrap._WEBAPP_REACT_VERSIONS["okComponents"]
     )

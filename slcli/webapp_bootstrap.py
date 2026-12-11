@@ -41,6 +41,8 @@ _WEBAPP_REACT_VERSIONS = {
     "okComponents": "~1.21.0",
     # renovate: datasource=npm depName=@tanstack/charts
     "charts": "^1.5.0",
+    # renovate: datasource=npm depName=typescript
+    "typescript": "~7.0.2",
     # renovate: datasource=npm depName=vite
     "vite": "~8.4.2",
     # renovate: datasource=npm depName=vite-plus
@@ -688,7 +690,7 @@ def _react_package_json(
             "@types/react-dom": "^19.3.0",
             # renovate: datasource=npm depName=@vitejs/plugin-react
             "@vitejs/plugin-react": "~6.3.1",
-            "typescript": angular_versions["typescript"],
+            "typescript": versions["typescript"],
             "@cyclonedx/cyclonedx-npm": angular_versions["cyclonedxNpm"],
             "ajv": angular_versions["ajv"],
             "ajv-formats": angular_versions["ajvFormats"],
