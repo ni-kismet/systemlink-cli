@@ -175,7 +175,12 @@ def test_webapp_init_creates_starter_files(tmp_path: Path, monkeypatch: MonkeyPa
     starter = (target / "START_HERE.md").read_text(encoding="utf-8")
 
     assert "slcli webapp new <app-name>" in prompts
-    assert "Bootstrap this directory into a maintainable Angular 20 SystemLink webapp" in prompts
+    assert "Bootstrap this directory into a maintainable Angular 21 SystemLink webapp" in prompts
+    expected_cli_command = (
+        f"npx -y @angular/cli@{webapp_bootstrap._WEBAPP_SUPPORTED_ANGULAR_MAJOR} new"
+    )
+    assert expected_cli_command in prompts
+    assert expected_cli_command in starter
     assert "Angular CLI remains the source of truth" in starter
     assert "Use `slcli webapp new <app-name>`" in starter
     assert "@ni/nimble-angular" in starter
@@ -309,7 +314,7 @@ def test_webapp_new_creates_host_ready_workspace(tmp_path: Path, monkeypatch: Mo
     theme_styles = (target / "src" / "styles.scss").read_text(encoding="utf-8")
     readme = (target / "README.md").read_text(encoding="utf-8")
 
-    versions = webapp_bootstrap._WEBAPP_VERSION_MANIFEST["20"]
+    versions = webapp_bootstrap._WEBAPP_VERSION_MANIFEST["21"]
     assert package_json["dependencies"]["@ni/nimble-angular"] == versions["nimbleAngular"]
     assert package_json["dependencies"]["@ni/nimble-components"] == versions["nimbleComponents"]
     assert package_json["dependencies"]["@ni/ok-angular"] == versions["okAngular"]
@@ -321,8 +326,20 @@ def test_webapp_new_creates_host_ready_workspace(tmp_path: Path, monkeypatch: Mo
     assert package_json["engines"]["node"] == ">=24"
     assert package_json["devDependencies"]["@angular/localize"] == versions["angular"]
     assert package_json["devDependencies"]["@angular/build"] == versions["angularBuild"]
+    assert package_json["devDependencies"]["@angular/cli"] == versions["angularCli"]
     assert package_json["devDependencies"]["@cyclonedx/cyclonedx-npm"] == versions["cyclonedxNpm"]
     assert "@angular-devkit/build-angular" not in package_json["devDependencies"]
+    detail_component = (target / "src/app/features/detail/detail-page.component.ts").read_text(
+        encoding="utf-8"
+    )
+    top_level_table_component = (
+        target / "src/app/features/top-level-table/top-level-table-page.component.ts"
+    ).read_text(encoding="utf-8")
+    assert "OkFvDashboardCardModule" in detail_component
+    assert "OkFvToolbarModule" in detail_component
+    assert "OkFvStickyHeaderModule" in top_level_table_component
+    assert "OkFvToolbarModule" in top_level_table_component
+    assert not (target / "src/app/shared/ok-layout.directive.ts").exists()
     compiler_options = tsconfig_json["compilerOptions"]
     assert compiler_options["rootDir"] == "./src"
     assert compiler_options["moduleResolution"] == "bundler"
@@ -365,6 +382,7 @@ def test_webapp_new_creates_host_ready_workspace(tmp_path: Path, monkeypatch: Mo
     assert "loadTranslations" in main_ts
     assert "registerLocaleData" in main_ts
     assert "LOCALE_ID" in main_ts
+    assert "provideZoneChangeDetection()" in main_ts
     assert main_ts.index("loadTranslations(") < main_ts.index("import('./app/app.component')")
     assert "language" in locale_utils
     assert "skyline-api-languages" in locale_utils
@@ -504,7 +522,7 @@ def test_webapp_new_with_nimble_only_keeps_template_base_dependencies(
 
     assert (
         dependencies["@ni/nimble-angular"]
-        == webapp_bootstrap._WEBAPP_VERSION_MANIFEST["20"]["nimbleAngular"]
+        == webapp_bootstrap._WEBAPP_VERSION_MANIFEST["21"]["nimbleAngular"]
     )
     assert "@ni/systemlink-clients-ts" not in dependencies
     assert "@ni/ok-angular" not in dependencies
@@ -560,11 +578,11 @@ def test_webapp_new_accepts_ok_feature_pack(tmp_path: Path, monkeypatch: MonkeyP
 
     assert (
         package_json["dependencies"]["@ni/ok-angular"]
-        == webapp_bootstrap._WEBAPP_VERSION_MANIFEST["20"]["okAngular"]
+        == webapp_bootstrap._WEBAPP_VERSION_MANIFEST["21"]["okAngular"]
     )
     assert (
         package_json["dependencies"]["@ni/ok-components"]
-        == webapp_bootstrap._WEBAPP_VERSION_MANIFEST["20"]["okComponents"]
+        == webapp_bootstrap._WEBAPP_VERSION_MANIFEST["21"]["okComponents"]
     )
     assert (
         package_json["dependencies"]["@tanstack/charts"]
@@ -618,11 +636,11 @@ def test_webapp_new_accepts_spright_feature_pack(tmp_path: Path, monkeypatch: Mo
 
     assert (
         package_json["dependencies"]["@ni/nimble-components"]
-        == webapp_bootstrap._WEBAPP_VERSION_MANIFEST["20"]["nimbleComponents"]
+        == webapp_bootstrap._WEBAPP_VERSION_MANIFEST["21"]["nimbleComponents"]
     )
     assert (
         package_json["dependencies"]["@ni/spright-angular"]
-        == webapp_bootstrap._WEBAPP_VERSION_MANIFEST["20"]["sprightAngular"]
+        == webapp_bootstrap._WEBAPP_VERSION_MANIFEST["21"]["sprightAngular"]
     )
 
 
@@ -668,7 +686,7 @@ def test_webapp_sbom_filter_removes_development_components(tmp_path: Path) -> No
     top_level_development = {
         "type": "library",
         "name": "@angular/build",
-        "version": "20.3.34",
+        "version": "21.2.33",
         "bom-ref": "top-level-development",
         "properties": [{"name": "cdx:npm:package:development", "value": "true"}],
     }
@@ -754,6 +772,10 @@ def test_webapp_new_react_generates_hosted_starter(
     assert "@ni/nimble-react" in package["dependencies"]
     assert "@ni/ok-components" in package["dependencies"]
     assert (
+        package["devDependencies"]["typescript"]
+        == webapp_bootstrap._WEBAPP_REACT_VERSIONS["typescript"]
+    )
+    assert (
         package["dependencies"]["@ni/ok-components"]
         == webapp_bootstrap._WEBAPP_REACT_VERSIONS["okComponents"]
     )
@@ -800,7 +822,9 @@ def test_webapp_new_react_generates_hosted_starter(
     if toolchain == "vite-plus":
         assert package["scripts"]["start"] == "vp dev"
         assert package["devDependencies"]["vite"] == package["overrides"]["vite"]
-        assert package["overrides"]["vite"].endswith("@" + package["devDependencies"]["vite-plus"])
+        assert package["overrides"]["vite"].endswith(
+            "@" + webapp_bootstrap._WEBAPP_REACT_VERSIONS["vitePlusCore"]
+        )
         assert 'from "vite-plus"' in vite_config
     else:
         assert package["scripts"]["start"] == "vite"
