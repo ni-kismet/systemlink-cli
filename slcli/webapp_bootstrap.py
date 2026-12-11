@@ -53,7 +53,7 @@ _WEBAPP_VERSION_MANIFEST: Dict[str, Dict[str, str]] = {
         # renovate: datasource=npm depName=@angular/core
         "angular": "^20.3.29",
         # renovate: datasource=npm depName=typescript
-        "typescript": "~5.9.3",
+        "typescript": "~7.0.0",
         # renovate: datasource=npm depName=zone.js
         "zoneJs": "~0.15.1",
         # renovate: datasource=npm depName=rxjs
@@ -71,19 +71,19 @@ _WEBAPP_VERSION_MANIFEST: Dict[str, Dict[str, str]] = {
         # renovate: datasource=npm depName=ajv-formats-draft2019
         "ajvFormatsDraft2019": "^1.6.1",
         # renovate: datasource=npm depName=@ni/nimble-angular
-        "nimbleAngular": "~33.5.0",
+        "nimbleAngular": "~34.3.0",
         # renovate: datasource=npm depName=@ni/nimble-components
         "nimbleComponents": "~35.17.3",
         # renovate: datasource=npm depName=@ni/ok-components
         "okComponents": "~1.20.0",
         # renovate: datasource=npm depName=@ni/ok-angular
-        "okAngular": "2.5.4",
+        "okAngular": "3.3.14",
         # renovate: datasource=npm depName=@ni/unit-format
         "unitFormat": "^1.0.5",
         # renovate: datasource=npm depName=@ni/systemlink-clients-ts
-        "systemlinkClients": "3.0.2",
+        "systemlinkClients": "5.0.1",
         # renovate: datasource=npm depName=@ni/spright-angular
-        "sprightAngular": "9.5.9",
+        "sprightAngular": "11.0.4",
         "nodeEngine": ">=24",
         # renovate: datasource=npm depName=@playwright/test
         "playwright": "~1.65.2",
@@ -683,7 +683,7 @@ def _react_package_json(
             # renovate: datasource=npm depName=@types/react-dom
             "@types/react-dom": "^19.3.0",
             # renovate: datasource=npm depName=@vitejs/plugin-react
-            "@vitejs/plugin-react": "~5.2.0",
+            "@vitejs/plugin-react": "~6.3.0",
             "typescript": angular_versions["typescript"],
             "@cyclonedx/cyclonedx-npm": angular_versions["cyclonedxNpm"],
             "ajv": angular_versions["ajv"],
