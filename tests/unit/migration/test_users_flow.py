@@ -56,8 +56,7 @@ def test_flow_reviews_users_after_workspace_synchronization(
     def review_users(*_args: object) -> UserMigrationSelections:
         events.append("review")
         assert capsys.readouterr().out == (
-            "Creating missing destination workspaces...\n"
-            "Reviewing users...\n"
+            "Creating missing destination workspaces...\n" "Reviewing users...\n"
         )
         return UserMigrationSelections(users=[])
 
