@@ -27,6 +27,7 @@ from slcli.migration.auth.requirements import (
     check_permissions_needed_for_resource_migration,
 )
 from slcli.migration.connection import MigrationConnection
+from slcli.migration.diff import DiffState, ItemDiff, MigrationDiff, ResourceDiff
 from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
 from slcli.migration.flows import discover as discovery_flow
@@ -1382,3 +1383,25 @@ def test_interrupted_run_prints_the_resume_command(
     log = (run.directory / "migration.log").read_text(encoding="utf-8")
     assert f"Interrupted: migration={run.migration_id}" in log
     assert "Migration failed" not in log
+
+
+@pytest.mark.parametrize(("missing", "exit_code"), [(False, 0), (True, ExitCodes.GENERAL_ERROR)])
+def test_diff_saves_details_and_exits_non_zero_on_differences(
+    fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch, missing: bool, exit_code: int
+) -> None:
+    state = DiffState.MISSING if missing else DiffState.COMPLETE
+    diff = MigrationDiff(
+        source_hostname="source.example",
+        files=ResourceDiff(items=(ItemDiff(source_id="f", workspace="Lab", state=state),)),
+    )
+
+    def run_diff(run: MigrationRun, api_url: str) -> MigrationDiff:
+        run.diff_path.write_text(diff.model_dump_json(), encoding="utf-8")
+        return diff
+
+    monkeypatch.setattr(command, "run_diff", run_diff)
+
+    result = _migrate("diff", "--source-profile", "source", "--destination-profile", "destination")
+
+    [run] = fake_discovery.runs()
+    assert (result.exit_code, f"Details: {run.diff_path}" in result.output) == (exit_code, True)
