@@ -105,6 +105,11 @@ class MigrationRun:
         return self.directory / "plan.json"
 
     @property
+    def diff_path(self) -> Path:
+        """Return the path to the detailed diff of a diff run."""
+        return self.directory / "diff.json"
+
+    @property
     def client_home(self) -> Path:
         """Return the Prefect home for the slcli process running the flow."""
         return self.directory / "prefect-client"

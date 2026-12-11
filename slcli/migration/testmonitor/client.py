@@ -1,5 +1,6 @@
 """Profile-bound Test Monitor queries for migration discovery."""
 
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -57,6 +58,7 @@ class Result(ApiModel):
     status: ResultStatus
     updated_at: AwareDatetime
     started_at: Optional[AwareDatetime] = None
+    file_ids: List[str] = []
     properties: Dict[str, Optional[str]] = {}
 
 
@@ -201,6 +203,32 @@ class TestMonitorClient:
         """Yield the results in one workspace that were migrated from a source server."""
         return self.query_results(_MIGRATED_FROM, [workspace_id, source_hostname])
 
+    def query_products_in_workspace(self, workspace_id: str) -> Iterator[Product]:
+        """Yield every product in one workspace."""
+        return self.query_products("workspace == @0", [workspace_id])
+
+    def query_results_in_workspace(self, workspace_id: str) -> Iterator[Result]:
+        """Yield every result in one workspace."""
+        return self.query_results("workspace == @0", [workspace_id])
+
+    def count_steps(self, result_ids: Sequence[str]) -> int:
+        """Return how many steps the given results have in total."""
+        payload = {**_any_result_id(result_ids), "take": 0, "returnCount": True}
+        response = self._session.post(
+            f"{self._base_url}/query-steps", json=payload, timeout=REQUEST_TIMEOUT_SECONDS
+        )
+        response.raise_for_status()
+        return int(response.json()["totalCount"])
+
+    def count_steps_by_result(self, result_ids: Sequence[str]) -> Counter[str]:
+        """Return how many steps each of the given results has."""
+        query = {**_any_result_id(result_ids), "projection": ["RESULT_ID"]}
+        return Counter(
+            step["resultId"]
+            for page in self._query_pages("steps", _RecordPage, query)
+            for step in page.steps
+        )
+
     def query_records(
         self,
         collection: str,
@@ -249,6 +277,12 @@ def _any_source_id(first_substitution: int, count: int) -> str:
         f'properties["{SOURCE_ID}"] == @{first_substitution + index}' for index in range(count)
     )
     return f"({' || '.join(matches)})"
+
+
+def _any_result_id(result_ids: Sequence[str]) -> Dict[str, object]:
+    """Return a step query filter matching any of the given result IDs."""
+    matches = (f"resultId == @{index}" for index in range(len(result_ids)))
+    return {"filter": " || ".join(matches), "substitutions": list(result_ids)}
 
 
 def _whole_seconds(earliest: datetime, latest: datetime) -> List[str]:
