@@ -217,6 +217,7 @@ def test_destination_requirements_cover_selected_resource_read_and_write_operati
                         workspace="Lab",
                         status="PASSED",
                         updated_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                        started_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
                     ),
                 ),
             ),
@@ -337,6 +338,7 @@ def test_source_resource_permissions_follow_resources_in_selected_workspaces() -
                     workspace="Lab",
                     status="PASSED",
                     updated_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                    started_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
                 ),
             ),
         ),
@@ -472,6 +474,7 @@ def test_source_preflight_reports_only_permissions_needed_for_discovered_resourc
                             workspace="Lab",
                             status="PASSED",
                             updated_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                            started_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
                         ),
                     )
                     if has_results
@@ -509,6 +512,7 @@ def test_destination_requirements_follow_discovered_test_monitor_resources(
                             workspace="Lab",
                             status="PASSED",
                             updated_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                            started_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
                         ),
                     )
                     if kind == "result"
@@ -833,6 +837,7 @@ def test_real_action_and_resource_grants_allow_a_scoped_plan(
                         workspace="Lab",
                         status="PASSED",
                         updated_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                        started_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
                     ),
                 ),
             ),
@@ -985,6 +990,7 @@ def test_destination_workspace_permissions_match_scopes_and_resources(
                         workspace="Lab",
                         status="PASSED",
                         updated_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+                        started_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
                     ),
                 ),
             ),
