@@ -33,6 +33,7 @@ def test_smoke_test_webapp_runs_generation_install_sbom_and_runtime_localized_bu
 
     workspace_dir = tmp_path / "smoke-check"
     smoke_test_webapp.smoke_test_webapp(workspace_dir, "Smoke Check")
+    npm = "npm.cmd" if smoke_test_webapp.sys.platform == "win32" else "npm"
 
     assert commands == [
         (
@@ -49,10 +50,10 @@ def test_smoke_test_webapp_runs_generation_install_sbom_and_runtime_localized_bu
             ],
             None,
         ),
-        (["npm", "install"], workspace_dir),
-        (["npm", "run", "i18n:extract"], workspace_dir),
-        (["npm", "run", "sbom"], workspace_dir),
-        (["npm", "run", "build"], workspace_dir),
+        ([npm, "install"], workspace_dir),
+        ([npm, "run", "i18n:extract"], workspace_dir),
+        ([npm, "run", "sbom"], workspace_dir),
+        ([npm, "run", "build"], workspace_dir),
     ]
     assert verified_builds == [(workspace_dir, "Smoke Check")]
 
@@ -81,6 +82,96 @@ def test_verify_runtime_localized_build_uses_normalized_angular_output_path(
     )
 
     smoke_test_webapp._verify_runtime_localized_build(tmp_path, display_name)
+
+
+@pytest.mark.parametrize("toolchain", ["vite", "vite-plus"])
+def test_smoke_test_react_runs_generated_tests_and_static_build_verification(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, toolchain: str
+) -> None:
+    commands: list[list[str]] = []
+    verified: list[Path] = []
+    monkeypatch.setattr(
+        smoke_test_webapp,
+        "_run_command",
+        lambda command, cwd=None: commands.append(list(command)),
+    )
+    monkeypatch.setattr(smoke_test_webapp, "_verify_react_build", verified.append)
+    smoke_test_webapp.smoke_test_webapp(tmp_path, "react-smoke", "react", toolchain)
+    assert commands[0][-4:] == ["--framework", "react", "--toolchain", toolchain]
+    assert commands[1:] == [
+        ["npm", "install"],
+        ["npm", "run", "check"],
+        ["npm", "test"],
+        ["npm", "run", "sbom"],
+        ["npm", "run", "build"],
+    ]
+    assert verified == [tmp_path]
+
+
+@pytest.mark.parametrize("system_deps", [False, True])
+def test_smoke_test_runs_browser_checks_when_requested(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, system_deps: bool
+) -> None:
+    commands: list[list[str]] = []
+    browser_builds: list[tuple[Path, str]] = []
+    monkeypatch.setattr(
+        smoke_test_webapp,
+        "_run_command",
+        lambda command, cwd=None: commands.append(list(command)),
+    )
+    monkeypatch.setattr(smoke_test_webapp, "_verify_react_build", lambda path: None)
+    monkeypatch.setattr(
+        smoke_test_webapp,
+        "_verify_production_browser",
+        lambda path, framework: browser_builds.append((path, framework)),
+    )
+    smoke_test_webapp.smoke_test_webapp(
+        tmp_path, "app", "react", "vite-plus", browser=True, browser_system_deps=system_deps
+    )
+
+    install = ["npm", "exec", "--", "playwright", "install"]
+    if system_deps:
+        install.append("--with-deps")
+    assert commands[-2:] == [
+        [*install, "chromium"],
+        ["npm", "run", "test:e2e"],
+    ]
+    assert browser_builds == [(tmp_path, "react")]
+
+
+@pytest.mark.parametrize("asset_path", ["./assets/main.js", "/assets/main.js", "./missing.js"])
+def test_verify_react_build_checks_asset_references(tmp_path: Path, asset_path: str) -> None:
+    (tmp_path / "package.json").write_text('{"name":"react-app"}', encoding="utf-8")
+    output_dir = tmp_path / "dist/react-app"
+    assets = output_dir / "assets"
+    assets.mkdir(parents=True)
+    (assets / "main.js").write_text("import('./lazy.js')", encoding="utf-8")
+    (assets / "lazy.js").write_text("export default 1", encoding="utf-8")
+    (output_dir / "index.html").write_text(
+        f'<html><script type="module" src="{asset_path}"></script></html>',
+        encoding="utf-8",
+    )
+    if asset_path == "./assets/main.js":
+        smoke_test_webapp._verify_react_build(tmp_path)
+    else:
+        with pytest.raises(RuntimeError, match="invalid asset reference"):
+            smoke_test_webapp._verify_react_build(tmp_path)
+
+
+def test_verify_react_build_rejects_inline_scripts_in_any_case(tmp_path: Path) -> None:
+    (tmp_path / "package.json").write_text('{"name":"react-app"}', encoding="utf-8")
+    output_dir = tmp_path / "dist/react-app"
+    assets = output_dir / "assets"
+    assets.mkdir(parents=True)
+    (assets / "main.js").write_text("import('./lazy.js')", encoding="utf-8")
+    (assets / "lazy.js").write_text("export default 1", encoding="utf-8")
+    (output_dir / "index.html").write_text(
+        '<html><script type="module" src="./assets/main.js"></script>'
+        "<SCRIPT>window.injected = true</SCRIPT></html>",
+        encoding="utf-8",
+    )
+    with pytest.raises(RuntimeError, match="inline scripts"):
+        smoke_test_webapp._verify_react_build(tmp_path)
 
 
 def test_verify_runtime_localized_build_fails_when_catalog_string_is_missing(

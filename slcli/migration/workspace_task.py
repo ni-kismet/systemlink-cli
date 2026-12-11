@@ -6,10 +6,12 @@ from prefect import task
 from prefect.cache_policies import INPUTS, TASK_SOURCE
 
 from slcli.migration.connection import resolve_migration_connection
+from slcli.migration.flows.task_log import log_task_outcome
 from slcli.migration.workspace_client import WorkspaceClient
 from slcli.migration.workspaces import (
     DiscoveredWorkspaces,
     WorkspaceMapping,
+    destination_names,
     discover_workspaces,
     synchronize_workspaces,
 )
@@ -21,6 +23,7 @@ from slcli.migration.workspaces import (
     result_serializer="json",
     cache_result_in_memory=False,
     cache_policy=TASK_SOURCE + INPUTS,
+    on_completion=[log_task_outcome],
 )
 def discover_workspaces_task(
     migration_id: str, source_profile: str, explicit_workspace_selection: Optional[List[str]]
@@ -48,6 +51,7 @@ def discover_workspaces_task(
     result_serializer="json",
     cache_result_in_memory=False,
     cache_policy=TASK_SOURCE + INPUTS,
+    on_completion=[log_task_outcome],
 )
 def synchronize_workspaces_task(
     migration_id: str,
@@ -63,9 +67,10 @@ def synchronize_workspaces_task(
         WorkspaceMappingError: If a mapped destination workspace is disabled.
     """
     destination_client = WorkspaceClient(resolve_migration_connection(destination_profile))
+    needed = destination_names(source_workspaces, workspace_mappings).values()
     return synchronize_workspaces(
         source_workspaces,
-        destination_client.query_workspaces(),
+        destination_client.find_workspaces(needed),
         destination_client.create_workspace,
         workspace_mappings,
     )

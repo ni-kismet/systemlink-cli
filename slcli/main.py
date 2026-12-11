@@ -254,6 +254,7 @@ def _probe_tls_connection(api_url: str, ssl_verify: Union[bool, str]) -> List[Tu
 
     try:
         context = _build_tls_debug_context(ssl_verify)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         with socket.create_connection((hostname, port), timeout=5) as tcp_socket:
             with context.wrap_socket(tcp_socket, server_hostname=hostname) as tls_socket:
                 cert = tls_socket.getpeercert()

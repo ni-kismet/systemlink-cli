@@ -3,7 +3,8 @@
 import importlib
 import json
 import subprocess
-from typing import Any, Dict, List
+from types import SimpleNamespace
+from typing import Any, Dict, List, Optional
 
 import pytest
 
@@ -13,7 +14,7 @@ e2e_conftest: Any = importlib.import_module("tests.e2e.conftest")
 def _load_fixture_config() -> Dict[str, Any]:
     """Call the underlying E2E config fixture function."""
     fixture_function = getattr(e2e_conftest.e2e_config, "__wrapped__")
-    return fixture_function()
+    return fixture_function(None)
 
 
 def test_e2e_config_env_overrides_multi_platform_values(monkeypatch: Any) -> None:
@@ -48,6 +49,117 @@ def test_e2e_config_uses_flat_file_workspace(monkeypatch: Any) -> None:
     )
 
     assert _load_fixture_config()["workspace"] == "SLCLI-Test"
+
+
+def test_sls_replay_config_does_not_use_live_credentials(monkeypatch: Any) -> None:
+    """Replay redirects the SLS runner while leaving SLE configuration intact."""
+    monkeypatch.setattr(
+        e2e_conftest,
+        "_load_config_file",
+        lambda: {
+            "sls": {"base_url": "https://example.invalid", "api_key": "live", "workspace": "Lab"},
+            "sle": {"base_url": "https://sle.invalid", "api_key": "sle-key"},
+        },
+    )
+    fake = SimpleNamespace(fake=SimpleNamespace(base_url="http://127.0.0.1:1234"))
+    fixture_function = getattr(e2e_conftest.e2e_config, "__wrapped__")
+
+    config = fixture_function(fake)
+
+    assert config["sls"] == {
+        "base_url": "http://127.0.0.1:1234",
+        "api_key": "replay",
+        "workspace": "Lab",
+    }
+    assert config["sle"]["api_key"] == "sle-key"
+
+
+def test_sls_replay_config_without_platform_settings(monkeypatch: Any) -> None:
+    """Replay works without a config file or legacy environment variables."""
+    for key in ("SLCLI_E2E_BASE_URL", "SLCLI_E2E_API_KEY", "SLCLI_E2E_WORKSPACE"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setattr(e2e_conftest, "_load_config_file", lambda: {"timeout": 30})
+    fake = SimpleNamespace(fake=SimpleNamespace(base_url="http://127.0.0.1:1234"))
+    fixture_function = getattr(e2e_conftest.e2e_config, "__wrapped__")
+
+    config = fixture_function(fake)
+
+    assert config["sls"] == {"base_url": "http://127.0.0.1:1234", "api_key": "replay"}
+    assert config["timeout"] == 30
+
+
+@pytest.mark.parametrize(
+    ("file_config", "env_var"),
+    [
+        ({"workspace": "Lab"}, None),
+        ({"base_url": "https://example.invalid"}, None),
+        ({"sls": {"workspace": "Lab"}, "workspace": "Other"}, None),
+        ({}, "SLCLI_E2E_WORKSPACE"),
+        ({}, "SLCLI_E2E_BASE_URL"),
+        ({}, "SLCLI_E2E_API_KEY"),
+        ({"sls": {"workspace": "Lab"}}, "SLCLI_E2E_WORKSPACE"),
+    ],
+)
+def test_sls_record_replay_rejects_flat_config(
+    monkeypatch: Any, file_config: Dict[str, Any], env_var: Optional[str]
+) -> None:
+    """Record/replay fails instead of silently ignoring flat configuration."""
+    for key in ("SLCLI_E2E_BASE_URL", "SLCLI_E2E_API_KEY", "SLCLI_E2E_WORKSPACE"):
+        monkeypatch.delenv(key, raising=False)
+    if env_var is not None:
+        monkeypatch.setenv(env_var, "legacy-value")
+    monkeypatch.setattr(e2e_conftest, "_load_config_file", lambda: file_config)
+    fake = SimpleNamespace(fake=SimpleNamespace(base_url="http://127.0.0.1:1234"))
+    fixture_function = getattr(e2e_conftest.e2e_config, "__wrapped__")
+
+    with pytest.raises(pytest.UsageError, match="does not support flat E2E configuration"):
+        fixture_function(fake)
+
+
+def test_sls_replay_requires_explicit_platform(monkeypatch: Any) -> None:
+    """Replay cannot accidentally use a live server through auto selection."""
+    monkeypatch.setenv("SLCLI_E2E_SLS_MODE", "replay")
+    monkeypatch.setattr(e2e_conftest, "_get_requested_platform", lambda _: "auto")
+    fixture_function = getattr(e2e_conftest.sls_replay_server, "__wrapped__")
+
+    with pytest.raises(pytest.UsageError, match="requires --e2e-platform sls"):
+        next(fixture_function(None))
+
+
+def test_sls_replay_fails_when_a_marked_tape_is_missing(monkeypatch: Any, tmp_path: Any) -> None:
+    """A marked replay test cannot silently pass without its recording."""
+    monkeypatch.setenv("SLCLI_E2E_SLS_MODE", "replay")
+    monkeypatch.setattr(e2e_conftest, "TAPES_DIR", tmp_path)
+    node = SimpleNamespace(name="test_missing", get_closest_marker=lambda name: True)
+    request = SimpleNamespace(node=node, module=SimpleNamespace(__name__="test_example"), cls=None)
+    fixture_function = getattr(e2e_conftest.sls_replay_deck, "__wrapped__")
+
+    with pytest.raises(pytest.fail.Exception, match="Missing SLS replay tape"):
+        next(fixture_function(request, SimpleNamespace()))
+
+
+@pytest.mark.parametrize(
+    ("call_passed", "teardown_passed", "expected_saves"),
+    [(True, True, 1), (False, True, 0), (True, False, 0)],
+)
+def test_sls_recording_is_saved_only_after_success(
+    call_passed: bool, teardown_passed: bool, expected_saves: int
+) -> None:
+    """Failed or incomplete tests must not replace an existing tape."""
+    saves: List[str] = []
+    item = SimpleNamespace(stash=pytest.Stash())
+    item.stash[e2e_conftest._SLS_DECK] = SimpleNamespace(
+        recording=True, save=lambda: saves.append("saved")
+    )
+    for when, passed in (("call", call_passed), ("teardown", teardown_passed)):
+        report = SimpleNamespace(when=when, passed=passed)
+        outcome = SimpleNamespace(get_result=lambda: report)
+        hook = e2e_conftest.pytest_runtest_makereport(item, None)
+        next(hook)
+        with pytest.raises(StopIteration):
+            hook.send(outcome)
+
+    assert len(saves) == expected_saves
 
 
 def test_cli_runner_retries_rate_limited_command(monkeypatch: Any) -> None:
@@ -100,3 +212,62 @@ def test_sle_workspace_fallback_is_preserved(monkeypatch: Any) -> None:
     fixture_function = getattr(e2e_conftest.configured_workspace, "__wrapped__")
 
     assert fixture_function({"sle": {"workspace": "Default"}}, "sle") == "Other"
+
+
+@pytest.mark.parametrize(
+    ("platform", "mode", "expected"),
+    [
+        ("sls", "replay", "function"),
+        ("sls", "record", "function"),
+        ("sls", "live", "session"),
+        ("sle", "replay", "session"),
+    ],
+)
+def test_workspace_fixture_scope_isolated_for_sls_replay(
+    monkeypatch: Any, platform: str, mode: str, expected: str
+) -> None:
+    """Workspace discovery is recorded per test without changing live SLE behavior."""
+    monkeypatch.setattr(e2e_conftest, "_get_requested_platform", lambda _: platform)
+    monkeypatch.setenv("SLCLI_E2E_SLS_MODE", mode)
+    assert (
+        e2e_conftest._configured_workspace_scope(fixture_name="configured_workspace", config=None)
+        == expected
+    )
+
+
+@pytest.mark.parametrize("platform", ["sls", "sle"])
+def test_explicit_sls_skip_preserves_sle_selection(monkeypatch: Any, platform: str) -> None:
+    """Explicit SLS skips do not affect SLE or unmarked tests."""
+    monkeypatch.setattr(e2e_conftest, "_load_config_file", lambda: {})
+    monkeypatch.setattr(e2e_conftest, "_get_requested_platform", lambda _: platform)
+
+    class Item:
+        def __init__(self, *markers: str) -> None:
+            self.markers = markers
+            self.added_markers: List[Any] = []
+
+        def get_closest_marker(self, name: str) -> Any:
+            if name not in self.markers:
+                return None
+            return SimpleNamespace(kwargs={"reason": "Requires a registered system"})
+
+        def add_marker(self, marker: Any) -> None:
+            self.added_markers.append(marker)
+
+    skipped_e2e = Item("e2e", "skip_sls")
+    unmarked_e2e = Item("e2e")
+    local_e2e = Item("e2e", "e2e_no_server")
+    recorded_e2e = Item("e2e", "e2e_sls_replay")
+    migration_e2e = Item("e2e_migration")
+
+    e2e_conftest.pytest_collection_modifyitems(
+        None, [skipped_e2e, unmarked_e2e, local_e2e, recorded_e2e, migration_e2e]
+    )
+
+    assert [marker.mark.kwargs["reason"] for marker in skipped_e2e.added_markers] == (
+        ["Requires a registered system"] if platform == "sls" else []
+    )
+    assert unmarked_e2e.added_markers == []
+    assert local_e2e.added_markers == []
+    assert recorded_e2e.added_markers == []
+    assert migration_e2e.added_markers == []

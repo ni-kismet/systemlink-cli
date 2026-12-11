@@ -2,8 +2,11 @@
 
 import subprocess
 import sys
+import threading
 import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from threading import Thread
 from typing import Any, Iterator, List, Optional, Tuple
 
 import psutil
@@ -56,6 +59,100 @@ def test_stop_escalates_to_kill_for_owned_child(
 
     assert process.calls == ["terminate", "wait", "kill", "wait"]
     assert server.process_id is None
+
+
+def test_interrupted_server_does_not_start(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An interruption before launch prevents a later child from escaping cleanup."""
+    server = ManagedPrefectServer(tmp_path)
+    server.kill()
+    monkeypatch.setattr(prefect_server.subprocess, "Popen", lambda *args, **kwargs: pytest.fail())
+
+    with pytest.raises(RuntimeError, match="startup was interrupted"):
+        server._start(5000)
+    server.stop()
+
+
+def test_kill_does_not_inspect_exited_child_pid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A PID belonging to an exited child may have been reused."""
+    server = ManagedPrefectServer(tmp_path)
+    server._process = FakeProcess(exit_code=0)  # type: ignore[assignment]
+    monkeypatch.setattr(prefect_server, "_process_tree", lambda pid: pytest.fail("PID was reused"))
+
+    server.kill()
+
+
+def test_interrupt_waits_for_in_progress_launch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A child spawned just before interruption is tracked and terminated."""
+    launching = threading.Event()
+    release = threading.Event()
+    process = FakeProcess()
+    server = ManagedPrefectServer(tmp_path)
+
+    def popen(*args: Any, **kwargs: Any) -> FakeProcess:
+        launching.set()
+        assert release.wait(5)
+        return process
+
+    monkeypatch.setattr(prefect_server.subprocess, "Popen", popen)
+    monkeypatch.setattr(prefect_server, "_process_tree", lambda pid: [process])
+    monkeypatch.setattr(server, "_wait_until_ready", lambda *args: None)
+    starter = threading.Thread(target=server._start, args=(5000,))
+    stopper = threading.Thread(target=server.kill)
+    starter.start()
+    try:
+        assert launching.wait(5)
+        stopper.start()
+    finally:
+        release.set()
+        starter.join(timeout=5)
+        if stopper.ident is not None:
+            stopper.join(timeout=5)
+
+    assert not starter.is_alive()
+    assert not stopper.is_alive()
+    assert process.calls == ["kill"]
+    server.stop()
+
+
+def test_kill_does_not_wait_for_normal_server_stop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Emergency shutdown can kill a child while normal cleanup is waiting."""
+    waiting = threading.Event()
+    release = threading.Event()
+
+    class WaitingProcess(FakeProcess):
+        def wait(self, timeout: float) -> int:
+            waiting.set()
+            assert release.wait(5)
+            return super().wait(timeout)
+
+    process = WaitingProcess()
+    monkeypatch.setattr(prefect_server, "_process_tree", lambda pid: [process])
+    server = ManagedPrefectServer(tmp_path)
+    server._process = process  # type: ignore[assignment]
+    first = threading.Thread(target=server.stop)
+    second = threading.Thread(target=server.kill)
+    first.start()
+    try:
+        assert waiting.wait(5)
+        second.start()
+        second.join(timeout=5)
+        assert not second.is_alive()
+        assert process.calls == ["terminate", "kill"]
+    finally:
+        release.set()
+        first.join(timeout=5)
+        if second.ident is not None:
+            second.join(timeout=5)
+
+    assert not first.is_alive()
+    assert not second.is_alive()
+    assert process.calls == ["terminate", "kill", "wait"]
 
 
 _LAUNCHER_SCRIPT = """
@@ -197,3 +294,35 @@ def test_wait_reports_generic_timeout_without_conflict(monkeypatch: pytest.Monke
         ManagedPrefectServer._wait_until_ready(
             FakeProcess(), 5000, "http://127.0.0.1:5000/api"  # type: ignore[arg-type]
         )
+
+
+class _HealthyImpostor(BaseHTTPRequestHandler):
+    """Answers every request the way a healthy Prefect API would."""
+
+    def do_GET(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler naming
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"true")
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002 - base signature
+        pass
+
+
+def test_healthy_listener_owned_by_another_process_is_never_trusted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A spoofed healthy API on the child's port is a conflict, not a ready server."""
+    impostor = HTTPServer(("127.0.0.1", 0), _HealthyImpostor)
+    Thread(target=impostor.serve_forever, daemon=True).start()
+    port = impostor.server_address[1]
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], text=True)
+    monkeypatch.setattr(prefect_server, "_STARTUP_TIMEOUT_SECONDS", 1.0)
+    try:
+        assert prefect_server._is_healthy(f"http://127.0.0.1:{port}/api")
+        with pytest.raises(prefect_server._PortConflictError, match=f"Port {port} is in use"):
+            ManagedPrefectServer._wait_until_ready(child, port, f"http://127.0.0.1:{port}/api")
+    finally:
+        child.kill()
+        child.wait()
+        impostor.shutdown()
+        impostor.server_close()

@@ -389,6 +389,7 @@ def inspect_server_certificate(api_url: str, timeout: float = 5) -> ServerCertif
         try:
             setattr(ssl, "SSLContext", _STANDARD_SSL_CONTEXT)
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
             context.check_hostname = False
             context.verify_mode = ssl.CERT_NONE
 

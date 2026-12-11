@@ -15,7 +15,6 @@ conflicting   one with no steps                          same part number exists
 """
 
 import re
-import uuid
 from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,16 +27,19 @@ from slcli.main import cli
 from slcli.migration.annotations import COMPLETE, MIGRATION_ID, SOURCE_ID, STATUS
 from slcli.migration.state import STATE_DIR_ENV
 from slcli.migration.testmonitor.client import TestMonitorClient
+from slcli.migration.users.models import UserMigrationSelections
 from tests.e2e.migration_endpoints import (
     MigrationEndpoints,
     get_or_create_workspace,
     resolve_endpoints,
 )
-from tests.e2e.testmonitor_fixture import OwnedTestMonitorResources
+from tests.e2e.testmonitor_fixture import owned_test_monitor_resources
+from tests.e2e.workspaces import E2EWorkspace
 
 # Shared with the other migration E2E modules: workspaces cannot be deleted on shared
 # servers, so tests reuse fixed names. Each module cleans the workspace before and after.
-SOURCE_WORKSPACE = "e2e-slcli-migration-source"
+SOURCE_WORKSPACE = E2EWorkspace.SOURCE.value
+OWNER = "migration-e2e-testmonitor"
 
 pytestmark = [pytest.mark.e2e_migration, pytest.mark.testmonitor]
 
@@ -80,17 +82,11 @@ def _step(result_id: str, name: str, parent_id: str = "root") -> Dict[str, objec
 def seeded() -> Generator[Seeded, None, None]:
     """Seed the source, plant one conflicting destination product, and clean both after."""
     endpoints = resolve_endpoints()
-    source_workspace_id = get_or_create_workspace(endpoints.source, SOURCE_WORKSPACE)
-    source = OwnedTestMonitorResources(endpoints.source, {SOURCE_WORKSPACE: source_workspace_id})
-    destination = OwnedTestMonitorResources(
-        endpoints.destination,
-        {endpoints.destination_workspace: endpoints.destination_workspace_id},
-    )
-    source.clean()
-    destination.clean()
-    try:
-        run_id = uuid.uuid4().hex[:12]
-        fresh, conflicting = (f"migration-e2e-{n}-{run_id}" for n in ("fresh", "conflicting"))
+    source_workspace_id = get_or_create_workspace(endpoints.source, E2EWorkspace.SOURCE)
+    with owned_test_monitor_resources(
+        endpoints, {SOURCE_WORKSPACE: source_workspace_id}, owner=OWNER
+    ) as (source, destination):
+        fresh, conflicting = (f"migration-e2e-{n}" for n in ("fresh", "conflicting"))
         fresh_id, conflicting_id = source.create_products(
             [{"name": part, "partNumber": part} for part in (fresh, conflicting)],
             SOURCE_WORKSPACE,
@@ -114,9 +110,6 @@ def seeded() -> Generator[Seeded, None, None]:
             stepped_result=stepped,
             plain_result=plain,
         )
-    finally:
-        destination.clean()
-        source.clean()
 
 
 def _invoke(args: List[str], prefect_api_url: str) -> Result:
@@ -140,25 +133,40 @@ def _step_parents(seeded: Seeded, destination_result_id: str) -> Dict[str, Optio
     return {step["name"]: by_id.get(step.get("parentId"), {}).get("name") for step in steps}
 
 
+@dataclass(frozen=True)
+class PlannedRun:
+    """Output of ``migrate plan``, destination results it left, and ``migrate apply``."""
+
+    state: Path
+    plan: Result
+    results_after_plan: int
+    apply: Result
+
+
 @pytest.fixture(scope="module")
-def one_completed_migration_run(
+def planned_run(
     seeded: Seeded, test_prefect_server: str, tmp_path_factory: pytest.TempPathFactory
-) -> Generator[Result, None, None]:
-    """Run the migration command once and share its result across this module.
+) -> Generator[PlannedRun, None, None]:
+    """Plan a migration, then apply it, sharing both outputs across this module.
 
     Each live migration takes about a minute, so the tests below check different
     parts of one run instead of migrating separately. As a consequence:
 
     - The tests share destination state and must not change anything another
-      test checks; ``test_rerun_does_not_duplicate`` only adds a no-op re-run.
+      test checks; ``test_resume_does_not_duplicate`` only adds a no-op resume.
     - A failed migration fails every test that uses this fixture, each
       reporting the same command output.
     """
     state = tmp_path_factory.mktemp("migration-state")
     with pytest.MonkeyPatch.context() as patch:
         patch.setenv(STATE_DIR_ENV, str(state))
-        yield _invoke(
+        patch.setattr(
+            "slcli.migration.flows.migrate.select_users_task",
+            lambda *_args: UserMigrationSelections(users=[]),
+        )
+        plan = _invoke(
             [
+                "plan",
                 "--source-profile",
                 seeded.endpoints.source.profile_name,
                 "--destination-profile",
@@ -168,6 +176,23 @@ def one_completed_migration_run(
             ],
             test_prefect_server,
         )
+        assert plan.exit_code == 0, plan.output
+        results_after_plan = len(_destination_results(seeded))
+        apply = _invoke(["apply", "--migration-id", _migration_id(plan)], test_prefect_server)
+        yield PlannedRun(state, plan, results_after_plan, apply)
+
+
+@pytest.fixture(scope="module")
+def one_completed_migration_run(planned_run: PlannedRun) -> Result:
+    """The ``migrate apply`` output of the module's planned run."""
+    return planned_run.apply
+
+
+def test_plan_writes_nothing_and_apply_uses_it(planned_run: PlannedRun) -> None:
+    """Planning leaves the destination untouched; apply migrates the planned run."""
+    assert "Apply the plan with: slcli migrate apply --migration-id" in planned_run.plan.output
+    assert planned_run.results_after_plan == 0
+    assert _migration_id(planned_run.apply) == _migration_id(planned_run.plan)
 
 
 def _migration_id(result: Result) -> str:
@@ -232,17 +257,15 @@ def test_results_complete_with_step_tree(
     }
 
 
-def test_rerun_does_not_duplicate(
-    seeded: Seeded, one_completed_migration_run: Result, test_prefect_server: str
+def test_resume_does_not_duplicate(
+    seeded: Seeded, planned_run: PlannedRun, test_prefect_server: str
 ) -> None:
-    """Re-running a migration by ID reuses completed batches instead of writing again."""
+    """Resuming a finished run reuses completed batches instead of writing again."""
     before = len(_destination_results(seeded))
-    state = Path(one_completed_migration_run.output.split("Log: ")[-1].strip()).parents[1]
-
     with pytest.MonkeyPatch.context() as patch:
-        patch.setenv(STATE_DIR_ENV, str(state))
+        patch.setenv(STATE_DIR_ENV, str(planned_run.state))
         rerun = _invoke(
-            ["--migration-id", _migration_id(one_completed_migration_run)], test_prefect_server
+            ["run", "--migration-id", _migration_id(planned_run.apply)], test_prefect_server
         )
 
     assert rerun.exit_code == 0, rerun.output

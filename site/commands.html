@@ -5,23 +5,42 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Command Reference — SystemLink CLI</title>
   <meta name="description" content="Complete command reference for all slcli command groups." />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><text y='20' font-size='18'>⚡</text></svg>" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2300b050' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><polyline points='4 17 10 11 4 5'/><line x1='12' y1='19' x2='20' y2='19'/></svg>" />
+  <script>try{var t=localStorage.getItem('slcli-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
   <link rel="stylesheet" href="style.css" />
+  <script src="site.js" defer></script>
 </head>
 <body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
 
 <!-- ─── NAV ─── -->
-<nav>
+<nav aria-label="Primary">
   <div class="nav-inner">
     <a href="index.html" class="nav-logo">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
       <span>slcli</span>
     </a>
     <div class="nav-links">
       <a href="getting-started.html">Get Started</a>
-      <a href="commands.html">Commands</a>
+      <a href="commands.html" aria-current="page">Commands</a>
       <a href="workflows.html">Workflows</a>
-      <a href="https://github.com/ni-kismet/systemlink-cli" class="btn btn-sm" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/ni-kismet/systemlink-cli" class="btn btn-sm btn-outline" target="_blank" rel="noopener">GitHub</a>
+      <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch to light theme">
+        <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+      <details class="nav-mobile">
+        <summary aria-label="Toggle navigation menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+        </summary>
+        <div class="nav-mobile-panel">
+          <a href="index.html">Home</a>
+          <a href="getting-started.html">Get Started</a>
+          <a href="commands.html" aria-current="page">Commands</a>
+          <a href="workflows.html">Workflows</a>
+          <a href="https://github.com/ni-kismet/systemlink-cli" target="_blank" rel="noopener">GitHub</a>
+        </div>
+      </details>
     </div>
   </div>
 </nav>
@@ -39,82 +58,96 @@
   <div class="docs-layout">
 
     <!-- SIDEBAR -->
-    <aside class="docs-sidebar">
+    <aside class="docs-sidebar" aria-label="Command navigation">
+      <input type="search" class="sidebar-search" data-cmd-filter placeholder="Filter commands…" aria-label="Filter commands" />
       <div class="sidebar-group">
         <div class="sidebar-label">Global</div>
         <a href="#overview" class="sidebar-link">Overview</a>
         <a href="#output-formats" class="sidebar-link">Output Formats</a>
         <a href="#flag-conventions" class="sidebar-link">Flag Conventions</a>
       </div>
-      <div class="sidebar-group">
-        <div class="sidebar-label">Commands</div>
-        <a href="#mcp" class="sidebar-link">mcp</a>
+      <div class="sidebar-group" data-cmd-group>
+        <div class="sidebar-label">Test &amp; Data</div>
         <a href="#testmonitor" class="sidebar-link">testmonitor</a>
-        <a href="#asset" class="sidebar-link">asset</a>
-        <a href="#alarm" class="sidebar-link">alarm</a>
-        <a href="#system" class="sidebar-link">system</a>
-        <a href="#managed-client" class="sidebar-link">managed-client</a>
-        <a href="#state" class="sidebar-link">state</a>
         <a href="#dataframe" class="sidebar-link">dataframe</a>
         <a href="#spec" class="sidebar-link">spec</a>
+        <a href="#tag" class="sidebar-link">tag</a>
+        <a href="#file" class="sidebar-link">file</a>
+        <a href="#notebook" class="sidebar-link">notebook</a>
+      </div>
+      <div class="sidebar-group" data-cmd-group>
+        <div class="sidebar-label">Fleet &amp; Systems</div>
+        <a href="#system" class="sidebar-link">system</a>
+        <a href="#asset" class="sidebar-link">asset</a>
+        <a href="#alarm" class="sidebar-link">alarm</a>
+        <a href="#state" class="sidebar-link">state</a>
+        <a href="#feed" class="sidebar-link">feed</a>
+        <a href="#managed-client" class="sidebar-link">managed-client</a>
+      </div>
+      <div class="sidebar-group" data-cmd-group>
+        <div class="sidebar-label">Planning &amp; Automation</div>
         <a href="#workitem" class="sidebar-link">workitem</a>
         <a href="#template" class="sidebar-link">template</a>
-        <a href="#notebook" class="sidebar-link">notebook</a>
         <a href="#routine" class="sidebar-link">routine</a>
-        <a href="#feed" class="sidebar-link">feed</a>
-        <a href="#file" class="sidebar-link">file</a>
-        <a href="#tag" class="sidebar-link">tag</a>
-        <a href="#user" class="sidebar-link">user</a>
-        <a href="#config" class="sidebar-link">config</a>
-        <a href="#auth" class="sidebar-link">auth</a>
-        <a href="#workspace" class="sidebar-link">workspace</a>
         <a href="#webapp" class="sidebar-link">webapp</a>
         <a href="#comment" class="sidebar-link">comment</a>
         <a href="#customfield" class="sidebar-link">customfield</a>
+      </div>
+      <div class="sidebar-group" data-cmd-group>
+        <div class="sidebar-label">Platform &amp; Access</div>
+        <a href="#config" class="sidebar-link">config</a>
+        <a href="#auth" class="sidebar-link">auth</a>
+        <a href="#user" class="sidebar-link">user</a>
+        <a href="#workspace" class="sidebar-link">workspace</a>
         <a href="#version" class="sidebar-link">version</a>
+      </div>
+      <div class="sidebar-group" data-cmd-group>
+        <div class="sidebar-label">AI &amp; Demos</div>
         <a href="#skill" class="sidebar-link">skill</a>
+        <a href="#mcp" class="sidebar-link">mcp</a>
         <a href="#example" class="sidebar-link">example</a>
       </div>
     </aside>
 
     <!-- CONTENT -->
-    <main class="docs-content">
+    <main class="docs-content" id="main-content" tabindex="-1">
 
       <!-- ─── OVERVIEW ─── -->
-      <h1 id="overview">Command Groups</h1>
+      <h2 id="overview">Command Groups</h2>
       <p>slcli organizes commands into logical groups. Every list command supports
         <code>--format</code>. Paginated lists support <code>--take/-t</code>;
         <code>comment list</code>, <code>config trust list</code>, and
         <code>example list</code> return their available collection without this option.</p>
 
       <div class="cmd-groups">
-        <div class="cmd-group"><h3>mcp</h3><p>Model Context Protocol server install and serve commands</p><code>slcli mcp install</code></div>
-        <div class="cmd-group"><h3>testmonitor</h3><p>Test results, products, steps, measurements</p><code>slcli testmonitor result list</code></div>
-        <div class="cmd-group"><h3>asset</h3><p>Hardware assets, calibration, fleet summary</p><code>slcli asset list</code></div>
-        <div class="cmd-group"><h3>alarm</h3><p>Alarm listing, lifecycle actions, transitions, and monitoring</p><code>slcli alarm list</code></div>
-        <div class="cmd-group"><h3>system</h3><p>Managed systems, package comparison, jobs, reports</p><code>slcli system list</code></div>
-        <div class="cmd-group"><h3>managed-client</h3><p>Foreground Salt test-minion lifecycle and isolated identity state</p><code>slcli managed-client run</code></div>
-        <div class="cmd-group"><h3>state</h3><p>Saved software states, .sls import/export, history, versioning</p><code>slcli state list</code></div>
-        <div class="cmd-group"><h3>dataframe</h3><p>DataFrame tables, schema inspection, row queries, CSV export</p><code>slcli dataframe schema &lt;table-id&gt;</code></div>
-        <div class="cmd-group"><h3>spec</h3><p>Product specifications, limits, conditions, bulk import/export</p><code>slcli spec list</code></div>
-        <div class="cmd-group"><h3>workitem</h3><p>Work items, templates, workflows</p><code>slcli workitem list</code></div>
-        <div class="cmd-group"><h3>template</h3><p>Test plan templates</p><code>slcli template list</code></div>
-        <div class="cmd-group"><h3>notebook</h3><p>Jupyter notebooks, execution records</p><code>slcli notebook manage list</code></div>
-        <div class="cmd-group"><h3>routine</h3><p>Event-action routines (v1 &amp; v2)</p><code>slcli routine list</code></div>
-        <div class="cmd-group"><h3>feed</h3><p>NI Package Manager feeds &amp; packages</p><code>slcli feed list</code></div>
-        <div class="cmd-group"><h3>file</h3><p>File upload, download, query, watch</p><code>slcli file list</code></div>
-        <div class="cmd-group"><h3>tag</h3><p>Tags: create, read, values, and value history</p><code>slcli tag list</code></div>
-        <div class="cmd-group"><h3>user</h3><p>User &amp; service account management</p><code>slcli user list</code></div>
-        <div class="cmd-group"><h3>config</h3><p>Profiles, settings, and certificate trust inspection</p><code>slcli config trust show</code></div>
-        <div class="cmd-group"><h3>auth</h3><p>Authorization policies &amp; templates</p><code>slcli auth policy list</code></div>
-        <div class="cmd-group"><h3>workspace</h3><p>Workspace listing, info, disable</p><code>slcli workspace list</code></div>
-        <div class="cmd-group"><h3>webapp</h3><p>Static web app lifecycle</p><code>slcli webapp list</code></div>
-        <div class="cmd-group"><h3>comment</h3><p>Comments on any resource</p><code>slcli comment list</code></div>
-        <div class="cmd-group"><h3>customfield</h3><p>Custom field configurations</p><code>slcli customfield list</code></div>
-        <div class="cmd-group"><h3>version</h3><p>CLI version and update guidance</p><code>slcli version check</code></div>
-        <div class="cmd-group"><h3>skill</h3><p>Bundled AI skill installation and version checks</p><code>slcli skill check</code></div>
-        <div class="cmd-group"><h3>example</h3><p>Demo environment provisioning</p><code>slcli example list</code></div>
+        <a href="#mcp" class="cmd-group"><h3>mcp</h3><p>Model Context Protocol server install and serve commands</p><code>slcli mcp install</code></a>
+        <a href="#testmonitor" class="cmd-group"><h3>testmonitor</h3><p>Test results, products, steps, measurements</p><code>slcli testmonitor result list</code></a>
+        <a href="#asset" class="cmd-group"><h3>asset</h3><p>Hardware assets, calibration, fleet summary</p><code>slcli asset list</code></a>
+        <a href="#alarm" class="cmd-group"><h3>alarm</h3><p>Alarm listing, lifecycle actions, transitions, and monitoring</p><code>slcli alarm list</code></a>
+        <a href="#system" class="cmd-group"><h3>system</h3><p>Managed systems, package comparison, jobs, reports</p><code>slcli system list</code></a>
+        <a href="#managed-client" class="cmd-group"><h3>managed-client</h3><p>Foreground Salt test-minion lifecycle and isolated identity state</p><code>slcli managed-client run</code></a>
+        <a href="#state" class="cmd-group"><h3>state</h3><p>Saved software states, .sls import/export, history, versioning</p><code>slcli state list</code></a>
+        <a href="#dataframe" class="cmd-group"><h3>dataframe</h3><p>DataFrame tables, schema inspection, row queries, CSV export</p><code>slcli dataframe schema &lt;table-id&gt;</code></a>
+        <a href="#spec" class="cmd-group"><h3>spec</h3><p>Product specifications, limits, conditions, bulk import/export</p><code>slcli spec list</code></a>
+        <a href="#workitem" class="cmd-group"><h3>workitem</h3><p>Work items, templates, workflows</p><code>slcli workitem list</code></a>
+        <a href="#template" class="cmd-group"><h3>template</h3><p>Test plan templates</p><code>slcli template list</code></a>
+        <a href="#notebook" class="cmd-group"><h3>notebook</h3><p>Jupyter notebooks, execution records</p><code>slcli notebook manage list</code></a>
+        <a href="#routine" class="cmd-group"><h3>routine</h3><p>Event-action routines (v1 &amp; v2)</p><code>slcli routine list</code></a>
+        <a href="#feed" class="cmd-group"><h3>feed</h3><p>NI Package Manager feeds &amp; packages</p><code>slcli feed list</code></a>
+        <a href="#file" class="cmd-group"><h3>file</h3><p>File upload, download, query, watch</p><code>slcli file list</code></a>
+        <a href="#tag" class="cmd-group"><h3>tag</h3><p>Tags: create, read, values, and value history</p><code>slcli tag list</code></a>
+        <a href="#user" class="cmd-group"><h3>user</h3><p>User &amp; service account management</p><code>slcli user list</code></a>
+        <a href="#config" class="cmd-group"><h3>config</h3><p>Profiles, settings, and certificate trust inspection</p><code>slcli config trust show</code></a>
+        <a href="#auth" class="cmd-group"><h3>auth</h3><p>Authorization policies &amp; templates</p><code>slcli auth policy list</code></a>
+        <a href="#workspace" class="cmd-group"><h3>workspace</h3><p>Workspace listing, info, disable</p><code>slcli workspace list</code></a>
+        <a href="#webapp" class="cmd-group"><h3>webapp</h3><p>Static web app lifecycle</p><code>slcli webapp list</code></a>
+        <a href="#comment" class="cmd-group"><h3>comment</h3><p>Comments on any resource</p><code>slcli comment list</code></a>
+        <a href="#customfield" class="cmd-group"><h3>customfield</h3><p>Custom field configurations</p><code>slcli customfield list</code></a>
+        <a href="#version" class="cmd-group"><h3>version</h3><p>CLI version and update guidance</p><code>slcli version check</code></a>
+        <a href="#skill" class="cmd-group"><h3>skill</h3><p>Bundled AI skill installation and version checks</p><code>slcli skill check</code></a>
+        <a href="#example" class="cmd-group"><h3>example</h3><p>Demo environment provisioning</p><code>slcli example list</code></a>
       </div>
+      <p class="cmd-empty" data-cmd-empty hidden>No matching command groups.</p>
 
       <!-- ─── OUTPUT FORMATS ─── -->
       <h2 id="output-formats">Output Formats</h2>
@@ -177,27 +210,27 @@ slcli testmonitor result list --format json --take 100</code></pre>
 
       <h3>Install Client Configuration</h3>
       <pre><code># Register with VS Code Copilot Agent mode in the current workspace
-    slcli mcp install
+slcli mcp install
 
-    # Register with Claude Desktop
-    slcli mcp install --target claude
+# Register with Claude Desktop
+slcli mcp install --target claude
 
-    # Register with Cursor or Codex CLI
-    slcli mcp install --target cursor
-    slcli mcp install --target codex
+# Register with Cursor or Codex CLI
+slcli mcp install --target cursor
+slcli mcp install --target codex
 
-    # Write all supported configs at once
-    slcli mcp install --target all</code></pre>
+# Write all supported configs at once
+slcli mcp install --target all</code></pre>
 
       <h3>Serve The MCP Endpoint</h3>
       <pre><code># Default streamable HTTP transport for the MCP Inspector and browser tooling
-    slcli mcp serve
+slcli mcp serve
 
-    # Stdio transport for AI clients that spawn the server directly
-    slcli mcp serve --transport stdio
+# Stdio transport for AI clients that spawn the server directly
+slcli mcp serve --transport stdio
 
-    # Bind to a custom host and port
-    slcli mcp serve --transport streamable-http --host 0.0.0.0 --port 9000</code></pre>
+# Bind to a custom host and port
+slcli mcp serve --transport streamable-http --host 0.0.0.0 --port 9000</code></pre>
 
       <p>Streamable HTTP serves the MCP endpoint at <code>http://127.0.0.1:8765/mcp</code> by default.</p>
 
@@ -285,30 +318,30 @@ slcli asset delete &lt;asset-id&gt; --force</code></pre>
 
       <h3>List &amp; Filter</h3>
       <pre><code># List active alarms in the effective workspace
-    slcli alarm list
+slcli alarm list
 
-    # Search alarm history across all workspaces
-    slcli alarm list --state all --workspace all --format json
+# Search alarm history across all workspaces
+slcli alarm list --state all --workspace all --format json
 
-    # Filter by severity and resource
-    slcli alarm list --min-severity 3 --resource-type Tag</code></pre>
+# Filter by severity and resource
+slcli alarm list --min-severity 3 --resource-type Tag</code></pre>
 
       <h3>Inspect &amp; Manage</h3>
       <pre><code># Inspect one alarm instance
-    slcli alarm get &lt;instance-id&gt;
+slcli alarm get &lt;instance-id&gt;
 
-    # Acknowledge, force-clear, or delete alarm instances
-    slcli alarm acknowledge &lt;instance-id&gt;
-    slcli alarm force-clear &lt;instance-id&gt; --yes
-    slcli alarm delete &lt;instance-id&gt; --yes
+# Acknowledge, force-clear, or delete alarm instances
+slcli alarm acknowledge &lt;instance-id&gt;
+slcli alarm force-clear &lt;instance-id&gt; --yes
+slcli alarm delete &lt;instance-id&gt; --yes
 
-    # Create an alarm or report a SET/CLEAR transition
-    slcli alarm transition &lt;alarm-id&gt; --severity 3 --display-name "High disk use"
-    slcli alarm transition &lt;alarm-id&gt; --transition CLEAR
+# Create an alarm or report a SET/CLEAR transition
+slcli alarm transition &lt;alarm-id&gt; --severity 3 --display-name "High disk use"
+slcli alarm transition &lt;alarm-id&gt; --transition CLEAR
 
-    # Render a live dashboard or a single snapshot
-    slcli alarm monitor
-    slcli alarm monitor --once --format json</code></pre>
+# Render a live dashboard or a single snapshot
+slcli alarm monitor
+slcli alarm monitor --once --format json</code></pre>
 
       <!-- ─── SYSTEM ─── -->
       <h2 id="system">system</h2>
@@ -318,9 +351,9 @@ slcli asset delete &lt;asset-id&gt; --force</code></pre>
       <pre><code>slcli system list --state CONNECTED --os "Windows"
 slcli system list --has-package "ni-daqmx"
 slcli system list --has-keyword "production"
-    slcli system list --property "Location=Building 5"
-    slcli system list -f json --field packages
-    slcli system list -f json --all-fields</code></pre>
+      slcli system list --property "Location=Building 5"
+      slcli system list -f json --field packages
+      slcli system list -f json --all-fields</code></pre>
       <p><code>slcli system list -f json</code> uses a slim schema by default for faster responses. Add repeatable <code>--field</code> options for specific extended fields, or use <code>--all-fields</code> to restore the full legacy JSON schema.</p>
 
       <h3>Get System Details</h3>
@@ -372,16 +405,16 @@ slcli system remove &lt;system-id&gt; --force</code></pre>
       <p>Install the optional managed-client dependency before using this command: <code>pip install "systemlink-cli[managed-client]"</code>. With Poetry, use <code>poetry install --extras managed-client</code>.</p>
       <p>The Salt master endpoint and request port must be reachable from the machine running slcli. The <code>run</code> command creates or reuses a stable RSA identity in the supplied state directory. A separate REST control-plane operation must approve the pending public key; <code>managed-client run</code> does not approve keys or create server-side systems.</p>
       <pre><code># Start the foreground test minion
-    slcli managed-client run \
-      --master salt-master.example.com \
-      --minion-id slcli-test-001 \
-      --state-dir ./.slcli-managed-client/slcli-test-001
+slcli managed-client run \
+  --master salt-master.example.com \
+  --minion-id slcli-test-001 \
+  --state-dir ./.slcli-managed-client/slcli-test-001
 
-    # The command reports phases such as PENDING_APPROVAL, CONNECTED,
-    # RUNNING_JOB, RECONNECTING, and FAILED. Stop it with Ctrl+C.</code></pre>
+# The command reports phases such as PENDING_APPROVAL, CONNECTED,
+# RUNNING_JOB, RECONNECTING, and FAILED. Stop it with Ctrl+C.</code></pre>
       <p>When a Salt job is received or returned, the command also prints its job ID, function name(s), target, and return status. Job arguments, tokens, and encrypted payloads are not displayed.</p>
       <pre><code>RUNNING_JOB: Received Salt job (jid=20260919123456789012, functions=nisysmgmt.state_apply, target=slcli-test-001)
-    CONNECTED: Sent Salt job return (jid=20260919123456789012, functions=nisysmgmt.state_apply, target=slcli-test-001, retcode=0, success=True)</code></pre>
+CONNECTED: Sent Salt job return (jid=20260919123456789012, functions=nisysmgmt.state_apply, target=slcli-test-001, retcode=0, success=True)</code></pre>
       <p>After the key is approved, the minion reconnects, registers on the Salt publish channel, receives allowlisted deterministic test jobs, and returns their results. Reconnects reuse the same identity and stop after the configured retry limit. Keep the state directory private and use a distinct directory for each test minion.</p>
       <p>Linux CI validates the packaged protocol and RSA X9.31 smoke path. Windows and macOS remain experimental until their complete managed-client lifecycle is validated; live Salt job dispatch has not been confirmed on those platforms. A compatible OpenSSL <code>libcrypto</code> provider must expose the legacy RSA symbols required for Salt's X9.31 signatures. POSIX state directories and keys use owner-only permissions; Windows removes inherited ACLs and grants access only to the current user.</p>
 
@@ -406,11 +439,11 @@ slcli system remove &lt;system-id&gt; --force</code></pre>
   --state-dir DIRECTORY         Isolated identity state directory. [required]
   --yes                         Skip the destructive-operation confirmation.</code></pre>
       <pre><code># Confirm before deleting the isolated identity files
-    slcli managed-client reset --state-dir ./.slcli-managed-client/slcli-test-001
+slcli managed-client reset --state-dir ./.slcli-managed-client/slcli-test-001
 
-    # Use in a scripted cleanup step
-    slcli managed-client reset \
-      --state-dir ./.slcli-managed-client/slcli-test-001 --yes</code></pre>
+# Use in a scripted cleanup step
+slcli managed-client reset \
+  --state-dir ./.slcli-managed-client/slcli-test-001 --yes</code></pre>
 
       <!-- ─── STATE ─── -->
       <h2 id="state">state</h2>
@@ -418,58 +451,58 @@ slcli system remove &lt;system-id&gt; --force</code></pre>
 
       <h3>List &amp; Inspect</h3>
       <pre><code># List saved states
-    slcli state list [OPTIONS]
+slcli state list [OPTIONS]
 
-      --workspace, -w TEXT       # Filter by workspace name or ID
-      --architecture CHOICE      # ARM, X64, X86, ANY
-      --distribution CHOICE      # NI_LINUXRT, NI_LINUXRT_NXG, WINDOWS, ANY
-      --take, -t INTEGER         # Default 25
-      --format, -f [table|json]  # Output format
+  --workspace, -w TEXT       # Filter by workspace name or ID
+  --architecture CHOICE      # ARM, X64, X86, ANY
+  --distribution CHOICE      # NI_LINUXRT, NI_LINUXRT_NXG, WINDOWS, ANY
+  --take, -t INTEGER         # Default 25
+  --format, -f [table|json]  # Output format
 
-    # Get state details or historical versions
-    slcli state get &lt;STATE_ID&gt; [-f table|json]
-    slcli state history &lt;STATE_ID&gt; [-t INT] [-f table|json]
-    slcli state version &lt;STATE_ID&gt; &lt;VERSION&gt; [-f table|json]</code></pre>
+# Get state details or historical versions
+slcli state get &lt;STATE_ID&gt; [-f table|json]
+slcli state history &lt;STATE_ID&gt; [-t INT] [-f table|json]
+slcli state version &lt;STATE_ID&gt; &lt;VERSION&gt; [-f table|json]</code></pre>
 
       <h3>Create &amp; Update</h3>
       <pre><code># Create a package/feed-defined state
-    slcli state create --name TEXT --distribution CHOICE --architecture CHOICE [OPTIONS]
-      --workspace, -w TEXT       # Workspace name or ID
-      --property KEY=VALUE       # Repeatable custom property
-      --feed JSON_OR_@FILE       # Repeatable feed object
-      --package JSON_OR_@FILE    # Repeatable package object
-      --system-image JSON_OR_@FILE
-      --request FILE             # Raw JSON request override
+slcli state create --name TEXT --distribution CHOICE --architecture CHOICE [OPTIONS]
+  --workspace, -w TEXT       # Workspace name or ID
+  --property KEY=VALUE       # Repeatable custom property
+  --feed JSON_OR_@FILE       # Repeatable feed object
+  --package JSON_OR_@FILE    # Repeatable package object
+  --system-image JSON_OR_@FILE
+  --request FILE             # Raw JSON request override
 
-    # Update state metadata or JSON-defined content
-    slcli state update &lt;STATE_ID&gt; [OPTIONS]
-      --name TEXT
-      --description TEXT
-      --distribution CHOICE
-      --architecture CHOICE
-      --workspace, -w TEXT
-      --property KEY=VALUE       # Replaces properties when provided
-      --request FILE             # Raw JSON patch override</code></pre>
+# Update state metadata or JSON-defined content
+slcli state update &lt;STATE_ID&gt; [OPTIONS]
+  --name TEXT
+  --description TEXT
+  --distribution CHOICE
+  --architecture CHOICE
+  --workspace, -w TEXT
+  --property KEY=VALUE       # Replaces properties when provided
+  --request FILE             # Raw JSON patch override</code></pre>
 
       <h3>Import, Replace, Export, Capture</h3>
       <pre><code># Import a state from an .sls file
-    slcli state import --name TEXT --distribution CHOICE --architecture CHOICE --file PATH [OPTIONS]
+slcli state import --name TEXT --distribution CHOICE --architecture CHOICE --file PATH [OPTIONS]
 
-    # Replace the content of an existing state with a new .sls file
-    slcli state replace-content &lt;STATE_ID&gt; --file PATH [--change-description TEXT]
+# Replace the content of an existing state with a new .sls file
+slcli state replace-content &lt;STATE_ID&gt; --file PATH [--change-description TEXT]
 
-    # Export a saved state as .sls
-    slcli state export &lt;STATE_ID&gt; [--version VERSION] [--inline | --output FILE]
+# Export a saved state as .sls
+slcli state export &lt;STATE_ID&gt; [--version VERSION] [--inline | --output FILE]
 
-    # Capture a system's state as .sls
-    slcli state capture &lt;SYSTEM_ID&gt; [--inline | --output FILE]</code></pre>
+# Capture a system's state as .sls
+slcli state capture &lt;SYSTEM_ID&gt; [--inline | --output FILE]</code></pre>
 
       <h3>Delete &amp; Revert</h3>
       <pre><code># Delete a state
-    slcli state delete &lt;STATE_ID&gt; [--yes]
+slcli state delete &lt;STATE_ID&gt; [--yes]
 
-    # Revert to a specific historical version
-    slcli state revert &lt;STATE_ID&gt; &lt;VERSION&gt; [--yes]</code></pre>
+# Revert to a specific historical version
+slcli state revert &lt;STATE_ID&gt; &lt;VERSION&gt; [--yes]</code></pre>
 
       <!-- ─── DATAFRAME ─── -->
       <h2 id="dataframe">dataframe</h2>
@@ -477,74 +510,74 @@ slcli system remove &lt;system-id&gt; --force</code></pre>
 
       <h3>Discover Tables</h3>
       <pre><code># List tables across all workspaces
-    slcli dataframe list --workspace all
+slcli dataframe list --workspace all
 
-    # Filter by name, associated test result, or append capability
-    slcli dataframe list --name "Battery" --supports-append
-    slcli dataframe list --test-result-id &lt;result-id&gt; --format json
+# Filter by name, associated test result, or append capability
+slcli dataframe list --name "Battery" --supports-append
+slcli dataframe list --test-result-id &lt;result-id&gt; --format json
 
-    # Apply advanced table filters with substitutions
-    slcli dataframe list \
-      --filter '(name.Contains(@0)) &amp;&amp; (supportsAppend == @1)' \
-      --substitution "Battery" \
-      --substitution true</code></pre>
+# Apply advanced table filters with substitutions
+slcli dataframe list \
+  --filter '(name.Contains(@0)) &amp;&amp; (supportsAppend == @1)' \
+  --substitution "Battery" \
+  --substitution true</code></pre>
 
       <h3>Inspect Metadata &amp; Schema</h3>
       <pre><code># Summary plus schema preview
-    slcli dataframe get &lt;table-id&gt;
+slcli dataframe get &lt;table-id&gt;
 
-    # Schema only
-    slcli dataframe schema &lt;table-id&gt;
-    slcli dataframe schema &lt;table-id&gt; --properties --format json</code></pre>
+# Schema only
+slcli dataframe schema &lt;table-id&gt;
+slcli dataframe schema &lt;table-id&gt; --properties --format json</code></pre>
 
       <h3>Query &amp; Decimate Row Data</h3>
       <pre><code># Query selected columns with filters and sorting
-    slcli dataframe query &lt;table-id&gt; \
-      --columns Time,Voltage,State \
-      --where State,EQUALS,FAIL \
-      --order-by Time:desc
+slcli dataframe query &lt;table-id&gt; \
+  --columns Time,Voltage,State \
+  --where State,EQUALS,FAIL \
+  --order-by Time:desc
 
-    # Resume a paged read from a continuation token
-    slcli dataframe query &lt;table-id&gt; --continuation-token &lt;token&gt; --format json
+# Resume a paged read from a continuation token
+slcli dataframe query &lt;table-id&gt; --continuation-token &lt;token&gt; --format json
 
-    # Use a raw request payload for advanced queries
-    slcli dataframe query &lt;table-id&gt; --request query.json --format json
+# Use a raw request payload for advanced queries
+slcli dataframe query &lt;table-id&gt; --request query.json --format json
 
-    # Decimate large time-series tables for plotting
-    slcli dataframe decimate &lt;table-id&gt; \
-      --x-column Time \
-      --y-column Voltage \
-      --y-column Current \
-      --method MAX_MIN \
-      --intervals 500</code></pre>
+# Decimate large time-series tables for plotting
+slcli dataframe decimate &lt;table-id&gt; \
+  --x-column Time \
+  --y-column Voltage \
+  --y-column Current \
+  --method MAX_MIN \
+  --intervals 500</code></pre>
 
       <h3>Export &amp; Append</h3>
       <pre><code># Export CSV inline or to a file
-    slcli dataframe export &lt;table-id&gt; --where Cycle,GREATER_THAN,3
-    slcli dataframe export &lt;table-id&gt; --output rows.csv
+slcli dataframe export &lt;table-id&gt; --where Cycle,GREATER_THAN,3
+slcli dataframe export &lt;table-id&gt; --output rows.csv
 
-    # Append JSON frame payloads
-    slcli dataframe append &lt;table-id&gt; --input append.json
+# Append JSON frame payloads
+slcli dataframe append &lt;table-id&gt; --input append.json
 
-    # Append Arrow stream payloads and mark the table complete
-    slcli dataframe append &lt;table-id&gt; --input rows.arrow --input-format arrow --end-of-data</code></pre>
+# Append Arrow stream payloads and mark the table complete
+slcli dataframe append &lt;table-id&gt; --input rows.arrow --input-format arrow --end-of-data</code></pre>
 
       <h3>Create, Update, &amp; Delete</h3>
       <pre><code># Create from a definition file
-    slcli dataframe create --definition table.json --workspace Production
+slcli dataframe create --definition table.json --workspace Production
 
-    # Update metadata and column properties
-    slcli dataframe update &lt;table-id&gt; \
-      --property owner=qa \
-      --column-property Voltage:units=V \
-      --metadata-revision 2
+# Update metadata and column properties
+slcli dataframe update &lt;table-id&gt; \
+  --property owner=qa \
+  --column-property Voltage:units=V \
+  --metadata-revision 2
 
-    # Batch metadata updates from a raw request payload
-    slcli dataframe update-many --definition modify-tables.json
+# Batch metadata updates from a raw request payload
+slcli dataframe update-many --definition modify-tables.json
 
-    # Delete one or more tables
-    slcli dataframe delete &lt;table-id&gt; --yes
-    slcli dataframe delete &lt;id-1&gt; &lt;id-2&gt; --yes</code></pre>
+# Delete one or more tables
+slcli dataframe delete &lt;table-id&gt; --yes
+slcli dataframe delete &lt;id-1&gt; &lt;id-2&gt; --yes</code></pre>
 
       <!-- ─── SPEC ─── -->
       <h2 id="spec">spec</h2>
@@ -910,6 +943,12 @@ slcli workspace disable --id &lt;workspace-id&gt;</code></pre>
       <pre><code># Scaffold the recommended hosted Angular starter
     slcli webapp new fleet-dashboard
 
+    # React + TanStack Router with Vite
+    slcli webapp new fleet-dashboard --framework react
+
+    # Same React starter with project-local Vite+ tooling
+    slcli webapp new fleet-dashboard --framework react --toolchain vite-plus
+
     # Low-level/manual starter path
     slcli webapp init ./fleet-dashboard-manual
 
@@ -932,6 +971,82 @@ slcli webapp list --filter "MyApp"
 slcli webapp get --id &lt;id&gt;
 slcli webapp open --id &lt;id&gt;
 slcli webapp delete --id &lt;id&gt;</code></pre>
+      <h3>Webapp starter options</h3>
+      <p><code>webapp new</code> defaults to the existing Angular starter.
+        Each framework has one batteries-included example app. Choose a
+        framework and toolchain; there is no template-type option:</p>
+      <table>
+        <thead><tr><th>Framework</th><th>Toolchains</th><th>Feature packs</th></tr></thead>
+        <tbody>
+          <tr><td><code>angular</code> (default)</td>
+            <td><code>angular-cli</code> (default)</td>
+            <td><code>nimble,clients,ok</code> by default; Nimble required, Spright optional</td></tr>
+          <tr><td><code>react</code></td>
+            <td><code>vite</code> (default), <code>vite-plus</code></td>
+            <td><code>nimble,clients</code> (both required)</td></tr>
+        </tbody>
+      </table>
+      <p>The React starter requires Node.js 24.11+ (24.x) or 26+ and npm.
+        It includes Nimble React, TanStack Router hash navigation, demo pages,
+        and SystemLink shell theme synchronization. The examples use in-memory data
+        and make no API calls. An optional SDK helper demonstrates asset queries.
+        It uses the SystemLink language
+        preference for the document language; sample copy is English, without
+        Angular's translation catalogs. Local API access requires a same-origin
+        development proxy. No server address or credentials are embedded.</p>
+      <p><code>--toolchain vite-plus</code> uses project-local Vite+ commands through
+        npm scripts, including <code>npm run check</code> and <code>npm test</code>.
+        It does not install a global CLI, manage your Node runtime, or change the
+        package manager. The ordinary Vite starter also includes type checking
+        and Vitest tests. Both React and Angular starters include TypeScript Playwright
+        browser tests for the example pages; run <code>npm run test:e2e</code> after
+        <code>npx playwright install chromium</code>. Unsupported combinations fail
+        before files are written.</p>
+      <p>Both React toolchains emit static files in <code>dist/&lt;project-name&gt;</code>
+        with relative asset URLs. Publish that directory, not the source tree.
+        TanStack Start, SSR, and server functions are not included.
+        <code>--plugin-manager</code>, <code>--dry-run</code>,
+        <code>--skip-install</code>, <code>--auth same-origin|api-key</code>, and
+        <code>--theme-sync auto|off</code> work with either framework.
+        React currently requires <code>--routing hash</code> and uses SCSS.
+        The React SDK helper uses the current user's cookies in same-origin mode;
+        React API-key mode reads
+        <code>sessionStorage['slcli.webapp.apiKey']</code> and reports a missing key
+        rather than silently sending an unauthenticated request.</p>
+      <p>The React starters and Angular starters with the <code>ok</code> feature
+        pack include a <strong>Bulk Edit</strong> route implementing the
+        <a href="https://nimble.ni.dev/storybook/index.html?path=/story/ok-patterns-split-pane-bulk-edit--split-pane-bulk-edit">OK split-pane bulk-edit pattern</a>.
+        It reuses the stock split layout, field shells, commit bar, and
+        <code>BulkEditState</code> rather than duplicating their behavior.
+        Try multi-row selection, mixed values, Clear/Reset, hidden selections
+        while filtering, discard confirmation, Save/Revert, and searchable
+        view/edit fields. View mode, collapse, and pointer/keyboard resizing preserve
+        drafts. The shared example edits English-language in-memory demo records
+        only; it never writes to live SystemLink assets. Reloading resets it.
+        Angular 20 mounts the shared web-component example because matching
+        Angular bindings require a newer Angular version.</p>
+      <p>React and Angular starters with the <code>ok</code> feature pack also
+        include a <strong>Top-level Table</strong> demo with
+        a gray summary panel, workspace tiles with labels below their counts,
+        a compact sticky summary, and a separate search/action toolbar.
+        The <strong>Detail</strong> demo has a square-corner gray hero dashboard
+        card, TanStack chart metrics themed with Nimble tokens, a searchable
+        Resources table, and a rich-text Comments tab. <strong>Master Detail</strong>
+        has a single searchable device list and an editable detail pane. The navigation uses a
+        Nimble switch for light/dark preview. These demos store edits and comments
+        in memory only. Both frameworks include manual browser check scripts.
+        Angular with <code>--with nimble</code> keeps Overview and Master Detail
+        without the OK-dependent demos. When regenerating without the OK pack,
+        use an empty directory or remove any existing OK-dependent source files first;
+        <code>--force</code> does not delete them.</p>
+      <p>Without <code>--skip-install</code>, generation installs dependencies, creates
+        a runtime-only CycloneDX SBOM outside the build output, and runs a production
+        build. For an explicit React smoke check, run
+        <code>poetry run python scripts/smoke_test_webapp.py --framework react --toolchain vite-plus</code>
+        (omit <code>--toolchain vite-plus</code> for Vite).
+        Validate routing refreshes, lazy assets, auth, CSP, language, and live theme
+        changes in the actual SystemLink shell before production deployment;
+        a successful local build does not verify hosting policy.</p>
 
       <!-- ─── COMMENT ─── -->
       <h2 id="comment">comment</h2>

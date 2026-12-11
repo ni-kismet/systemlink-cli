@@ -1,0 +1,13 @@
+exchanges:
+- request: GET /niapm/v1/assets/nonexistent-asset-id-e2e-12345
+  response:
+    status: 404
+    contentType: application/json; charset=utf-8
+    body:
+      error:
+        name: AssetPerformanceManagement.NonExistingAssetWithIdentifier
+        code: -253426
+        message: No asset found with the specified identifier nonexistent-asset-id-e2e-12345.
+        args:
+        - nonexistent-asset-id-e2e-12345
+        innerErrors: []

@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "systemlink-cli"
-version = "3.3.1"
+version = "3.15.2"
 description = "SystemLink Integrator CLI - cross-platform CLI for SystemLink workflows and templates."
 authors = ["Fred Visser <fred.visser@emerson.com>"]
 packages = [{ include = "slcli" }]
@@ -33,7 +33,7 @@ urllib3 = ">=2,<3"
 idna = ">=3.10,<4"
 tabulate = "^0.10.0"
 truststore = ">=0.9,<0.11"
-watchdog = "^6.0.0"
+watchdog = "^7.0.0"
 pyyaml = "^6.0.3"
 questionary = "^2.1.1"
 packaging = ">=21.0"
@@ -59,7 +59,7 @@ migration = ["prefect", "psutil", "pydantic"]
 
 [tool.poetry.group.dev.dependencies]
 # Lint
-cyclonedx-bom = "^7.0.0"
+cyclonedx-bom = "^9.0.0"
 setuptools = ">=84,<85"
 black = ">=26.3.1"
 flake8 = ">=7.3.0"
@@ -113,6 +113,9 @@ filterwarnings = [
 ]
 markers = [
     "e2e: marks tests as end-to-end tests (not run by default)",
+    "e2e_no_server: marks E2E tests that do not need a SystemLink server",
+    "e2e_sls_replay: marks E2E tests with SLS replay tapes",
+    "skip_sls(reason): skips a test on SystemLink Server",
     "e2e_migration: marks migration end-to-end tests",
     "e2e_migration_manual: marks opt-in migration E2E tests that must be run against a throw-away destination",
     "full_os_client_matrix: marks tests requiring full supported-OS client coverage",

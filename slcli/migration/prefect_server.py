@@ -4,6 +4,7 @@ import os
 import socket
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from types import TracebackType
@@ -15,7 +16,7 @@ import psutil
 
 _HOST = "127.0.0.1"
 _LOOPBACK_ADDRESSES = (_HOST, "::1")
-_STARTUP_TIMEOUT_SECONDS = 30.0
+_STARTUP_TIMEOUT_SECONDS = 120.0
 _POLL_INTERVAL_SECONDS = 0.1
 _TERMINATE_TIMEOUT_SECONDS = 10
 _KILL_TIMEOUT_SECONDS = 5
@@ -115,6 +116,10 @@ class ManagedPrefectServer:
         self._home = home
         self._process: Optional["subprocess.Popen[str]"] = None
         self._log: Optional[TextIO] = None
+        self._descendants: List[psutil.Process] = []
+        # Protect Popen through assignment so shutdown cannot miss a new child.
+        self._start_lock = threading.Lock()
+        self._interrupted = False
 
     @property
     def database_path(self) -> Path:
@@ -140,16 +145,25 @@ class ManagedPrefectServer:
     def _start(self, port: int) -> str:
         api_url = f"http://{_HOST}:{port}/api"
         self._log = (self._home / "server.log").open("a", encoding="utf-8")
-        self._process = subprocess.Popen(
-            [sys.executable, "-m", "prefect", "server", "start"]
-            + ["--host", _HOST, "--port", str(port)],
-            env=self._environment(api_url),
-            stdout=self._log,
-            stderr=subprocess.STDOUT,
-            text=True,
-        )
+        creationflags = 0
+        if sys.platform == "win32":
+            creationflags = subprocess.CREATE_NEW_PROCESS_GROUP
+        with self._start_lock:
+            if self._interrupted:
+                raise RuntimeError("Prefect server startup was interrupted")
+            process = subprocess.Popen(
+                [sys.executable, "-m", "prefect", "server", "start"]
+                + ["--host", _HOST, "--port", str(port)],
+                env=self._environment(api_url),
+                stdout=self._log,
+                stderr=subprocess.STDOUT,
+                text=True,
+                creationflags=creationflags,
+                start_new_session=sys.platform != "win32",
+            )
+            self._process = process
         try:
-            self._wait_until_ready(self._process, port, api_url)
+            self._wait_until_ready(process, port, api_url)
         except BaseException:
             self.stop()
             raise
@@ -195,15 +209,32 @@ class ManagedPrefectServer:
     def stop(self) -> None:
         """Terminate the owned child and its descendants, escalating to kill, and close its log."""
         if self._process is not None and self._process.poll() is None:
-            descendants = _process_tree(self._process.pid)[1:]
+            self._descendants = _process_tree(self._process.pid)[1:]
             self._process.terminate()
             try:
                 self._process.wait(timeout=_TERMINATE_TIMEOUT_SECONDS)
             except subprocess.TimeoutExpired:
                 self._process.kill()
                 self._process.wait(timeout=_KILL_TIMEOUT_SECONDS)
-            _stop_processes(descendants)
+            _stop_processes(self._descendants)
         if self._log is not None:
             self._log.close()
         self._process = None
         self._log = None
+        self._descendants = []
+
+    def kill(self) -> None:
+        """Immediately terminate the owned server and any known descendants."""
+        with self._start_lock:
+            self._interrupted = True
+        child = self._process
+        processes: List[psutil.Process] = []
+        if child is not None and child.poll() is None:
+            processes = _process_tree(child.pid)
+        # Read after the poll so descendants recorded by a concurrent stop() are included.
+        processes += self._descendants
+        for process in processes:
+            try:
+                process.kill()
+            except psutil.NoSuchProcess:
+                pass

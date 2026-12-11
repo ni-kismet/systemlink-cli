@@ -1,0 +1,329 @@
+exchanges:
+- request: GET /niuser/v1/workspaces?name=e2e-slcli-migration-source
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 1
+      workspaces:
+      - default: false
+        enabled: true
+        id: 57e87532-146d-4e70-b309-2bcd43f43a8e
+        name: e2e-slcli-migration-source
+- request: GET /nirepo/v1/feeds?workspace=57e87532-146d-4e70-b309-2bcd43f43a8e
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      feeds: []
+- request: POST /nirepo/v1/feeds
+  body:
+    feedName: e2e-slcli-migration-feeds
+    platform: ni-linux-rt
+    workspace: 57e87532-146d-4e70-b309-2bcd43f43a8e
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      jobId: 6b1341ce455d9af50785d0de
+- request: GET /nirepo/v1/jobs/6b1341ce455d9af50785d0de
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      job:
+        id: 6b1341ce455d9af50785d0de
+        operation: CREATE_FEED
+        status: RUNNING
+        created: '2026-12-04T22:42:22.754Z'
+        resourceId: ''
+        returnType: FEED
+- request: GET /nirepo/v1/jobs/6b1341ce455d9af50785d0de
+  response:
+    status: 303
+    contentType: application/json; charset=utf-8
+    body:
+      job:
+        id: 6b1341ce455d9af50785d0de
+        operation: CREATE_FEED
+        status: SUCCEEDED
+        created: '2026-12-04T22:42:22.754Z'
+        resourceId: 6b1341ce455d9af50785d0df
+        resourceIds:
+        - 6b1341ce455d9af50785d0df
+        returnType: FEED
+- request: POST /nirepo/v1/upload-packages?shouldOverwrite=true
+  body:
+    multipart:
+    - name: package
+      filename: slcli-e2e-dummy-notices_20.7.0.1-0+d1_all.ipk
+      contentType: application/octet-stream
+      body: !file 'test_migration_feeds_e2e/a1ccb4f3018e-slcli-e2e-dummy-notices_20.7.0.1-0+d1_all.ipk'
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      jobIds:
+      - 6b1341cf455d9af50785d0e0
+- request: GET /nirepo/v1/jobs/6b1341cf455d9af50785d0e0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      job:
+        id: 6b1341cf455d9af50785d0e0
+        operation: UPLOAD_PACKAGE
+        status: RUNNING
+        created: '2026-12-04T22:42:23.951Z'
+        resourceId: ''
+        returnType: PACKAGE
+- request: GET /nirepo/v1/jobs/6b1341cf455d9af50785d0e0
+  response:
+    status: 303
+    contentType: application/json; charset=utf-8
+    body:
+      job:
+        id: 6b1341cf455d9af50785d0e0
+        operation: UPLOAD_PACKAGE
+        status: SUCCEEDED
+        created: '2026-12-04T22:42:23.951Z'
+        resourceId: 6b1341cf455d9af50785d0e3
+        resourceIds:
+        - 6b1341cf455d9af50785d0e3
+        returnType: PACKAGE
+- request: POST /nirepo/v1/upload-packages?shouldOverwrite=true
+  body:
+    multipart:
+    - name: package
+      filename: slcli-e2e-dummy_20.7.0.1-0+d1_all.ipk
+      contentType: application/octet-stream
+      body: !file 'test_migration_feeds_e2e/6be12c7ae380-slcli-e2e-dummy_20.7.0.1-0+d1_all.ipk'
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      jobIds:
+      - 6b1341d0455d9af50785d0e4
+- request: GET /nirepo/v1/jobs/6b1341d0455d9af50785d0e4
+  response:
+    status: 303
+    contentType: application/json; charset=utf-8
+    body:
+      job:
+        id: 6b1341d0455d9af50785d0e4
+        operation: UPLOAD_PACKAGE
+        status: SUCCEEDED
+        created: '2026-12-04T22:42:24.98Z'
+        resourceId: 6b1341d0455d9af50785d0e7
+        resourceIds:
+        - 6b1341d0455d9af50785d0e7
+        returnType: PACKAGE
+- request: POST /nirepo/v1/feeds/6b1341ce455d9af50785d0df/add-package-references
+  body:
+    packageReferences:
+    - 6b1341cf455d9af50785d0e3
+    - 6b1341d0455d9af50785d0e7
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      jobId: 6b1341d1455d9af50785d0e8
+- request: GET /nirepo/v1/feeds/6b1341ce455d9af50785d0df/packages
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      packages: []
+- request: GET /nirepo/v1/feeds/6b1341ce455d9af50785d0df/packages
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      packages:
+      - id: 6b1341cf455d9af50785d0e3
+        fileUri: /nirepo/v1/files/packages/slcli-e2e-dummy-notices_20.7.0.1-0+d1_all.ipk
+        feedReferences:
+        - 6b1341ce455d9af50785d0df
+        lastUpdated: '2026-12-04T22:42:25.021Z'
+        metadata:
+          packageName: slcli-e2e-dummy-notices
+          version: 20.7.0.1-0+d1
+          architecture: all
+          depends:
+          - ni-euladepot (>= 20.5.0)
+          description: |-
+            NI Test Dummy Legal Notices
+            Installs Test Dummy legal notices for Linux.
+          fileName: slcli-e2e-dummy-notices_20.7.0.1-0+d1_all.ipk
+          homepage: https://www.ni.com/linux/
+          maintainer: National Instruments
+          priority: 6
+          section: Infrastructure
+          size: 914
+          source: slcli-e2e-dummy-notices
+          attributes:
+            Package: slcli-e2e-dummy-notices
+            Version: 20.7.0.1-0+d1
+            Architecture: all
+            Maintainer: National Instruments
+            Source: slcli-e2e-dummy-notices
+            Section: Infrastructure
+            Priority: extra
+            Depends: ni-euladepot (>= 20.5.0)
+            Homepage: https://www.ni.com/linux/
+            Description: |-
+              NI Test Dummy Legal Notices
+              Installs Test Dummy legal notices for Linux.
+            Size: '914'
+            MD5sum: 68bd2d977b778aa91553b9e0b875f0f9
+      - id: 6b1341d0455d9af50785d0e7
+        fileUri: /nirepo/v1/files/packages/slcli-e2e-dummy_20.7.0.1-0+d1_all.ipk
+        feedReferences:
+        - 6b1341ce455d9af50785d0df
+        lastUpdated: '2026-12-04T22:42:25.021Z'
+        metadata:
+          packageName: slcli-e2e-dummy
+          version: 20.7.0.1-0+d1
+          architecture: all
+          depends:
+          - slcli-e2e-dummy-libs (>= 20.7.0)
+          - slcli-e2e-dummy-devel (>= 20.7.0)
+          - slcli-e2e-dummy-notices (>= 20.7.0)
+          - slcli-e2e-dummy-errors (>= 20.7.0)
+          description: |-
+            NI Test Dummy Package Linux Support
+            Linux support for test dummy headers and engine (Metapackage)
+          fileName: slcli-e2e-dummy_20.7.0.1-0+d1_all.ipk
+          homepage: https://www.ni.com/linux/
+          maintainer: National Instruments
+          priority: 6
+          section: Infrastructure
+          size: 670
+          source: slcli-e2e-dummy
+          attributes:
+            Package: slcli-e2e-dummy
+            Version: 20.7.0.1-0+d1
+            Architecture: all
+            Maintainer: National Instruments
+            Source: slcli-e2e-dummy
+            Section: Infrastructure
+            Priority: extra
+            Depends: slcli-e2e-dummy-libs (>= 20.7.0), slcli-e2e-dummy-devel (>= 20.7.0), slcli-e2e-dummy-notices
+              (>= 20.7.0), slcli-e2e-dummy-errors (>= 20.7.0)
+            Homepage: https://www.ni.com/linux/
+            Description: |-
+              NI Test Dummy Package Linux Support
+              Linux support for test dummy headers and engine (Metapackage)
+            Size: '670'
+            MD5sum: d03d3eaf6f35b4bdf3edddec92d7e33b
+- request: GET /nirepo/v1/feeds/6b1341ce455d9af50785d0df/packages
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      packages:
+      - id: 6b1341cf455d9af50785d0e3
+        fileUri: /nirepo/v1/files/packages/slcli-e2e-dummy-notices_20.7.0.1-0+d1_all.ipk
+        feedReferences:
+        - 6b1341ce455d9af50785d0df
+        lastUpdated: '2026-12-04T22:42:25.021Z'
+        metadata:
+          packageName: slcli-e2e-dummy-notices
+          version: 20.7.0.1-0+d1
+          architecture: all
+          depends:
+          - ni-euladepot (>= 20.5.0)
+          description: |-
+            NI Test Dummy Legal Notices
+            Installs Test Dummy legal notices for Linux.
+          fileName: slcli-e2e-dummy-notices_20.7.0.1-0+d1_all.ipk
+          homepage: https://www.ni.com/linux/
+          maintainer: National Instruments
+          priority: 6
+          section: Infrastructure
+          size: 914
+          source: slcli-e2e-dummy-notices
+          attributes:
+            Package: slcli-e2e-dummy-notices
+            Version: 20.7.0.1-0+d1
+            Architecture: all
+            Maintainer: National Instruments
+            Source: slcli-e2e-dummy-notices
+            Section: Infrastructure
+            Priority: extra
+            Depends: ni-euladepot (>= 20.5.0)
+            Homepage: https://www.ni.com/linux/
+            Description: |-
+              NI Test Dummy Legal Notices
+              Installs Test Dummy legal notices for Linux.
+            Size: '914'
+            MD5sum: 68bd2d977b778aa91553b9e0b875f0f9
+      - id: 6b1341d0455d9af50785d0e7
+        fileUri: /nirepo/v1/files/packages/slcli-e2e-dummy_20.7.0.1-0+d1_all.ipk
+        feedReferences:
+        - 6b1341ce455d9af50785d0df
+        lastUpdated: '2026-12-04T22:42:25.021Z'
+        metadata:
+          packageName: slcli-e2e-dummy
+          version: 20.7.0.1-0+d1
+          architecture: all
+          depends:
+          - slcli-e2e-dummy-libs (>= 20.7.0)
+          - slcli-e2e-dummy-devel (>= 20.7.0)
+          - slcli-e2e-dummy-notices (>= 20.7.0)
+          - slcli-e2e-dummy-errors (>= 20.7.0)
+          description: |-
+            NI Test Dummy Package Linux Support
+            Linux support for test dummy headers and engine (Metapackage)
+          fileName: slcli-e2e-dummy_20.7.0.1-0+d1_all.ipk
+          homepage: https://www.ni.com/linux/
+          maintainer: National Instruments
+          priority: 6
+          section: Infrastructure
+          size: 670
+          source: slcli-e2e-dummy
+          attributes:
+            Package: slcli-e2e-dummy
+            Version: 20.7.0.1-0+d1
+            Architecture: all
+            Maintainer: National Instruments
+            Source: slcli-e2e-dummy
+            Section: Infrastructure
+            Priority: extra
+            Depends: slcli-e2e-dummy-libs (>= 20.7.0), slcli-e2e-dummy-devel (>= 20.7.0), slcli-e2e-dummy-notices
+              (>= 20.7.0), slcli-e2e-dummy-errors (>= 20.7.0)
+            Homepage: https://www.ni.com/linux/
+            Description: |-
+              NI Test Dummy Package Linux Support
+              Linux support for test dummy headers and engine (Metapackage)
+            Size: '670'
+            MD5sum: d03d3eaf6f35b4bdf3edddec92d7e33b
+- request: GET /nirepo/v1/files/packages/slcli-e2e-dummy-notices_20.7.0.1-0+d1_all.ipk
+  response:
+    status: 200
+    contentType: application/octet-stream
+    body: !file 'test_migration_feeds_e2e/a1ccb4f3018e-slcli-e2e-dummy-notices_20.7.0.1-0+d1_all.ipk'
+- request: GET /nirepo/v1/files/packages/slcli-e2e-dummy_20.7.0.1-0+d1_all.ipk
+  response:
+    status: 200
+    contentType: application/octet-stream
+    body: !file 'test_migration_feeds_e2e/6be12c7ae380-slcli-e2e-dummy_20.7.0.1-0+d1_all.ipk'
+- request: DELETE /nirepo/v1/feeds/6b1341ce455d9af50785d0df
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      jobId: 6b1341d2455d9af50785d0e9
+- request: GET /nirepo/v1/jobs/6b1341d2455d9af50785d0e9
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      job:
+        id: 6b1341d2455d9af50785d0e9
+        operation: DELETE_FEED
+        status: SUCCEEDED
+        created: '2026-12-04T22:42:26.08Z'
+        resourceId: ''
+        resourceIds: []
+        returnType: FEED

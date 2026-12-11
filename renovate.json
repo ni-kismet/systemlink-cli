@@ -4,10 +4,33 @@
   "commitMessagePrefix": "chore(deps):",
   "prConcurrentLimit": 5,
   "gitIgnoredAuthors": [
-    "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>"
+    "41898282+github-actions[bot]@users.noreply.github.com"
   ],
   "labels": ["dependencies"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^slcli/webapp_bootstrap\\.py$/"],
+      "matchStrings": [
+        "# renovate: datasource=npm depName=(?<depName>[^\\s]+)\\s+\"[^\"]+\": \"(?<currentValue>[^\"]+)\""
+      ],
+      "datasourceTemplate": "npm",
+      "versioningTemplate": "npm"
+    }
+  ],
   "packageRules": [
+    {
+      "description": "Review starter dependency updates together",
+      "matchManagers": ["custom.regex"],
+      "groupName": "webapp starter dependencies",
+      "automerge": false
+    },
+    {
+      "description": "Keep the Angular starter on its supported major",
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["@angular/core", "@angular/build"],
+      "allowedVersions": "<21"
+    },
     {
       "description": "Automerge non-major GitHub Actions updates",
       "matchManagers": ["github-actions"],
@@ -16,6 +39,12 @@
       "automerge": true,
       "automergeType": "pr",
       "platformAutomerge": true
+    },
+    {
+      "description": "Never update Python interpreter versions in workflows - the build version comes from ni/python-actions/setup-python's default and the test matrix range is managed manually alongside pyproject.toml",
+      "matchManagers": ["github-actions"],
+      "matchDepNames": ["python"],
+      "enabled": false
     },
     {
       "description": "Group all production Python dependency updates into one PR",

@@ -1,13 +1,21 @@
 """Human-readable summaries of migration discovery, mapping, and outcomes."""
 
-from typing import List, Sequence
+from collections import Counter
+from typing import List, Optional, Sequence
 
+from slcli.migration.assets.models import AssetDiscovery, DiscoveredAsset, UnmappedFileLinkCause
+from slcli.migration.feeds.models import FeedDiscovery, FeedWarning
+from slcli.migration.feeds.validation import MAX_DESCRIPTION_UTF16_UNITS
 from slcli.migration.files.models import FileDiscovery
 from slcli.migration.testmonitor.models import BatchResult, FailedItem, TestMonitorDiscovery
 from slcli.migration.testmonitor.models import TestMonitorMigration
 from slcli.migration.workspaces import WorkspaceMapping
 
 MAX_LISTED_ITEMS = 10
+_UNMAPPED_FILE_CAUSES = {
+    "workspace-not-selected": "workspace not selected",
+    "source-file-missing": "missing or inaccessible on the source",
+}
 
 
 def format_workspace_mapping(mapping: WorkspaceMapping) -> str:
@@ -23,8 +31,76 @@ def format_workspace_mapping(mapping: WorkspaceMapping) -> str:
     )
 
 
-def format_summary(discovery: TestMonitorDiscovery, files: FileDiscovery) -> str:
-    """Return deterministic discovery counts and failures."""
+def _format_bytes(count: int) -> str:
+    if count < 1024:
+        return f"{count} B"
+    size = float(count)
+    for unit in ("KiB", "MiB", "GiB", "TiB"):
+        size /= 1024
+        if size < 1024 or unit == "TiB":
+            break
+    return f"{size:.1f} {unit} ({count} bytes)"
+
+
+def format_feed_summary(feeds: FeedDiscovery) -> str:
+    """Return the feed plan: included and excluded feeds, renames, packages, and warnings."""
+    included = feeds.included
+    excluded = [feed for feed in feeds.feeds if feed.decision == "exclude"]
+    reasons = Counter(reason.value for feed in excluded for reason in feed.exclusion_reasons)
+    lines = [
+        "Feeds:",
+        f"  Included: {len(included)}",
+        f"  Excluded: {len(excluded)}",
+        *(f"    {reason}: {count}" for reason, count in sorted(reasons.items())),
+    ]
+    for feed in excluded[:MAX_LISTED_ITEMS]:
+        lines.append(f"    {feed.source_workspace}/{feed.name}: {feed.detail}")
+    if len(excluded) > MAX_LISTED_ITEMS:
+        lines.append(f"    +{len(excluded) - MAX_LISTED_ITEMS} more excluded feeds (see log)")
+    renamed = [feed for feed in included if feed.destination_name != feed.name]
+    if renamed:
+        lines.append(f"  Renamed: {len(renamed)}")
+        lines.extend(
+            f"    {feed.source_workspace}/{feed.name} -> {feed.destination_name}"
+            for feed in renamed
+        )
+    missing_md5 = sum(1 for feed in included for p in feed.packages if p.md5 is None)
+    lines.extend(
+        [
+            f"  Packages: {feeds.package_count}",
+            f"  Total size: {_format_bytes(feeds.total_bytes)}",
+            f"  Packages with unknown size: {feeds.unknown_size_count}",
+            f"  Packages without MD5: {missing_md5}",
+        ]
+    )
+    shared = sum(1 for feed in included if FeedWarning.SHARED_PACKAGES in feed.warnings)
+    if shared:
+        lines.append(
+            f"  Feeds sharing packages: {shared} (each feed gets its own copy; "
+            "the total size counts every copy)"
+        )
+    with_sources = sum(
+        1 for feed in included if FeedWarning.PACKAGE_SOURCES_NOT_MIGRATED in feed.warnings
+    )
+    if with_sources:
+        lines.append(f"  Feeds with package sources that won't be migrated: {with_sources}")
+    not_ready = sum(1 for feed in included if FeedWarning.FEED_NOT_READY in feed.warnings)
+    if not_ready:
+        lines.append(f"  Feeds not ready on the source: {not_ready}")
+    truncated = sum(1 for feed in included if FeedWarning.DESCRIPTION_TRUNCATED in feed.warnings)
+    if truncated:
+        lines.append(
+            f"  Feeds with descriptions truncated to {MAX_DESCRIPTION_UTF16_UNITS} characters: "
+            f"{truncated}"
+        )
+    lines.append(f"  Feeds outside the selected workspaces: {feeds.out_of_scope_count}")
+    return "\n".join(lines)
+
+
+def format_summary(
+    discovery: TestMonitorDiscovery, files: FileDiscovery, feeds: FeedDiscovery
+) -> str:
+    """Return deterministic discovery counts, failures, and the feed plan."""
     lines = [
         "Test Monitor discovery:",
         f"  Products: {len(discovery.products)}",
@@ -42,6 +118,64 @@ def format_summary(discovery: TestMonitorDiscovery, files: FileDiscovery) -> str
             *(f"    {failure.workspace}: {failure.error_type}" for failure in files.failures),
         ]
     )
+    lines.append(format_feed_summary(feeds))
+    return "\n".join(lines)
+
+
+def _asset_label(asset: DiscoveredAsset) -> str:
+    return f"{asset.name} ({asset.id})" if asset.name else asset.id
+
+
+def _cause(cause: Optional[UnmappedFileLinkCause]) -> str:
+    return _UNMAPPED_FILE_CAUSES[cause] if cause else "cause unknown"
+
+
+def _limited(items: Sequence[str]) -> List[str]:
+    lines = [f"    {item}" for item in items[:MAX_LISTED_ITEMS]]
+    if len(items) > MAX_LISTED_ITEMS:
+        lines.append(f"    +{len(items) - MAX_LISTED_ITEMS} more in the saved plan")
+    return lines
+
+
+def format_asset_plan(plan: AssetDiscovery) -> str:
+    """Return asset plan counts and the first exclusions and warnings of each kind."""
+    included = [asset for asset in plan.assets if asset.decision == "include"]
+    excluded = [
+        f"{_asset_label(asset)}: {asset.exclusion_reason}"
+        for asset in plan.assets
+        if asset.decision == "exclude"
+    ]
+    missing_systems = [
+        f"{_asset_label(asset)}: minion {asset.location.minion_id}"
+        for asset in included
+        if asset.missing_destination_system
+    ]
+    unmapped_links = [
+        f"{_asset_label(asset)}: file {link.file_id} ({_cause(link.cause)})"
+        for asset in included
+        for link in asset.unmapped_file_links
+    ]
+    lines = [
+        "Asset plan:",
+        "  Assets are not migrated yet; this shows how they will be migrated.",
+        f"  Included: {len(included)}",
+        f"  Excluded: {len(excluded)}",
+        *_limited(excluded),
+        f"  Outside selected workspaces: {plan.out_of_scope_count}",
+        f"  Assets without a destination system: {len(missing_systems)}",
+        *_limited(missing_systems),
+    ]
+    if missing_systems:
+        lines.append(
+            "  These assets will still be migrated and connect when their system moves to the "
+            "destination."
+        )
+    lines.extend([f"  Unmapped file links: {len(unmapped_links)}", *_limited(unmapped_links)])
+    if unmapped_links:
+        lines.append(
+            "  These assets will be migrated without their unmapped file links. To keep a link, "
+            "select its file's workspace or fix the link on the source, then create a new plan."
+        )
     return "\n".join(lines)
 
 

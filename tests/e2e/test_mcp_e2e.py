@@ -552,6 +552,7 @@ async def _exercise_mcp_skills(mcp_url: str, timeout_seconds: int) -> None:
 
 @pytest.mark.e2e
 @pytest.mark.slow
+@pytest.mark.skip_sls(reason="Requires a separately running MCP server")
 class TestMcpStreamableHttpE2E:
     """End-to-end tests for a locally running slcli MCP streamable HTTP server."""
 

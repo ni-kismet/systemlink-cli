@@ -44,13 +44,22 @@ class Result(ApiModel):
 class _Page(ApiModel):
     continuation_token: Optional[str] = None
 
+    def __len__(self) -> int:
+        return 0
+
 
 class _ProductPage(_Page):
     products: List[Product] = []
 
+    def __len__(self) -> int:
+        return len(self.products)
+
 
 class _ResultPage(_Page):
     results: List[Result] = []
+
+    def __len__(self) -> int:
+        return len(self.results)
 
 
 class _RecordPage(_Page):
@@ -60,6 +69,9 @@ class _RecordPage(_Page):
     results: List[Dict[str, Any]] = []
     steps: List[Dict[str, Any]] = []
 
+    def __len__(self) -> int:
+        return len(self.products) + len(self.results) + len(self.steps)
+
 
 _PageT = TypeVar("_PageT", bound=_Page)
 
@@ -67,8 +79,12 @@ _PageT = TypeVar("_PageT", bound=_Page)
 class TestMonitorSource(Protocol):
     """Source Test Monitor queries used by discovery and migration."""
 
-    def query_products(self) -> Iterable[Product]:
-        """Return all Test Monitor products."""
+    def query_products(
+        self,
+        filter_expr: Optional[str] = None,
+        substitutions: Optional[Sequence[str]] = None,
+    ) -> Iterable[Product]:
+        """Return Test Monitor products matching an optional filter."""
         ...
 
     def query_results(
@@ -100,9 +116,17 @@ class TestMonitorClient:
         self._base_url = f"{connection.base_url}/{TEST_MONITOR_BASE_PATH}"
         self._session = session or connection.create_session(TEST_MONITOR_QUERY_PATHS)
 
-    def query_products(self) -> Iterator[Product]:
-        """Yield every product."""
-        for page in self._query_pages("products", _ProductPage, {}):
+    def query_products(
+        self,
+        filter_expr: Optional[str] = None,
+        substitutions: Optional[Sequence[str]] = None,
+    ) -> Iterator[Product]:
+        """Yield every product matching an optional filter."""
+        query: Dict[str, object] = {}
+        if filter_expr:
+            query["filter"] = filter_expr
+            query["substitutions"] = list(substitutions or [])
+        for page in self._query_pages("products", _ProductPage, query):
             yield from page.products
 
     def query_results(
@@ -154,6 +178,7 @@ class TestMonitorClient:
             yield page
 
             token = page.continuation_token
-            if not token:
+            # Servers return a token even after a short final page; another request would be empty.
+            if not token or len(page) < PAGE_SIZE:
                 return
             payload = {**payload, "continuationToken": token}

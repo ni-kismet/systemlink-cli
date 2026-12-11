@@ -1,6 +1,5 @@
 """E2E tests for two-sided workspace discovery and mapping."""
 
-from collections.abc import Generator
 from pathlib import Path
 
 import pytest
@@ -8,16 +7,19 @@ from click.testing import CliRunner, Result
 
 from slcli.main import cli
 from slcli.migration.state import STATE_DIR_ENV
+from slcli.migration.users.models import UserMigrationSelections
 from slcli.migration.workspace_client import Workspace, WorkspaceClient
 from slcli.migration.workspace_task import discover_workspaces_task
 from slcli.migration.workspaces import WorkspaceMappingError
 from tests.e2e.migration_endpoints import (
     MigrationEndpoints,
+    get_or_create_disabled_workspace,
     get_or_create_workspace,
     resolve_endpoints,
 )
+from tests.e2e.workspaces import E2EWorkspace
 
-SOURCE_WORKSPACE = "e2e-slcli-migration-source"
+SOURCE_WORKSPACE = E2EWorkspace.SOURCE.value
 
 pytestmark = [pytest.mark.e2e_migration]
 
@@ -26,7 +28,7 @@ pytestmark = [pytest.mark.e2e_migration]
 def endpoints() -> MigrationEndpoints:
     """Resolve endpoints and ensure the fixture-owned source workspace exists."""
     resolved = resolve_endpoints()
-    get_or_create_workspace(resolved.source, SOURCE_WORKSPACE)
+    get_or_create_workspace(resolved.source, E2EWorkspace.SOURCE)
     return resolved
 
 
@@ -34,20 +36,14 @@ def endpoints() -> MigrationEndpoints:
 def disabled_workspace(
     endpoints: MigrationEndpoints,
     request: pytest.FixtureRequest,
-) -> Generator[Workspace, None, None]:
-    """Reuse a dedicated disabled workspace and leave it disabled after each test."""
-    connection = endpoints.source if request.param == "source" else endpoints.destination
-    name = f"e2e-slcli-migration-disabled-{request.param}"
-    workspace_id = get_or_create_workspace(connection, name)
-    url = f"{connection.base_url}/niuser/v1/workspaces/{workspace_id}"
-    with connection.create_session() as session:
-        try:
-            response = session.put(url, json={"name": name, "enabled": False}, timeout=30)
-            response.raise_for_status()
-            yield Workspace(id=workspace_id, name=name, enabled=False)
-        finally:
-            response = session.put(url, json={"name": name, "enabled": False}, timeout=30)
-            response.raise_for_status()
+) -> Workspace:
+    """Reuse a dedicated workspace, disabling it first if a previous run left it enabled."""
+    if request.param == "source":
+        connection, workspace = endpoints.source, E2EWorkspace.DISABLED_SOURCE
+    else:
+        connection, workspace = endpoints.destination, E2EWorkspace.DISABLED_DESTINATION
+    workspace_id = get_or_create_disabled_workspace(connection, workspace)
+    return Workspace(id=workspace_id, name=workspace.value, enabled=False)
 
 
 def _migrate(endpoints: MigrationEndpoints, mapping: str, prefect_api_url: str) -> Result:
@@ -55,6 +51,7 @@ def _migrate(endpoints: MigrationEndpoints, mapping: str, prefect_api_url: str) 
         cli,
         [
             "migrate",
+            "run",
             "--source-profile",
             endpoints.source.profile_name,
             "--destination-profile",
@@ -75,6 +72,10 @@ def test_mapping_to_existing_destination_workspace(
 ) -> None:
     """A mapping to an existing non-Default destination workspace is resolved and shown."""
     monkeypatch.setenv(STATE_DIR_ENV, str(tmp_path))
+    monkeypatch.setattr(
+        "slcli.migration.flows.migrate.select_users_task",
+        lambda *_args: UserMigrationSelections(users=[]),
+    )
 
     result = _migrate(
         endpoints, f"{SOURCE_WORKSPACE}:{endpoints.destination_workspace}", test_prefect_server
@@ -104,11 +105,8 @@ def test_mapping_rejects_disabled_destination_workspace(
 
     assert result.exit_code == 1, result.output
     assert f"disabled destination workspace: {disabled_workspace.name}" in result.output
-    [workspace] = [
-        workspace
-        for workspace in WorkspaceClient(endpoints.destination).query_workspaces()
-        if workspace.id == disabled_workspace.id
-    ]
+    [workspace] = WorkspaceClient(endpoints.destination).find_workspaces([disabled_workspace.name])
+    assert workspace.id == disabled_workspace.id
     assert workspace.enabled is False
 
 

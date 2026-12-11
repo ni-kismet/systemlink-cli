@@ -1,17 +1,32 @@
-"""Migration flow: discover, synchronize workspaces, then migrate each resource type."""
+"""Apply a migration plan by synchronizing workspaces and migrating resources."""
 
-from typing import Dict, List, Optional
+import logging
+from typing import Dict, Optional, TypeVar
 
+import click
 from prefect import flow
+from prefect.futures import PrefectFuture
 from pydantic import ConfigDict
 
-from slcli.migration.flows.discover import MigrationDiscovery, discover_flow
+from slcli.migration.auth.report import report_missing_permissions_and_prompt_to_continue
+from slcli.migration.auth.requirements import check_permissions_needed_for_user_migration
+from slcli.migration.connection import resolve_migration_connection
+from slcli.migration.files.models import FileTransfer
+from slcli.migration.files.transfer_task import transfer_files_task
 from slcli.migration.flows.service import migration_task_runner
+from slcli.migration.interrupt import raise_if_interrupted
 from slcli.migration.schema import VersionedModel
+from slcli.migration.state import MigrationDiscovery
 from slcli.migration.testmonitor.migration_task import migrate_test_monitor_task
 from slcli.migration.testmonitor.models import TestMonitorMigration
+from slcli.migration.users.migration_task import migrate_users_task
+from slcli.migration.users.models import UserMigrationSelections
+from slcli.migration.users.select_task import select_users_task
 from slcli.migration.workspace_task import synchronize_workspaces_task
 from slcli.migration.workspaces import WorkspaceMapping
+
+_logger = logging.getLogger("slcli.migration")
+_T = TypeVar("_T")
 
 
 class MigrationOutcome(VersionedModel):
@@ -22,6 +37,17 @@ class MigrationOutcome(VersionedModel):
     mapping: WorkspaceMapping
     discovery: MigrationDiscovery
     test_monitor: TestMonitorMigration
+    files: FileTransfer
+
+
+def format_file_transfer_summary(transfer: FileTransfer) -> str:
+    """Returns a formatted summary of the file transfer results."""
+    lines = [
+        "File transfer:",
+        f"  Transferred: {transfer.transferred}",
+        f"  Already present: {transfer.already_present}",
+    ]
+    return "\n".join(lines)
 
 
 @flow(
@@ -38,11 +64,12 @@ def migrate_flow(
     workspace_mappings: Optional[Dict[str, str]],
     product_batch_size: int,
     result_batch_size: int,
+    discovery: MigrationDiscovery,
 ) -> MigrationOutcome:
-    """Discover source resources, synchronize workspaces, then migrate resources.
+    """Apply previously discovered resources to the destination.
 
-    Each resource type is a service task (see :func:`service_task`). Submitted
-    service tasks run in parallel; pass ``wait_for`` to sequence them.
+    Interactive user review/selection follows workspace synchronization, then all other migrations
+    run in parallel.
 
     Args:
         migration_id: Migration that scopes task cache keys.
@@ -51,18 +78,25 @@ def migrate_flow(
         workspace_mappings: Source to destination workspace names; all by name when None.
         product_batch_size: Products per migration task.
         result_batch_size: Results, with their steps, per migration task.
+        discovery: Completed discovery results, including the planned file IDs.
 
     Raises:
-        WorkspaceMappingError: If a source workspace does not exist.
+        click.ClickException: If any file failed to transfer.
     """
-    explicit_workspace_selection: Optional[List[str]] = (
-        list(workspace_mappings) if workspace_mappings is not None else None
-    )
-    discovery = discover_flow(migration_id, source_profile, explicit_workspace_selection)
+    raise_if_interrupted()
     mapping = synchronize_workspaces_task(
         migration_id, destination_profile, discovery.workspaces, workspace_mappings
     )
-    test_monitor = migrate_test_monitor_task.submit(
+    raise_if_interrupted()
+    selected_users = select_users_task(source_profile, mapping)
+    raise_if_interrupted()
+    _verify_user_migration_permissions(destination_profile, selected_users)
+    raise_if_interrupted()
+    users_future = migrate_users_task.submit(destination_profile, selected_users)
+    files_future = transfer_files_task.submit(
+        migration_id, source_profile, destination_profile, discovery.files, mapping
+    )
+    test_monitor_future = migrate_test_monitor_task.submit(
         migration_id,
         source_profile,
         destination_profile,
@@ -70,7 +104,51 @@ def migrate_flow(
         discovery.test_monitor,
         product_batch_size,
         result_batch_size,
+        discovery.files.source_to_destination_id_map,
     )
+    join("User", users_future)
+    test_monitor_result = join("Test Monitor", test_monitor_future)
+    files = join("File", files_future)
+
+    files_summary = format_file_transfer_summary(files)
+    _logger.info(files_summary)
+    click.echo(files_summary)
+
     return MigrationOutcome(
-        mapping=mapping, discovery=discovery, test_monitor=test_monitor.result()
+        mapping=mapping,
+        discovery=discovery,
+        test_monitor=test_monitor_result,
+        files=files,
     )
+
+
+def _verify_user_migration_permissions(
+    profile: str, selected_users: UserMigrationSelections
+) -> None:
+    if selected_users.users:
+        report_missing_permissions_and_prompt_to_continue(
+            lambda: check_permissions_needed_for_user_migration(
+                resolve_migration_connection(profile), selected_users
+            )
+        )
+
+
+def join(label: str, future: PrefectFuture[_T]) -> _T:
+    """Wait for a task without delaying the flow's cancellation checkpoint.
+
+    Args:
+        label: Resource name to include in failure logs.
+        future: The Prefect future to wait on.
+
+    Returns:
+        The future's result.
+
+    """
+    while True:
+        raise_if_interrupted()
+        if future.state.is_final():
+            break
+        future.wait(timeout=0.1)
+    if not future.state.is_completed():
+        _logger.error("%s migration failed: %s", label, future.state.message)
+    return future.result()
