@@ -15,6 +15,8 @@ from prefect.settings import (
 )
 from pydantic import ValidationError
 
+from slcli.migration.diff import MigrationDiff
+from slcli.migration.flows.diff import diff_flow
 from slcli.migration.flows.discover import discover_flow
 from slcli.migration.flows.migrate import MigrationOutcome, migrate_flow
 from slcli.migration.interrupt import raise_if_interrupted
@@ -144,6 +146,20 @@ def _read_plan(run: MigrationRun) -> MigrationPlan:
         ) from exc
     except ValueError as exc:
         raise click.ClickException(str(exc)) from exc
+
+
+def run_diff(run: MigrationRun, api_url: str) -> MigrationDiff:
+    """Diff the run's source and destination, saving the detailed diff in the run directory."""
+    inputs = run.inputs
+    with _run_settings(run, api_url):
+        diff = diff_flow(
+            run.migration_id,
+            inputs.source_profile,
+            inputs.destination_profile,
+            inputs.workspace_mappings,
+        )
+    run.diff_path.write_text(diff.model_dump_json(indent=2), encoding="utf-8")
+    return diff
 
 
 def finish_plan(run: MigrationRun, api_url: str) -> MigrationPlan:

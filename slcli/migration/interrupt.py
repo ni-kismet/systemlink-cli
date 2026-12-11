@@ -28,8 +28,13 @@ class MigrationInterruptedError(Exception):
     """A migration was interrupted by the user."""
 
 
-def resume_hint(migration_id: str, command: Literal["run", "plan"]) -> str:
-    """Return the command that resumes a migration."""
+ResumeCommand = Literal["run", "plan", "diff"]
+
+
+def resume_hint(migration_id: str, command: ResumeCommand) -> str:
+    """Return how to continue after an interruption."""
+    if command == "diff":
+        return "Start a new diff with: slcli migrate diff"
     return f"Resume with: slcli migrate {command} --migration-id {migration_id}"
 
 
@@ -60,7 +65,7 @@ def _hard_stop(server: Optional[ManagedPrefectServer], migration_id: str) -> Non
 def run_interruptible_worker_thread(
     work: Callable[[], _T],
     migration_id: str,
-    resume_command: Literal["run", "plan"],
+    resume_command: ResumeCommand,
     server: Optional[ManagedPrefectServer],
     log_path: Path,
 ) -> _T:

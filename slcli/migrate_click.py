@@ -280,3 +280,37 @@ def register_migrate_command(cli: click.Group) -> None:
     def apply_command(migration_id: str, prefect_api_url: Optional[str]) -> None:
         """Apply a saved plan using its profiles and mappings; never rediscovers the source."""
         _command_module().apply_migration(migration_id, prefect_api_url)
+
+    @migrate.command(name="diff")
+    @click.option("--source-profile", required=True, help="Named source SystemLink profile.")
+    @click.option(
+        "--destination-profile", required=True, help="Named destination SystemLink profile."
+    )
+    @click.option(
+        "--workspace-mappings",
+        callback=_parse_workspace_mappings,
+        help=(
+            "Comma-delimited SOURCE or SOURCE:DESTINATION workspace mappings, as given to "
+            "'run' or 'plan'. Only the listed source workspaces are compared; all when omitted."
+        ),
+    )
+    @click.option("--detail", is_flag=True, help="List every difference, not just the first.")
+    @_prefect_api_url_option
+    def diff_command(
+        source_profile: str,
+        destination_profile: str,
+        workspace_mappings: Optional[Dict[str, str]],
+        detail: bool,
+        prefect_api_url: Optional[str],
+    ) -> None:
+        """Compare the source with what migrations wrote, changing neither server.
+
+        Discovers the source afresh and matches each file, product, and result
+        with destination copies that any migration from the same source created.
+        Resources are complete, missing, incomplete, or conflicting (more than
+        one copy). Complete results are also checked for matching step counts
+        and file links. Exits with status 1 when there are differences.
+        """
+        _command_module().diff_migration(
+            source_profile, destination_profile, workspace_mappings, prefect_api_url, detail
+        )

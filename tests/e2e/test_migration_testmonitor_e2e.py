@@ -170,19 +170,19 @@ def planned_run(
         yield PlannedRun(state, plan, results_after_plan, apply)
 
 
+def _connection_args(seeded: Seeded) -> List[str]:
+    return [
+        "--source-profile",
+        seeded.endpoints.source.profile_name,
+        "--destination-profile",
+        seeded.endpoints.destination.profile_name,
+        "--workspace-mappings",
+        f"{SOURCE_WORKSPACE}:{seeded.endpoints.destination_workspace}",
+    ]
+
+
 def _plan(seeded: Seeded, prefect_api_url: str) -> Result:
-    plan = _invoke(
-        [
-            "plan",
-            "--source-profile",
-            seeded.endpoints.source.profile_name,
-            "--destination-profile",
-            seeded.endpoints.destination.profile_name,
-            "--workspace-mappings",
-            f"{SOURCE_WORKSPACE}:{seeded.endpoints.destination_workspace}",
-        ],
-        prefect_api_url,
-    )
+    plan = _invoke(["plan", *_connection_args(seeded)], prefect_api_url)
     assert plan.exit_code == 0, plan.output
     return plan
 
@@ -290,3 +290,24 @@ def test_new_plan_leaves_out_what_earlier_migrations_created(
         "Products: 1\n  Previously migrated products: 1\n"
         "  Terminal results: 0\n  Previously migrated results: 2"
     ) in replan.output
+
+
+def test_diff_finds_only_the_product_that_conflicted(
+    seeded: Seeded, planned_run: PlannedRun, test_prefect_server: str
+) -> None:
+    """Migrated results and their steps match; the conflicting product was never migrated."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv(STATE_DIR_ENV, str(planned_run.state))
+        diff = _invoke(["diff", *_connection_args(seeded)], test_prefect_server)
+
+    # Other modules may leave files in the shared destination workspace, so only
+    # Test Monitor findings are checked: the pre-existing product and nothing about results.
+    lines = diff.output.splitlines()
+    assert (diff.exit_code, [line for line in lines if "results" in line]) == (
+        1,
+        ["Compared 0 files, 2 products, 2 results from 127.0.0.1."],
+    ), diff.output
+    assert {
+        "Only in source: 1 product",
+        f"  Products/{seeded.conflicting_product} ({SOURCE_WORKSPACE}): only in source",
+    } <= set(lines), diff.output
