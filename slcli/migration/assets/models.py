@@ -120,7 +120,16 @@ class OwnershipCheckpoint(_Persisted, VersionedModel):
     kind: OwnershipKind
 
 
+class AssetBatchFailure(_Persisted):
+    """A batch of planned assets that could not be reconciled."""
+
+    batch: int
+    source_ids: Tuple[str, ...]
+    error_type: str
+
+
 class AssetMigration(_Persisted):
     """Outcomes of migrating the planned assets."""
 
     reconciliations: Tuple[AssetReconciliation, ...] = ()
+    failures: Tuple[AssetBatchFailure, ...] = ()
