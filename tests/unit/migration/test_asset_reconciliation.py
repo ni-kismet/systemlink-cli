@@ -125,6 +125,12 @@ def test_reconciliation_creates_unmatched_assets() -> None:
             "conflict",
             "migrated from a different source asset",
         ),
+        (
+            {MIGRATION_ID: MIGRATION, STATUS: INCOMPLETE},
+            _checkpoint("create"),
+            "conflict",
+            "migration annotations without a source asset ID",
+        ),
     ],
 )
 def test_reconciliation_follows_migration_annotations(
@@ -243,6 +249,24 @@ def test_reconciliation_reports_conflicts_for_planned_assets_with_the_same_ident
     )
 
     assert [(r.decision, r.reason) for r in reconciliations] == [outcome, outcome]
+
+
+def test_reconciliation_reports_conflicts_between_recreated_and_created_assets() -> None:
+    """A recreated asset takes its planned identification, so a created asset can collide."""
+    recreated = _planned(model_name="New", model_number=5)
+    created = _planned(id="a2", model_name="New")
+    existing = _destination(_annotations(INCOMPLETE), model_name="Old", model_number=5)
+
+    reconciliations = reconcile_assets(
+        [recreated, created],
+        [existing],
+        {"a1": _checkpoint("create")},
+        MIGRATION,
+        SOURCE_HOST,
+        WORKSPACE_IDS,
+    )
+
+    assert [(r.decision, r.reason) for r in reconciliations] == [COLLISION, COLLISION]
 
 
 def test_reconciliation_covers_only_included_assets() -> None:
