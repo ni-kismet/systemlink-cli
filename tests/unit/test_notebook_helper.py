@@ -22,7 +22,7 @@ def make_notebook(
     papermill: dict[str, Any],
     systemlink: dict[str, Any],
     parameter_source: str,
-    output_source: str = 'result = [{"id": "my_output"}]\nsb.glue("result", result)\n',
+    output_source: str = 'sb.glue("result", [{"id": "my_output"}])\n',
 ) -> dict[str, Any]:
     """Build a minimal notebook with a parameters cell and an output cell."""
     return {
@@ -98,13 +98,13 @@ def test_validate_reports_misaligned_metadata() -> None:
         output_source='sb.glue("total", 1)\n',
     )
 
-    errors, _ = validate_notebook(notebook)
+    errors, warnings = validate_notebook(notebook)
 
     assert "papermill.parameters['count'] default '5' does not match type 'integer'" in errors
     assert "papermill.parameters is missing 'missing'" in errors
     assert "parameters cell does not assign a default to 'missing'" in errors
     assert any(error.startswith("systemlink.parameters[2].type must be one of") for error in errors)
-    assert 'outputs are declared but no cell calls sb.glue("result", ...)' in errors
+    assert 'outputs are declared but no cell calls sb.glue("result", ...)' in warnings
 
 
 @pytest.mark.parametrize(
@@ -172,14 +172,15 @@ def test_validate_detects_result_glue_calls_using_python_syntax() -> None:
             "version": 2,
         },
         parameter_source="# no parameters\n",
-        output_source='result = [{"id": "my_output"}]\nsb.glue ("result", result)\n',
+        output_source='sb.glue ("result", [{"id": "my_output"}])\n',
     )
 
     assert validate_notebook(notebook) == ([], [])
 
     notebook["cells"][1]["source"] = '# sb.glue("result", result)\n'
-    errors, _ = validate_notebook(notebook)
-    assert 'outputs are declared but no cell calls sb.glue("result", ...)' in errors
+    errors, warnings = validate_notebook(notebook)
+    assert errors == []
+    assert 'outputs are declared but no cell calls sb.glue("result", ...)' in warnings
 
 
 def test_validate_treats_ipython_cell_magic_as_unknown_code() -> None:
@@ -201,7 +202,7 @@ def test_validate_treats_ipython_cell_magic_as_unknown_code() -> None:
 
 
 def test_validate_checks_declared_output_ids_in_glued_result() -> None:
-    """Literal glued results must contain every output declared in metadata."""
+    """Direct literal output-ID mismatches are warnings, not errors."""
     notebook = make_notebook(
         papermill={},
         systemlink={
@@ -210,15 +211,14 @@ def test_validate_checks_declared_output_ids_in_glued_result() -> None:
         },
         parameter_source="# no parameters\n",
         output_source=(
-            "total = 5\n"
-            'result = [{"id": "count", "type": "scalar", "value": total}]\n'
-            'sb.glue("result", result)\n'
+            "total = 5\n" 'sb.glue("result", [{"id": "count", "type": "scalar", "value": total}])\n'
         ),
     )
 
-    errors, _ = validate_notebook(notebook)
+    errors, warnings = validate_notebook(notebook)
 
-    assert "glued result is missing declared output id 'total'" in errors
+    assert errors == []
+    assert "literal glued result is missing declared output id 'total'" in warnings
 
 
 def test_validate_warns_when_glued_results_are_dynamic() -> None:
@@ -265,12 +265,15 @@ def test_validate_warns_when_glued_results_are_dynamic() -> None:
         "if condition:\n"
         '    result = [{"id": "other", "type": "scalar", "value": 5}]\n'
         'sb.glue("result", result)\n',
+        'result = []\nalias = result\nalias.append({"id": "total"})\n'
+        'sb.glue("result", result)\n',
+        'old = [{"id": "total"}]\nresult = old\nold = []\n' 'sb.glue("result", result)\n',
     ],
 )
 def test_validate_warns_when_result_literals_are_mutated_or_nested(
     output_source: str,
 ) -> None:
-    """Mutations and conditional assignments invalidate cached output literals."""
+    """Result variables, including mutated or aliased ones, are advisory only."""
     notebook = make_notebook(
         papermill={},
         systemlink={
@@ -342,7 +345,9 @@ def test_build_notebook_supports_scalar_parameter_types() -> None:
     namespace: dict[str, Any] = {}
     exec(source, namespace)  # noqa: S102 - generated literals only
 
-    assert validate_notebook(notebook) == ([], [])
+    errors, warnings = validate_notebook(notebook)
+    assert errors == []
+    assert any("output IDs cannot be checked statically" in warning for warning in warnings)
     assert namespace["label"] == 'a "b"'
     assert namespace["count"] == 3
     assert namespace["limit"] == 1.5
@@ -459,3 +464,24 @@ def test_main_init_then_validate(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
     notebook_path.write_text("{}", encoding="utf-8")
     assert main() == 1
+
+
+def test_main_output_checks_warn_without_blocking(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Alternative glue-call spellings remain publishable, with an advisory warning."""
+    notebook = make_notebook(
+        papermill={},
+        systemlink={
+            "outputs": [{"display_name": "Total", "id": "total", "type": "scalar"}],
+            "version": 2,
+        },
+        parameter_source="# no parameters\n",
+        output_source='scrapbook.glue("result", [{"id": "total", "value": 5}])\n',
+    )
+    notebook_path = tmp_path / "report.ipynb"
+    notebook_path.write_text(json.dumps(notebook), encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["notebook_helper.py", "validate", str(notebook_path)])
+
+    assert main() == 0
+    assert "warning: outputs are declared but no cell calls" in capsys.readouterr().err

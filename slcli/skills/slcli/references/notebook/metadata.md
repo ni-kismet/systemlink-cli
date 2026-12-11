@@ -202,11 +202,12 @@ sb.glue("Work items updated", ", ".join(updated_ids) or "--")
 ## Validate before publishing
 
 Use the bundled helper to scaffold a notebook or to check an existing one. It
-reports misaligned parameter and output ids, unassigned defaults, type
-mismatches, missing `sb.glue("result", ...)` calls, and missing interface
-inputs. It checks literal parameter defaults and result IDs without executing
-notebook code; dynamic expressions get a warning when they cannot be checked
-statically:
+reports misaligned parameter metadata, unassigned defaults, type mismatches,
+and missing interface inputs as errors. Output-code checks are advisory: the
+helper warns about apparent missing glue calls or mismatched literal result IDs,
+and when it cannot check a result statically. It does not execute the notebook
+or follow variable bindings. Run the notebook and check its actual glued
+results before relying on them:
 
 ```bash
 python .agents/skills/slcli/scripts/notebook_helper.py init \

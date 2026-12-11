@@ -128,15 +128,6 @@ def _assignment_names(target: ast.expr) -> list[str]:
     return []
 
 
-def _target_root_names(target: ast.expr) -> list[str]:
-    if isinstance(target, (ast.Attribute, ast.Subscript)):
-        value = target.value
-        while isinstance(value, (ast.Attribute, ast.Subscript)):
-            value = value.value
-        return [value.id] if isinstance(value, ast.Name) else []
-    return _assignment_names(target)
-
-
 def _parameter_assignments(source: str) -> tuple[dict[str, ast.expr | None], SyntaxError | None]:
     try:
         module = ast.parse(source)
@@ -170,25 +161,13 @@ def _is_scrapbook_glue_call(node: ast.AST) -> bool:
     )
 
 
-def _literal_result_ids(
-    expression: ast.expr,
-    assignments: dict[str, ast.expr | None],
-    resolving: set[str] | None = None,
-) -> tuple[set[str], bool]:
-    resolving = resolving or set()
-    if isinstance(expression, ast.Name):
-        if expression.id in resolving:
-            return set(), False
-        assigned_value = assignments.get(expression.id)
-        if assigned_value is None:
-            return set(), False
-        return _literal_result_ids(assigned_value, assignments, resolving | {expression.id})
+def _literal_result_ids(expression: ast.expr) -> tuple[set[str], bool]:
     if not isinstance(expression, (ast.List, ast.Tuple)):
         return set(), False
 
     result_ids: set[str] = set()
     for item in expression.elts:
-        if not isinstance(item, ast.Dict):
+        if not isinstance(item, ast.Dict) or None in item.keys:
             return result_ids, False
         id_value = next(
             (
@@ -203,22 +182,6 @@ def _literal_result_ids(
         elif id_value is not None:
             return result_ids, False
     return result_ids, True
-
-
-def _invalidate_changed_assignments(
-    statement: ast.stmt, assignments: dict[str, ast.expr | None]
-) -> None:
-    for node in ast.walk(statement):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-            if isinstance(node.func.value, ast.Name):
-                assignments[node.func.value.id] = None
-        if isinstance(node, ast.AugAssign):
-            for name in _target_root_names(node.target):
-                assignments[name] = None
-        elif node is not statement and isinstance(node, (ast.Assign, ast.AnnAssign)):
-            for target in (node.targets if isinstance(node, ast.Assign) else [node.target]):
-                for name in _target_root_names(target):
-                    assignments[name] = None
 
 
 def _validate_named_entries(
@@ -444,8 +407,7 @@ def validate_notebook(notebook: Any, interface: str | None = None) -> tuple[list
     if outputs:
         has_glue_call = False
         has_unparseable_code = False
-        result_payloads: list[tuple[ast.expr | None, dict[str, ast.expr | None]]] = []
-        code_assignments: dict[str, ast.expr | None] = {}
+        result_payloads: list[ast.expr | None] = []
         for cell in code_cells:
             try:
                 module = ast.parse(_cell_source(cell))
@@ -453,47 +415,29 @@ def validate_notebook(notebook: Any, interface: str | None = None) -> tuple[list
                 has_unparseable_code = True
                 warnings.append("code cell could not be parsed; scrapbook calls cannot be checked")
                 continue
-            for statement in module.body:
-                for node in ast.walk(statement):
-                    if not isinstance(node, ast.Call) or not _is_scrapbook_glue_call(node):
-                        continue
-                    has_glue_call = True
-                    if (
-                        node.args
-                        and isinstance(node.args[0], ast.Constant)
-                        and node.args[0].value == "result"
-                    ):
-                        payload = node.args[1] if len(node.args) > 1 else None
-                        result_payloads.append((payload, dict(code_assignments)))
-                if isinstance(statement, ast.Assign):
-                    for target in statement.targets:
-                        names = _assignment_names(target)
-                        for name in names:
-                            code_assignments[name] = (
-                                statement.value if isinstance(target, ast.Name) else None
-                            )
-                        if not names:
-                            for name in _target_root_names(target):
-                                code_assignments[name] = None
-                elif isinstance(statement, ast.AnnAssign) and statement.value is not None:
-                    for name in _assignment_names(statement.target):
-                        code_assignments[name] = (
-                            statement.value if isinstance(statement.target, ast.Name) else None
-                        )
-                _invalidate_changed_assignments(statement, code_assignments)
+            for node in ast.walk(module):
+                if not isinstance(node, ast.Call) or not _is_scrapbook_glue_call(node):
+                    continue
+                has_glue_call = True
+                if (
+                    node.args
+                    and isinstance(node.args[0], ast.Constant)
+                    and node.args[0].value == "result"
+                ):
+                    result_payloads.append(node.args[1] if len(node.args) > 1 else None)
 
         if version == 2:
             if not result_payloads:
                 if not has_unparseable_code:
-                    errors.append('outputs are declared but no cell calls sb.glue("result", ...)')
+                    warnings.append('outputs are declared but no cell calls sb.glue("result", ...)')
             else:
                 result_ids: set[str] = set()
                 statically_checkable = True
-                for payload, assignments_at_call in result_payloads:
+                for payload in result_payloads:
                     if payload is None:
                         statically_checkable = False
                         continue
-                    payload_ids, is_checkable = _literal_result_ids(payload, assignments_at_call)
+                    payload_ids, is_checkable = _literal_result_ids(payload)
                     result_ids.update(payload_ids)
                     statically_checkable = statically_checkable and is_checkable
                 if not statically_checkable:
@@ -504,8 +448,8 @@ def validate_notebook(notebook: Any, interface: str | None = None) -> tuple[list
                 else:
                     for output in outputs:
                         if output["id"] not in result_ids:
-                            errors.append(
-                                f"glued result is missing declared output id {output['id']!r}"
+                            warnings.append(
+                                f"literal glued result is missing declared output id {output['id']!r}"
                             )
             for output in outputs:
                 if output.get("type") not in REPORT_OUTPUT_TYPES | {"vector"}:

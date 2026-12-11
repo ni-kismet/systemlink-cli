@@ -167,8 +167,8 @@ For Systems Grid notebooks:
      --interface "Test Data Analysis"
    ```
 
-   Fix every error before publishing. Review warnings such as defaults that are
-   not in `options`.
+   Fix every error before publishing. Review warnings, including advisory
+   output-code checks and defaults that are not in `options`.
 2. Implement the analysis and output cells, then validate again.
 3. Publish to SystemLink Enterprise with the same interface:
 
@@ -182,7 +182,8 @@ For Systems Grid notebooks:
    Users can also publish from the browser: in **Analysis » Scripts**,
    right-click the notebook, select **Publish to SystemLink**, and choose the
    workspace and **Interface**.
-4. Run it with injected parameters and confirm the glued result:
+4. Run it with injected parameters and confirm the glued result and output IDs
+   match the metadata; static validation cannot prove the runtime output:
 
    ```bash
    slcli notebook execute sync --notebook-id NOTEBOOK_ID --workspace WORKSPACE \
