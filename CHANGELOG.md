@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.15.2 (2026-12-11)
+
+### Bug Fixes
+
+- Exclude assets that Asset Service cannot identify from migration plans, with the missing identification as the reason. (asset-identification)
+
+
 ## v3.15.1 (2026-12-11)
 
 ### Documentation
