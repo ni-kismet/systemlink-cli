@@ -18,8 +18,8 @@ from slcli.migration.assets.models import (
     AssetIdentification,
     AssetReconciliation,
     DiscoveredAsset,
+    OwnershipCheckpoint,
 )
-from slcli.migration.assets.ownership import OwnershipCheckpoint
 
 
 def _same_part(
@@ -91,10 +91,10 @@ def reconcile_assets(
                 _reconcile(
                     asset,
                     matches,
-                    checkpoints.get(asset.id),
                     migration_id,
                     source_hostname,
                     destination_workspace_ids,
+                    checkpoint=checkpoints.get(asset.id),
                 ),
             )
         )
@@ -139,20 +139,20 @@ def _colliding_source_ids(
 def _reconcile(
     asset: DiscoveredAsset,
     matches: List[DestinationAsset],
-    checkpoint: Optional[OwnershipCheckpoint],
     migration_id: str,
     source_hostname: str,
     destination_workspace_ids: Mapping[str, str],
+    checkpoint: Optional[OwnershipCheckpoint] = None,
 ) -> AssetReconciliation:
     if not matches:
         return AssetReconciliation(source_id=asset.id, decision="create")
     if len(matches) > 1:
-        return _conflict(asset, None, "multiple destination assets match")
+        return _conflict(asset, "multiple destination assets match")
     [match] = matches
     properties = match.properties or {}
     if SOURCE_ID not in properties:
         if any(name.startswith("Migration.") for name in properties):
-            return _conflict(asset, match, "migration annotations without a source asset ID")
+            return _conflict(asset, "migration annotations without a source asset ID", match)
         expected = asset.destination_workspace
         return AssetReconciliation(
             source_id=asset.id,
@@ -165,20 +165,20 @@ def _reconcile(
             ),
         )
     if (properties[SOURCE_ID], properties.get(SOURCE_HOSTNAME)) != (asset.id, source_hostname):
-        return _conflict(asset, match, "migrated from a different source asset")
+        return _conflict(asset, "migrated from a different source asset", match)
     status = properties.get(STATUS)
     if status == COMPLETE:
         return AssetReconciliation(source_id=asset.id, decision="skipped", destination_id=match.id)
     other_migration = properties.get(MIGRATION_ID)
     if other_migration != migration_id:
         return _conflict(
-            asset, match, f"incomplete from migration {other_migration or '(unknown)'}"
+            asset, f"incomplete from migration {other_migration or '(unknown)'}", match
         )
     if status != INCOMPLETE:
-        return _conflict(asset, match, f"annotated by this migration with status {status!r}")
+        return _conflict(asset, f"annotated by this migration with status {status!r}", match)
     if checkpoint is None:
         return _conflict(
-            asset, match, "annotated by this migration without an ownership checkpoint"
+            asset, "annotated by this migration without an ownership checkpoint", match
         )
     return AssetReconciliation(
         source_id=asset.id,
@@ -188,7 +188,7 @@ def _reconcile(
 
 
 def _conflict(
-    asset: DiscoveredAsset, match: Optional[DestinationAsset], reason: str
+    asset: DiscoveredAsset, reason: str, match: Optional[DestinationAsset] = None
 ) -> AssetReconciliation:
     return AssetReconciliation(
         source_id=asset.id,
