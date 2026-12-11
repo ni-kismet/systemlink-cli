@@ -118,13 +118,13 @@ def reconcile_assets(
 def _colliding_source_ids(
     reconciled: Iterable[Tuple[AssetIdentification, AssetReconciliation]],
 ) -> Set[str]:
-    """Return the planned assets that would create or adopt the same destination asset."""
+    """Return the planned assets that would create, recreate, or adopt a destination asset."""
     adopters: Dict[Optional[str], List[str]] = defaultdict(list)
     creators: Dict[str, List[Tuple[AssetIdentification, str]]] = defaultdict(list)
     for identification, reconciliation in reconciled:
         if reconciliation.decision == "accepted-existing":
             adopters[reconciliation.destination_id].append(reconciliation.source_id)
-        elif reconciliation.decision == "create":
+        elif reconciliation.decision in ("create", "recreate"):
             creators[identification.serial_number].append(
                 (identification, reconciliation.source_id)
             )
@@ -151,6 +151,8 @@ def _reconcile(
     [match] = matches
     properties = match.properties or {}
     if SOURCE_ID not in properties:
+        if any(name.startswith("Migration.") for name in properties):
+            return _conflict(asset, match, "migration annotations without a source asset ID")
         expected = asset.destination_workspace
         return AssetReconciliation(
             source_id=asset.id,
