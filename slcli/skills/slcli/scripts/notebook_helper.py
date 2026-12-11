@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import keyword
 import re
@@ -74,7 +75,6 @@ INTERFACE_OUTPUTS: dict[str, dict[str, str]] = {
     "Systems Grid": {"id": "systems_column", "display_name": "Systems Column", "type": "data_frame"}
 }
 
-_ASSIGNMENT_PATTERN = re.compile(r"^([A-Za-z_]\w*)\s*(?::[^=\n]+)?=(?!=)", re.MULTILINE)
 _RESULT_GLUE_PATTERN = re.compile(r"""sb\.glue\(\s*["']result["']""")
 
 
@@ -121,6 +121,35 @@ def _find_parameters_cells(cells: list[Any]) -> list[dict[str, Any]]:
         for cell in cells
         if isinstance(cell, dict) and "parameters" in (cell.get("metadata", {}).get("tags") or [])
     ]
+
+
+def _assignment_names(target: ast.expr) -> list[str]:
+    if isinstance(target, ast.Name):
+        return [target.id]
+    if isinstance(target, (ast.List, ast.Tuple)):
+        return [name for item in target.elts for name in _assignment_names(item)]
+    return []
+
+
+def _parameter_assignments(source: str) -> tuple[dict[str, ast.expr | None], SyntaxError | None]:
+    try:
+        module = ast.parse(source)
+    except SyntaxError as exc:
+        return {}, exc
+
+    assignments: dict[str, ast.expr | None] = {}
+    for statement in module.body:
+        if isinstance(statement, ast.Assign):
+            for target in statement.targets:
+                names = _assignment_names(target)
+                for name in names:
+                    assignments[name] = statement.value if isinstance(target, ast.Name) else None
+        elif isinstance(statement, ast.AnnAssign):
+            for name in _assignment_names(statement.target):
+                assignments[name] = (
+                    statement.value if isinstance(statement.target, ast.Name) else None
+                )
+    return assignments, None
 
 
 def _validate_named_entries(
@@ -308,10 +337,31 @@ def validate_notebook(notebook: Any, interface: str | None = None) -> tuple[list
             "is not shown in the SystemLink UI"
         )
 
-    assigned = set(_ASSIGNMENT_PATTERN.findall(_cell_source(parameters_cell)))
+    assignments, parse_error = _parameter_assignments(_cell_source(parameters_cell))
+    if parse_error is not None:
+        errors.append(f"parameters cell could not be parsed: {parse_error.msg}")
+    assigned = set(assignments)
     for key in sorted(set(papermill_parameters) | declared_ids):
         if key not in assigned:
             errors.append(f"parameters cell does not assign a default to {key!r}")
+            continue
+        if key not in papermill_parameters:
+            continue
+        expression = assignments[key]
+        if expression is None:
+            warnings.append(f"parameters cell default for {key!r} cannot be checked statically")
+            continue
+        try:
+            cell_default = ast.literal_eval(expression)
+        except (ValueError, TypeError):
+            warnings.append(f"parameters cell default for {key!r} cannot be checked statically")
+            continue
+        papermill_default = papermill_parameters.get(key)
+        if type(cell_default) is not type(papermill_default) or cell_default != papermill_default:
+            errors.append(
+                f"parameters cell default for {key!r} ({cell_default!r}) does not match "
+                f"papermill.parameters default ({papermill_default!r})"
+            )
     for name in sorted(assigned - set(papermill_parameters) - declared_ids):
         warnings.append(f"parameters cell variable {name!r} is not a papermill parameter")
 

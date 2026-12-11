@@ -203,7 +203,10 @@ sb.glue("Work items updated", ", ".join(updated_ids) or "--")
 
 Use the bundled helper to scaffold a notebook or to check an existing one. It
 reports misaligned ids, unassigned defaults, type mismatches, missing
-`sb.glue("result", ...)` calls, and missing interface inputs:
+`sb.glue("result", ...)` calls, and missing interface inputs. It compares
+literal parameter-cell defaults with papermill metadata without executing
+notebook code; defaults expressed as non-literal Python expressions get a
+warning because their values cannot be checked statically:
 
 ```bash
 python .agents/skills/slcli/scripts/notebook_helper.py init \

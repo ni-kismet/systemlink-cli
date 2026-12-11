@@ -276,18 +276,29 @@ systems_filter = ""
 ```
 
 ```python
+import json
+
 from nisystemlink.clients.testmonitor import TestMonitorClient
 from nisystemlink.clients.core import HttpConfigurationManager
 
 config = HttpConfigurationManager.get_configuration()
 client = TestMonitorClient(config)
 
-# Analyze the selected results (result_ids), narrowed by the optional filters
-results = client.get_results(
-    filter=f'status.statusType == "{status_filter}"' if status_filter else None,
-    take=1000
+# Restrict the query to selected IDs, then apply the optional status filter.
+result_filter = " || ".join(f"id == {json.dumps(result_id)}" for result_id in result_ids)
+filters = [f"({result_filter})"] if result_filter else []
+if status_filter:
+    filters.append(f"status.statusType == {json.dumps(status_filter)}")
+
+results = (
+    client.get_results(filter=" && ".join(filters), take=1000)
+    if result_ids
+    else []
 )
 ```
+
+Import `json` to quote filter values. An empty `result_ids` list returns no results
+instead of querying unrelated tests.
 
 **Output pattern:**
 

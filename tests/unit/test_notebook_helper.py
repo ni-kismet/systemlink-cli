@@ -67,7 +67,7 @@ def make_demo_notebook(**papermill_overrides: Any) -> dict[str, Any]:
         ],
         "version": 2,
     }
-    source = 'my_input = ""\nmy_enum = "Day"\nmy_query = \'startedWithin <= "30.0:0:0"\'\n'
+    source = "".join(f"{name} = {value!r}\n" for name, value in papermill.items())
     return make_notebook(papermill, systemlink, source)
 
 
@@ -105,6 +105,45 @@ def test_validate_reports_misaligned_metadata() -> None:
     assert "parameters cell does not assign a default to 'missing'" in errors
     assert any(error.startswith("systemlink.parameters[2].type must be one of") for error in errors)
     assert 'outputs are declared but no cell calls sb.glue("result", ...)' in errors
+
+
+@pytest.mark.parametrize(
+    "parameter_source",
+    ["count = 8\n", 'count = "eight"\n', "count = 3.0\n"],
+)
+def test_validate_rejects_parameter_cell_defaults_that_differ(
+    parameter_source: str,
+) -> None:
+    """Literal parameter defaults must match papermill metadata in value and type."""
+    notebook = make_notebook(
+        papermill={"count": 3},
+        systemlink={
+            "parameters": [{"display_name": "Count", "id": "count", "type": "integer"}],
+            "version": 2,
+        },
+        parameter_source=parameter_source,
+    )
+
+    errors, _ = validate_notebook(notebook)
+
+    assert any("parameters cell default for 'count'" in error for error in errors)
+
+
+def test_validate_warns_when_parameter_cell_default_is_not_literal() -> None:
+    """Dynamic defaults are not executed and receive an explicit static-check warning."""
+    notebook = make_notebook(
+        papermill={"count": 3},
+        systemlink={
+            "parameters": [{"display_name": "Count", "id": "count", "type": "integer"}],
+            "version": 2,
+        },
+        parameter_source='count = int("3")\n',
+    )
+
+    errors, warnings = validate_notebook(notebook)
+
+    assert errors == []
+    assert warnings == ["parameters cell default for 'count' cannot be checked statically"]
 
 
 def test_validate_boolean_dropdown_options() -> None:
