@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.16.0 (2026-12-11)
+
+### Features
+
+- Reconcile Test Monitor and file batches after cancellation or a process crash so resumed migrations reuse completed writes and safely retry incomplete ones. Scope Test Monitor reconciliation to the current migration and bound result queries by copied execution dates rather than client clocks. Report and cache partial file outcomes without stopping other transfers; ordinary resume does not retry recorded item errors. Saved migration plans must be recreated for the updated discovery schema. (batch-reconciliation)
+
+
 ## v3.15.2 (2026-12-11)
 
 ### Bug Fixes
