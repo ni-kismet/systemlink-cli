@@ -842,7 +842,7 @@ quick reference.
 
 Use this prompt first when the directory still only contains starter files:
 
-> "Bootstrap this directory into a maintainable Angular 20 SystemLink webapp.
+> "Bootstrap this directory into a maintainable Angular 21 SystemLink webapp.
 > Run `{bootstrap_command}` to generate the Angular workspace in place, then
 > install `@ni/nimble-angular` and `@ni/systemlink-clients-ts`. Create a
 > reusable app shell aligned with other SystemLink apps: `nimble-theme-provider`
@@ -935,7 +935,7 @@ not inside a nested subfolder.
 
 ## Baseline conventions
 
-- Angular 20 with an NgModule-based app (`--no-standalone`)
+- Angular 21 with an NgModule-based app (`--no-standalone`)
 - `@ni/nimble-angular` for UI and design tokens
 - `@ni/systemlink-clients-ts` as the default API integration path
 - `APP_BASE_HREF` provided in DI and no `<base>` tag in `index.html`
