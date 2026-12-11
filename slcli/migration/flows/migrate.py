@@ -89,14 +89,17 @@ def migrate_flow(
         discovery: Completed discovery results, including the planned file IDs.
     """
     raise_if_interrupted()
+    click.echo("Creating missing destination workspaces...")
     mapping = synchronize_workspaces_task(
         migration_id, destination_profile, discovery.workspaces, workspace_mappings
     )
     raise_if_interrupted()
+    click.echo("Reviewing users...")
     selected_users = select_users_task(source_profile, mapping)
     raise_if_interrupted()
     _verify_user_migration_permissions(destination_profile, selected_users)
     raise_if_interrupted()
+    click.echo("Migrating resources...")
     users_future = migrate_users_task.submit(destination_profile, selected_users)
     files_future = transfer_files_task.submit(
         migration_id, source_profile, destination_profile, discovery.files, mapping

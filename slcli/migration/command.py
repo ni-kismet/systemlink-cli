@@ -21,6 +21,7 @@ from slcli.migration.files.models import FileDiscovery
 from slcli.migration.flows.migrate import MigrationOutcome
 from slcli.migration.interrupt import (
     MigrationInterruptedError,
+    raise_if_interrupted,
     resume_hint,
     run_interruptible_worker_thread,
 )
@@ -296,6 +297,9 @@ def _execute(
     try:
 
         def execute() -> _T:
+            raise_if_interrupted()
+            if server is not None:
+                click.echo("Starting migration service...")
             with prefect_server(run, prefect_api_url, server) as api_url:
                 return work(run, api_url)
 

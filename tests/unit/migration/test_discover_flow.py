@@ -38,12 +38,18 @@ DISCOVERED = FeedDiscovery(
 PLANNED = plan_feeds(DISCOVERED)
 
 
-def test_discover_flow_plans_discovered_feeds(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_discover_flow_plans_discovered_feeds(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Feed tasks get the discovered workspaces and mappings; the plan is returned."""
     calls: List[Any] = []
     monkeypatch.setattr(discover, "discover_workspaces_task", lambda *args: WORKSPACES)
+
+    def check_permissions(_check: Any) -> None:
+        assert capsys.readouterr().out == "Checking discovery permissions...\n"
+
     monkeypatch.setattr(
-        discover, "report_missing_permissions_and_prompt_to_continue", lambda _: None
+        discover, "report_missing_permissions_and_prompt_to_continue", check_permissions
     )
     monkeypatch.setattr(discover, "discover_files_task", lambda *args: FileDiscovery())
     monkeypatch.setattr(
@@ -70,6 +76,7 @@ def test_discover_flow_plans_discovered_feeds(monkeypatch: pytest.MonkeyPatch) -
         ("discover", "m", "source", WORKSPACES, {"Lab": "Dest"}),
         ("plan", "m", DISCOVERED),
     ]
+    assert capsys.readouterr().out == "Discovering resources...\n"
 
 
 def test_run_migration_saves_feed_plan_before_migrating(

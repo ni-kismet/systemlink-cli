@@ -119,6 +119,7 @@ def apply_saved_plan(run: MigrationRun, api_url: str) -> MigrationOutcome:
 def _execute_plan(run: MigrationRun, api_url: str, plan: MigrationPlan) -> MigrationOutcome:
     raise_if_interrupted()
     inputs = run.inputs
+    click.echo("Checking migration permissions...")
     _verify_migration_permissions(
         inputs.source_profile, inputs.destination_profile, plan.discovery, inputs.workspace_mappings
     )
@@ -155,14 +156,19 @@ def _read_plan(run: MigrationRun) -> MigrationPlan:
 def finish_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
     """Return the run's saved plan, finishing discovery first if it has none."""
     try:
-        return _read_plan(run)
+        plan = _read_plan(run)
     except FileNotFoundError:
         return create_plan(run, api_url)
+    raise_if_interrupted()
+    click.echo("Using saved migration plan.")
+    return plan
 
 
 def create_plan(run: MigrationRun, api_url: str) -> MigrationPlan:
     """Discover all selected resources and atomically save the completed plan."""
     inputs = run.inputs
+    raise_if_interrupted()
+    click.echo("Discovering resources and preparing migration plan...")
     discovery = run_discovery(
         run, inputs.source_profile, inputs.destination_profile, inputs.workspace_mappings, api_url
     )

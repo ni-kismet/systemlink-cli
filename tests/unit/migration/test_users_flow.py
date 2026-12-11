@@ -31,7 +31,7 @@ prefect_results = _prefect_results
 
 
 def test_flow_reviews_users_after_workspace_synchronization(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Workspace synchronization and review finish before any tasks are submitted."""
     events: List[str] = []
@@ -55,6 +55,10 @@ def test_flow_reviews_users_after_workspace_synchronization(
 
     def review_users(*_args: object) -> UserMigrationSelections:
         events.append("review")
+        assert capsys.readouterr().out == (
+            "Creating missing destination workspaces...\n"
+            "Reviewing users...\n"
+        )
         return UserMigrationSelections(users=[])
 
     class _UsersTask:
@@ -86,6 +90,9 @@ def test_flow_reviews_users_after_workspace_synchronization(
     assert events == ["workspaces", "review", "users", "files", "test monitor"]
     users_future.result.assert_called_once()
     assert outcome.test_monitor == migration
+    captured = capsys.readouterr()
+    assert captured.out.startswith("Migrating resources...\nFile transfer:\n")
+    assert captured.err == ""
 
 
 def test_flow_does_not_start_migrations_if_review_aborts(

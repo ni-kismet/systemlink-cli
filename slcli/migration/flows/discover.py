@@ -2,6 +2,7 @@
 
 from typing import Dict, Optional
 
+import click
 from prefect import flow
 
 from slcli.migration.assets.discovery_task import discover_assets_task
@@ -56,12 +57,15 @@ def discover_flow(
         source_profile,
         explicit_workspace_selection,
     )
+    raise_if_interrupted()
+    click.echo("Checking discovery permissions...")
     report_missing_permissions_and_prompt_to_continue(
         lambda: check_permissions_needed_for_discovery(
             resolve_migration_connection(source_profile), workspaces, explicit_workspace_selection
         )
     )
     raise_if_interrupted()
+    click.echo("Discovering resources...")
     files = discover_files_task(migration_id, source_profile, destination_profile, workspaces)
     raise_if_interrupted()
     test_monitor = discover_test_monitor_task(migration_id, source_profile, workspaces)
