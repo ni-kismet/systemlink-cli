@@ -34,6 +34,9 @@ jobs:
         with:
           node-version: '26'
 
+      - name: Run documentation website tests
+        run: node --test tests/unit/test_site_*.cjs
+
       - name: Require Towncrier news fragment
         if: ${{ github.event_name == 'pull_request' }}
         run: poetry run towncrier check --compare-with origin/${{ github.base_ref }}

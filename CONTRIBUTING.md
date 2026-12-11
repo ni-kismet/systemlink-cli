@@ -63,6 +63,9 @@ poetry run black .
 # Run the standard development suite
 poetry run pytest
 
+# Run documentation website tests (requires Node.js 26)
+node --test tests/unit/test_site_*.cjs
+
 # Run tests with coverage
 poetry run pytest --cov
 
