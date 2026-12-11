@@ -38,7 +38,10 @@ from .utils import (
     sanitize_filename,
     save_json_file,
 )
-from .webapp_bootstrap import register_webapp_bootstrap_commands
+from .webapp_bootstrap import (
+    _WEBAPP_SUPPORTED_ANGULAR_MAJOR,
+    register_webapp_bootstrap_commands,
+)
 from .workspace_utils import get_effective_workspace, get_workspace_display_name
 
 _PACKAGE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
@@ -752,7 +755,7 @@ def _build_angular_bootstrap_command(directory: Path) -> str:
     """Build the canonical Angular CLI command for this starter directory."""
     project_name = _default_angular_project_name(directory)
     return (
-        f"npx -y @angular/cli@20 new {project_name} --directory . "
+        f"npx -y @angular/cli@{_WEBAPP_SUPPORTED_ANGULAR_MAJOR} new {project_name} --directory . "
         "--routing --style=scss --skip-git --no-standalone --defaults --force"
     )
 

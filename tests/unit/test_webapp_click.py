@@ -176,6 +176,11 @@ def test_webapp_init_creates_starter_files(tmp_path: Path, monkeypatch: MonkeyPa
 
     assert "slcli webapp new <app-name>" in prompts
     assert "Bootstrap this directory into a maintainable Angular 21 SystemLink webapp" in prompts
+    expected_cli_command = (
+        f"npx -y @angular/cli@{webapp_bootstrap._WEBAPP_SUPPORTED_ANGULAR_MAJOR} new"
+    )
+    assert expected_cli_command in prompts
+    assert expected_cli_command in starter
     assert "Angular CLI remains the source of truth" in starter
     assert "Use `slcli webapp new <app-name>`" in starter
     assert "@ni/nimble-angular" in starter
@@ -377,6 +382,7 @@ def test_webapp_new_creates_host_ready_workspace(tmp_path: Path, monkeypatch: Mo
     assert "loadTranslations" in main_ts
     assert "registerLocaleData" in main_ts
     assert "LOCALE_ID" in main_ts
+    assert "provideZoneChangeDetection()" in main_ts
     assert main_ts.index("loadTranslations(") < main_ts.index("import('./app/app.component')")
     assert "language" in locale_utils
     assert "skyline-api-languages" in locale_utils
