@@ -8,7 +8,6 @@ from slcli.migration.annotations import (
     COMPLETE,
     INCOMPLETE,
     MIGRATION_ID,
-    SOURCE_HOSTNAME,
     SOURCE_ID,
     STATUS,
 )
@@ -55,7 +54,6 @@ def reconcile_assets(
     candidates: Iterable[DestinationAsset],
     checkpoints: Mapping[str, OwnershipCheckpoint],
     migration_id: str,
-    source_hostname: str,
     destination_workspace_ids: Mapping[str, str],
 ) -> Tuple[AssetReconciliation, ...]:
     """Decide what to do with each included planned asset.
@@ -68,7 +66,6 @@ def reconcile_assets(
             identification serial number (see :func:`identify`).
         checkpoints: This migration's ownership checkpoints by source asset ID.
         migration_id: This migration's ID.
-        source_hostname: Hostname of the source server, as annotated on migrated assets.
         destination_workspace_ids: Destination workspace IDs by name.
     """
     by_serial: Dict[str, List[Tuple[AssetIdentification, DestinationAsset]]] = defaultdict(list)
@@ -92,7 +89,6 @@ def reconcile_assets(
                     asset,
                     matches,
                     migration_id,
-                    source_hostname,
                     destination_workspace_ids,
                     checkpoint=checkpoints.get(asset.id),
                 ),
@@ -140,7 +136,6 @@ def _reconcile(
     asset: DiscoveredAsset,
     matches: List[DestinationAsset],
     migration_id: str,
-    source_hostname: str,
     destination_workspace_ids: Mapping[str, str],
     checkpoint: Optional[OwnershipCheckpoint] = None,
 ) -> AssetReconciliation:
@@ -164,7 +159,7 @@ def _reconcile(
                 else None
             ),
         )
-    if (properties[SOURCE_ID], properties.get(SOURCE_HOSTNAME)) != (asset.id, source_hostname):
+    if properties[SOURCE_ID] != asset.id:
         return _conflict(asset, "migrated from a different source asset", match)
     status = properties.get(STATUS)
     if status == COMPLETE:
