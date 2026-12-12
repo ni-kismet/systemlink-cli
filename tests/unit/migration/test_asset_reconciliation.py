@@ -76,7 +76,6 @@ def _reconcile(
         candidates,
         {"a1": checkpoint} if checkpoint else {},
         MIGRATION,
-        SOURCE_HOST,
         WORKSPACE_IDS,
     )
     return reconciliation
@@ -119,12 +118,6 @@ def test_reconciliation_creates_unmatched_assets() -> None:
         ),
         (
             _annotations(COMPLETE, source_id="a2"),
-            None,
-            "conflict",
-            "migrated from a different source asset",
-        ),
-        (
-            {**_annotations(COMPLETE), SOURCE_HOSTNAME: "other-sls"},
             None,
             "conflict",
             "migrated from a different source asset",
@@ -216,8 +209,8 @@ def test_reconciliation_identifies_assets_without_a_serial_number_by_minion_id(
 
 
 def test_reconciliation_reports_conflict_for_multiple_matches() -> None:
-    """Assets that differ only in how they leave numbers unset all match."""
-    reconciliation = _reconcile(_destination(), _destination(id="d2", model_number=0))
+    """A planned asset with no model number matches each destination asset with its model name."""
+    reconciliation = _reconcile(_destination(model_number=1), _destination(id="d2", model_number=2))
 
     assert (reconciliation.decision, reconciliation.destination_id, reconciliation.reason) == (
         "conflict",
@@ -248,7 +241,6 @@ def test_reconciliation_reports_conflicts_for_planned_assets_with_the_same_ident
         candidates,
         {},
         MIGRATION,
-        SOURCE_HOST,
         WORKSPACE_IDS,
     )
 
@@ -266,7 +258,6 @@ def test_reconciliation_reports_conflicts_between_recreated_and_created_assets()
         [existing],
         {"a1": _checkpoint("create")},
         MIGRATION,
-        SOURCE_HOST,
         WORKSPACE_IDS,
     )
 
@@ -276,7 +267,7 @@ def test_reconciliation_reports_conflicts_between_recreated_and_created_assets()
 def test_reconciliation_covers_only_included_assets() -> None:
     """Excluded assets are not reconciled."""
     reconciliations = reconcile_assets(
-        [_planned(), _planned(id="a2", decision="exclude")], [], {}, MIGRATION, SOURCE_HOST, {}
+        [_planned(), _planned(id="a2", decision="exclude")], [], {}, MIGRATION, {}
     )
 
     assert [reconciliation.source_id for reconciliation in reconciliations] == ["a1"]
