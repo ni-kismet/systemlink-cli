@@ -68,10 +68,7 @@ def reconcile_assets(
         migration_id: This migration's ID.
         destination_workspace_ids: Destination workspace IDs by name.
     """
-    by_serial: Dict[str, List[Tuple[AssetIdentification, DestinationAsset]]] = defaultdict(list)
-    for candidate in candidates:
-        identification = identify(candidate)
-        by_serial[identification.serial_number].append((identification, candidate))
+    candidates_by_serial = _index_by_serial(candidates)
     reconciled: List[Tuple[AssetIdentification, AssetReconciliation]] = []
     for asset in planned:
         if asset.decision != "include":
@@ -79,7 +76,7 @@ def reconcile_assets(
         identification = identify(asset)
         matches = [
             candidate
-            for existing, candidate in by_serial.get(identification.serial_number, [])
+            for existing, candidate in candidates_by_serial.get(identification.serial_number, [])
             if _same_asset(identification, existing)
         ]
         reconciled.append(
@@ -109,6 +106,17 @@ def reconcile_assets(
         )
         for _, reconciliation in reconciled
     )
+
+
+def _index_by_serial(
+    candidates: Iterable[DestinationAsset],
+) -> Mapping[str, List[Tuple[AssetIdentification, DestinationAsset]]]:
+    """Return each destination asset with its identification, by serial number."""
+    by_serial: Dict[str, List[Tuple[AssetIdentification, DestinationAsset]]] = defaultdict(list)
+    for candidate in candidates:
+        identification = identify(candidate)
+        by_serial[identification.serial_number].append((identification, candidate))
+    return by_serial
 
 
 def _colliding_source_ids(

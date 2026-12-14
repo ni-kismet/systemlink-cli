@@ -11,7 +11,7 @@ from slcli.migration.connection import MigrationConnection
 from slcli.utils import escape_filter_value
 
 PAGE_SIZE = 1000
-SERIAL_NUMBERS_PER_QUERY = 100
+SERIAL_NUMBERS_PER_QUERY = 500
 
 
 class SourceAssetState(ApiModel):
