@@ -52,6 +52,7 @@ class Result(ApiModel):
     """A Test Monitor result, associated with a product by part number."""
 
     id: str
+    program_name: Optional[str] = None
     part_number: Optional[str] = None
     workspace: Optional[str] = None
     status: ResultStatus

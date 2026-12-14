@@ -27,7 +27,7 @@ from slcli.migration.auth.requirements import (
     check_permissions_needed_for_resource_migration,
 )
 from slcli.migration.connection import MigrationConnection
-from slcli.migration.diff import DiffState, ItemDiff, MigrationDiff, ResourceDiff
+from slcli.migration.diff import DiffState, MigrationDiff, ResourceDiff
 from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
 from slcli.migration.flows import discover as discovery_flow
@@ -1392,7 +1392,7 @@ def test_diff_saves_details_and_exits_non_zero_on_differences(
     state = DiffState.MISSING if missing else DiffState.COMPLETE
     diff = MigrationDiff(
         source_hostname="source.example",
-        files=ResourceDiff(items=(ItemDiff(source_id="f", workspace="Lab", state=state),)),
+        files=ResourceDiff(compared=1, state_counts={state: 1}),
     )
 
     def run_diff(run: MigrationRun, api_url: str) -> MigrationDiff:

@@ -1,24 +1,30 @@
 """Diff discovered Test Monitor resources with their migrated destination copies."""
 
-from typing import Iterable, Iterator, Mapping, Protocol, Sequence, Set
+from datetime import timezone
+from typing import Iterable, Iterator, Mapping, Protocol, Sequence, Set, Tuple
 
 from pydantic import BaseModel, ConfigDict
 
 from slcli.migration.annotations import COMPLETE, STATUS, UNRESOLVED_FILE_IDS
 from slcli.migration.diff import (
     Check,
-    MigratedCopy,
     DiffScope,
     DiffState,
     Inconsistency,
     ItemDiff,
+    MigratedCopy,
     ResourceDiff,
+    classify,
     migrated_copy,
     resource_diff,
     scan_destination,
 )
 from slcli.migration.testmonitor.client import Product, Result
-from slcli.migration.testmonitor.models import TestMonitorDiscovery
+from slcli.migration.testmonitor.models import (
+    DiscoveredProduct,
+    DiscoveredResult,
+    TestMonitorDiscovery,
+)
 
 STEP_COUNT_BATCH_SIZE = 100
 
@@ -73,28 +79,36 @@ def diff_test_monitor(
     scope: DiffScope,
 ) -> TestMonitorDiff:
     """Diff products and results, then check the steps and files of complete results."""
-    products = resource_diff(
-        discovery.products,
-        scan_destination(
-            discovery.products, scope, destination.query_products_in_workspace, migrated_copy
-        ),
+    product_scan = scan_destination(
+        discovery.products, scope, destination.query_products_in_workspace, migrated_copy
     )
-    results = resource_diff(
-        discovery.results,
-        scan_destination(
-            discovery.results, scope, destination.query_results_in_workspace, _result_copy
-        ),
+    result_scan = scan_destination(
+        discovery.results, scope, destination.query_results_in_workspace, _result_copy
     )
+    results = classify(discovery.results, result_scan, result_name)
     # Incomplete results are already reported by their state, so only complete ones are checked.
-    complete = [item for item in results.items if item.state is DiffState.COMPLETE]
+    complete = [item for item in results if item.state is DiffState.COMPLETE]
     inconsistencies = (
         *_step_mismatches(source, destination, complete),
         *_file_link_issues(files, complete),
     )
     return TestMonitorDiff(
-        products=products,
-        results=results.model_copy(update={"inconsistencies": inconsistencies}),
+        products=resource_diff(
+            classify(discovery.products, product_scan, product_name), product_scan
+        ),
+        results=resource_diff(results, result_scan, inconsistencies),
     )
+
+
+def product_name(product: DiscoveredProduct) -> str:
+    """Return a product's part number, which identifies it to users."""
+    return product.part_number or product.id
+
+
+def result_name(result: DiscoveredResult) -> str:
+    """Return ``program name [part number] (started at)`` for a result."""
+    started = result.started_at.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    return f"{result.program_name or 'Unnamed program'} [{result.part_number or 'no part number'}] ({started})"
 
 
 def _result_copy(result: Result) -> MigratedCopy:
@@ -150,19 +164,23 @@ def _file_link_issues(
         copy = item.migrated_copies[0]
         missing = [file_id for file_id in copy.file_ids if file_id not in existing]
         if missing:
-            yield _inconsistency(item, "linked-files-missing", ", ".join(missing))
+            yield _inconsistency(item, "linked-files-missing", file_ids=tuple(missing))
         if copy.unresolved_file_ids:
-            yield _inconsistency(item, "source-files-unlinked", ", ".join(copy.unresolved_file_ids))
+            yield _inconsistency(item, "source-files-unlinked", file_ids=copy.unresolved_file_ids)
 
 
 def _destination_id(item: ItemDiff) -> str:
     return item.migrated_copies[0].destination_id
 
 
-def _inconsistency(item: ItemDiff, check: Check, detail: str) -> Inconsistency:
+def _inconsistency(
+    item: ItemDiff, check: Check, detail: str = "", file_ids: Tuple[str, ...] = ()
+) -> Inconsistency:
     return Inconsistency(
         source_id=item.source_id,
+        name=item.name,
         destination_id=_destination_id(item),
         check=check,
         detail=detail,
+        file_ids=file_ids,
     )

@@ -20,6 +20,8 @@ from slcli.migration.testmonitor.models import DiscoveredResult, TestMonitorDisc
 
 SCOPE = DiffScope("source.example", {"Lab": "lab-dest"})
 UPDATED = datetime(2026, 1, 1, tzinfo=timezone.utc)
+STARTED = datetime(2025, 12, 31, 23, 30, tzinfo=timezone.utc)
+NAME = "Functional [PN-1] (2025-12-31 23:30 UTC)"
 
 
 class FakeSteps:
@@ -68,7 +70,9 @@ def _discovered(*source_ids: str) -> TestMonitorDiscovery:
                 workspace="Lab",
                 status="PASSED",
                 updated_at=UPDATED,
-                started_at=None,
+                started_at=STARTED,
+                program_name="Functional",
+                part_number="PN-1",
             )
             for source_id in source_ids
         )
@@ -83,6 +87,7 @@ def _migrated(
             "id": f"dest-{source_id}",
             "status": ResultStatus(status_type="PASSED"),
             "updatedAt": UPDATED,
+            "startedAt": STARTED,
             "fileIds": list(file_ids),
             "properties": {
                 SOURCE_ID: source_id,
@@ -106,10 +111,10 @@ def test_results_not_marked_complete_are_incomplete() -> None:
 
     diff = _diff(destination, FakeSteps({}), _discovered("done", "partial"))
 
-    assert [item.state for item in diff.results.items] == [
-        DiffState.COMPLETE,
-        DiffState.INCOMPLETE,
-    ]
+    assert (diff.results.state_counts, [item.name for item in diff.results.differences]) == (
+        {DiffState.COMPLETE: 1, DiffState.INCOMPLETE: 1},
+        [NAME],
+    )
 
 
 def test_even_step_totals_skip_counting_steps_by_result() -> None:
@@ -131,6 +136,7 @@ def test_uneven_step_totals_report_each_result_whose_steps_differ() -> None:
     assert diff.results.inconsistencies == (
         Inconsistency(
             source_id="r2",
+            name=NAME,
             destination_id="dest-r2",
             check="steps",
             detail="3 in source, 1 in destination",
@@ -153,14 +159,16 @@ def test_file_links_missing_from_the_destination_or_unresolved_are_inconsistent(
     assert diff.results.inconsistencies == (
         Inconsistency(
             source_id="linked",
+            name=NAME,
             destination_id="dest-linked",
             check="linked-files-missing",
-            detail="lost",
+            file_ids=("lost",),
         ),
         Inconsistency(
             source_id="partial-links",
+            name=NAME,
             destination_id="dest-partial-links",
             check="source-files-unlinked",
-            detail="s1, s2",
+            file_ids=("s1", "s2"),
         ),
     )

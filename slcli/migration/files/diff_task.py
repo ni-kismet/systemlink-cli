@@ -9,12 +9,13 @@ from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.diff import (
     DiffScope,
     ResourceDiff,
+    classify,
     migrated_copy,
     resource_diff,
     scan_destination,
 )
 from slcli.migration.files.client import FilesClient
-from slcli.migration.files.models import FileDiscovery
+from slcli.migration.files.models import DiscoveredFile, FileDiscovery
 from slcli.migration.flows.task_log import log_task_outcome
 
 
@@ -47,4 +48,8 @@ def diff_files_task(
     )
     destination = FilesClient(resolve_migration_connection(destination_profile))
     scan = scan_destination(discovery.files, scope, destination.query_files, migrated_copy)
-    return resource_diff(discovery.files, scan)
+    return resource_diff(classify(discovery.files, scan, _file_name), scan)
+
+
+def _file_name(file: DiscoveredFile) -> str:
+    return file.name or file.id

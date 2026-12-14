@@ -1,14 +1,16 @@
 """Read-only flow that diffs the source with what migrations wrote to the destination."""
 
-from typing import Dict, Optional
+from datetime import datetime
+from typing import Dict, Sequence, Optional
 
 from prefect import flow
 
 from slcli.migration.connection import resolve_migration_connection
-from slcli.migration.diff import MigrationDiff
+from slcli.migration.diff import MigrationDiff, ResourceDiff
 from slcli.migration.files.diff_task import diff_files_task
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.interrupt import raise_if_interrupted
+from slcli.migration.state import open_migration_run
 from slcli.migration.testmonitor.diff_task import diff_test_monitor_task
 from slcli.migration.testmonitor.discovery_task import discover_test_monitor_task
 from slcli.migration.workspace_task import (
@@ -72,9 +74,31 @@ def diff_flow(
         destination_workspace_ids,
     )
     raise_if_interrupted()
+    resources = (files, test_monitor.products, test_monitor.results)
     return MigrationDiff(
         source_hostname=resolve_migration_connection(source_profile).hostname,
         files=files,
         products=test_monitor.products,
         results=test_monitor.results,
+        migration_started_at=migration_start_times(resources),
     )
+
+
+def migration_start_times(resources: Sequence[ResourceDiff]) -> Dict[str, datetime]:
+    """Return when each migration that created copies started, where known.
+
+    Test Monitor copies record when they were written. Otherwise, such as for files, a
+    migration run saved on this machine records when it was created.
+    """
+    started: Dict[str, datetime] = {}
+    for resource in resources:
+        for migration, copies in resource.migrations.items():
+            known = started.get(migration)
+            if copies.started_at and (known is None or copies.started_at < known):
+                started[migration] = copies.started_at
+    for migration in {m for resource in resources for m in resource.migrations} - set(started):
+        try:
+            started[migration] = open_migration_run(migration).inputs.created_at
+        except (OSError, ValueError):
+            continue
+    return started

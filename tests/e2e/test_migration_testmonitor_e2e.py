@@ -327,11 +327,12 @@ def test_diff_finds_only_the_product_that_conflicted(
     # Other modules may leave files in the shared destination workspace, so only
     # Test Monitor findings are checked: the pre-existing product and nothing about results.
     lines = diff.output.splitlines()
-    assert (diff.exit_code, [line for line in lines if "results" in line]) == (
-        1,
-        ["Compared 0 files, 2 products, 2 results from 127.0.0.1."],
-    ), diff.output
+    assert (diff.exit_code, "  Test Monitor results:" in lines) == (1, False), diff.output
     assert {
-        "Only in source: 1 product",
-        f"  Products/{seeded.conflicting_product} ({SOURCE_WORKSPACE}): only in source",
+        "  Test Monitor products:",
+        f"    {seeded.conflicting_part} ({SOURCE_WORKSPACE}): only in source",
     } <= set(lines), diff.output
+    assert any(
+        line.startswith("Compared ") and "2 products, 2 results) from 127.0.0.1." in line
+        for line in lines
+    ), diff.output

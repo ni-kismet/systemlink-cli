@@ -293,7 +293,14 @@ def register_migrate_command(cli: click.Group) -> None:
             "'run' or 'plan'. Only the listed source workspaces are compared; all when omitted."
         ),
     )
-    @click.option("--detail", is_flag=True, help="List every difference, not just the first.")
+    @click.option(
+        "--detail",
+        is_flag=True,
+        help=(
+            "List every saved difference with its IDs, and resources only in the destination. "
+            "Up to 1000 of each kind are saved."
+        ),
+    )
     @_prefect_api_url_option
     def diff_command(
         source_profile: str,

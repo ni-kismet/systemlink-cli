@@ -7,7 +7,9 @@ created in the destination workspace its source workspace maps to.
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+from datetime import datetime
 from enum import Enum
+from itertools import islice
 from typing import (
     Callable,
     Dict,
@@ -22,9 +24,9 @@ from typing import (
     TypeVar,
 )
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import AwareDatetime, BaseModel, ConfigDict
 
-from slcli.migration.annotations import MIGRATION_ID, SOURCE_HOSTNAME, SOURCE_ID
+from slcli.migration.annotations import MIGRATION_ID, SOURCE_HOSTNAME, SOURCE_ID, STARTED_AT
 from slcli.migration.global_reconciliation import (
     Annotated,
     Discovered,
@@ -34,6 +36,13 @@ from slcli.migration.global_reconciliation import (
 from slcli.migration.schema import VersionedModel
 
 NOT_MIGRATED = "not migrated"
+UNKNOWN_MIGRATION = "unknown"
+MAX_SAVED_DIFFERENCES = 1000
+"""Most items of each kind a resource diff keeps; the rest are only counted.
+
+A diff of a large, unmigrated scope can flag millions of items, which neither a terminal
+nor the saved diff should hold.
+"""
 
 
 class _Persisted(BaseModel):
@@ -55,6 +64,7 @@ class MigratedCopy(_Persisted):
 
     destination_id: str
     migration_id: Optional[str]
+    migrated_at: Optional[AwareDatetime] = None
     complete: bool = True
     file_ids: Tuple[str, ...] = ()
     """Destination files the copy links to."""
@@ -66,6 +76,8 @@ class ItemDiff(_Persisted):
     """A source resource and the copies migrations created of it; usually zero or one."""
 
     source_id: str
+    name: str
+    """Readable name, such as a file name or a product part number."""
     workspace: str
     state: DiffState
     migrated_copies: Tuple[MigratedCopy, ...] = ()
@@ -78,26 +90,56 @@ class Inconsistency(_Persisted):
     """A complete copy whose related resources differ from its source's."""
 
     source_id: str
+    name: str
     destination_id: str
     check: Check
-    detail: str
+    detail: str = ""
+    file_ids: Tuple[str, ...] = ()
+
+
+class MigrationCopies(_Persisted):
+    """The destination copies one migration created."""
+
+    copies: int = 0
+    started_at: Optional[AwareDatetime] = None
+    """Earliest annotated write time, when any copy records one."""
 
 
 class ResourceDiff(_Persisted):
-    """The diff of one resource type."""
+    """The diff of one resource type.
 
-    items: Tuple[ItemDiff, ...] = ()
+    Everything is counted, but only the first ``MAX_SAVED_DIFFERENCES`` flagged items,
+    inconsistencies, and destination-only IDs are kept.
+    """
+
+    compared: int = 0
+    state_counts: Dict[DiffState, int] = {}
+    differences: Tuple[ItemDiff, ...] = ()
+    """Items that are not complete."""
+    inconsistency_count: int = 0
+    inconsistencies: Tuple[Inconsistency, ...] = ()
+    migrations: Dict[str, MigrationCopies] = {}
+    """Copies of the compared items by the migration that created them."""
     destination_origins: Dict[str, int] = {}
     """Resources in the compared destination workspaces by source hostname, or
     ``NOT_MIGRATED``."""
-    inconsistencies: Tuple[Inconsistency, ...] = ()
+    unmatched_destination_count: int = 0
     unmatched_destination_ids: Tuple[str, ...] = ()
     """Destination resources that are not migrated copies of the discovered items."""
 
+    def count(self, state: DiffState) -> int:
+        """Return how many compared items are in a state."""
+        return self.state_counts.get(state, 0)
+
     @property
-    def differences(self) -> Tuple[ItemDiff, ...]:
-        """Return the items that are not complete."""
-        return tuple(item for item in self.items if item.state is not DiffState.COMPLETE)
+    def difference_count(self) -> int:
+        """Return how many compared items are not complete."""
+        return self.compared - self.count(DiffState.COMPLETE)
+
+    @property
+    def has_differences(self) -> bool:
+        """Return whether any item is not complete or is inconsistent."""
+        return bool(self.difference_count or self.inconsistency_count)
 
 
 class MigrationDiff(VersionedModel):
@@ -109,18 +151,18 @@ class MigrationDiff(VersionedModel):
     files: ResourceDiff = ResourceDiff()
     products: ResourceDiff = ResourceDiff()
     results: ResourceDiff = ResourceDiff()
+    migration_started_at: Dict[str, AwareDatetime] = {}
+    """When each migration that created compared copies started, where known."""
 
     @property
     def resources(self) -> Dict[str, ResourceDiff]:
-        """Return each resource type's diff by display name."""
-        return {"Files": self.files, "Products": self.products, "Results": self.results}
+        """Return each resource type's diff by its plural name."""
+        return {"files": self.files, "products": self.products, "results": self.results}
 
     @property
     def has_differences(self) -> bool:
         """Return whether any resource is not complete or is inconsistent."""
-        return any(
-            resource.differences or resource.inconsistencies for resource in self.resources.values()
-        )
+        return any(resource.has_differences for resource in self.resources.values())
 
 
 class DestinationRecord(Annotated, Protocol):
@@ -148,6 +190,7 @@ class DiffScope:
 
 
 _R = TypeVar("_R", bound=DestinationRecord)
+_D = TypeVar("_D", bound=Discovered)
 
 WorkspaceQuery = Callable[[str], Iterable[_R]]
 """Every record in one destination workspace."""
@@ -160,8 +203,9 @@ class DestinationScan:
     origins: Mapping[str, int]
     migrated_copies: Mapping[str, Sequence[MigratedCopy]]
     """Migrated copies of the discovered items by source ID."""
+    unmatched_count: int
     unmatched: Sequence[str]
-    """IDs of every other destination record."""
+    """IDs of the first ``MAX_SAVED_DIFFERENCES`` other destination records."""
 
 
 def scan_destination(
@@ -172,13 +216,15 @@ def scan_destination(
 ) -> DestinationScan:
     """Stream every record in each destination workspace once.
 
-    Every record is counted by origin. Besides migrated copies of the items, only the
-    IDs of other records are kept, which are few when the destination was migrated.
+    Every record is counted by origin. Besides migrated copies of the items, only a
+    bounded number of other record IDs are kept, since an unmigrated destination can
+    hold any number of them.
     """
     source_ids = source_ids_by_destination(items, scope.destination_workspace_ids)
     origins: Counter[str] = Counter()
     migrated_copies: Dict[str, List[MigratedCopy]] = defaultdict(list)
     unmatched: List[str] = []
+    unmatched_count = 0
     for workspace_id in sorted(set(scope.destination_workspace_ids.values())):
         expected = source_ids.get(workspace_id, frozenset())
         for record in query(workspace_id):
@@ -186,10 +232,15 @@ def scan_destination(
             origins[origin] += 1
             if origin == scope.source_hostname and record.properties.get(SOURCE_ID) in expected:
                 migrated_copies[source_id(record)].append(to_migrated_copy(record))
-            else:
+                continue
+            unmatched_count += 1
+            if len(unmatched) < MAX_SAVED_DIFFERENCES:
                 unmatched.append(record.id)
     return DestinationScan(
-        origins=dict(origins), migrated_copies=dict(migrated_copies), unmatched=unmatched
+        origins=dict(origins),
+        migrated_copies=dict(migrated_copies),
+        unmatched_count=unmatched_count,
+        unmatched=unmatched,
     )
 
 
@@ -199,30 +250,76 @@ def migrated_copy(
     file_ids: Tuple[str, ...] = (),
     unresolved_file_ids: Tuple[str, ...] = (),
 ) -> MigratedCopy:
-    """Return a record as a copy, recording the migration that created it."""
+    """Return a record as a copy, recording the migration that created it and when."""
+    started_at = record.properties.get(STARTED_AT)
     return MigratedCopy(
         destination_id=record.id,
         migration_id=record.properties.get(MIGRATION_ID),
+        migrated_at=_parse_time(started_at) if started_at else None,
         complete=complete,
         file_ids=file_ids,
         unresolved_file_ids=unresolved_file_ids,
     )
 
 
-def resource_diff(items: Iterable[Discovered], scan: DestinationScan) -> ResourceDiff:
+def classify(
+    items: Iterable[_D], scan: DestinationScan, name: Callable[[_D], str]
+) -> List[ItemDiff]:
     """Classify each item by its migrated copies in a destination scan."""
+    return [
+        _item_diff(item, name(item), tuple(scan.migrated_copies.get(item.id, ()))) for item in items
+    ]
+
+
+def resource_diff(
+    items: Sequence[ItemDiff],
+    scan: DestinationScan,
+    inconsistencies: Sequence[Inconsistency] = (),
+) -> ResourceDiff:
+    """Count classified items, keeping a bounded number of those that need attention."""
+    differences = (item for item in items if item.state is not DiffState.COMPLETE)
     return ResourceDiff(
-        items=tuple(
-            _item_diff(item, tuple(scan.migrated_copies.get(item.id, ()))) for item in items
-        ),
+        compared=len(items),
+        state_counts=dict(Counter(item.state for item in items)),
+        differences=tuple(islice(differences, MAX_SAVED_DIFFERENCES)),
+        inconsistency_count=len(inconsistencies),
+        inconsistencies=tuple(inconsistencies[:MAX_SAVED_DIFFERENCES]),
+        migrations=_migrations(items),
         destination_origins=dict(scan.origins),
+        unmatched_destination_count=scan.unmatched_count,
         unmatched_destination_ids=tuple(scan.unmatched),
     )
 
 
-def _item_diff(item: Discovered, migrated_copies: Tuple[MigratedCopy, ...]) -> ItemDiff:
+def _migrations(items: Iterable[ItemDiff]) -> Dict[str, MigrationCopies]:
+    counts: Counter[str] = Counter()
+    started: Dict[str, datetime] = {}
+    for item in items:
+        for copy in item.migrated_copies:
+            migration = copy.migration_id or UNKNOWN_MIGRATION
+            counts[migration] += 1
+            if copy.migrated_at and (
+                migration not in started or copy.migrated_at < started[migration]
+            ):
+                started[migration] = copy.migrated_at
+    return {
+        migration: MigrationCopies(copies=count, started_at=started.get(migration))
+        for migration, count in counts.items()
+    }
+
+
+def _parse_time(value: str) -> Optional[datetime]:
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else None
+
+
+def _item_diff(item: Discovered, name: str, migrated_copies: Tuple[MigratedCopy, ...]) -> ItemDiff:
     return ItemDiff(
         source_id=item.id,
+        name=name,
         workspace=item.workspace,
         state=_state(migrated_copies),
         migrated_copies=migrated_copies,
