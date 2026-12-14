@@ -130,13 +130,13 @@ def format_feed_summary(feeds: FeedDiscovery) -> str:
                             else "unknown"
                         )
                         details.append(
-                            f'Conflict: "{feed.source_workspace}/{feed.destination_name}": '
+                            f'Conflict: "{feed.destination_workspace}/{feed.destination_name}": '
                             f"destination feed {destination_id} has a different "
                             f"{conflict.value} (rechecked when applied)"
                         )
                 else:
                     details.append(
-                        f'Conflict: "{feed.source_workspace}/{feed.destination_name}": '
+                        f'Conflict: "{feed.destination_workspace}/{feed.destination_name}": '
                         "multiple destination feeds "
                         f"{', '.join(reconciliation.matching_feed_ids)} "
                         "(rechecked when applied)"
@@ -144,7 +144,7 @@ def format_feed_summary(feeds: FeedDiscovery) -> str:
             for package, package_result in zip(feed.packages, reconciliation.packages):
                 if package_result.action == "content_conflict":
                     details.append(
-                        f'Package conflict: "{feed.source_workspace}/{feed.destination_name}" '
+                        f'Package conflict: "{feed.destination_workspace}/{feed.destination_name}" '
                         f"{package.file_name}: "
                         f"{package_result.conflict.value if package_result.conflict else 'unknown'} "
                         f"(destination package {package_result.destination_package_id or 'unknown'})"

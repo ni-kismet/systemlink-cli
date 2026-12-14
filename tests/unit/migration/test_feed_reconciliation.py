@@ -479,10 +479,10 @@ def test_reconcile_feeds_logs_decisions_with_source_and_destination_ids(
         reconcile_feeds(destination, FeedDiscovery(feeds=feeds), {"Dest": "destination-id"})
 
     assert [record.getMessage() for record in caplog.records] == [
-        'Feed "Lab/Conflict" skipped: destination feed conflict-dest has a different '
+        'Feed "Dest/Conflict" skipped: destination feed conflict-dest has a different '
         "description; feed=conflict source_platform=WINDOWS destination_platform=WINDOWS "
         "source_description=source destination_description=different",
-        'Feed "Lab/Multi" skipped: multiple destination feeds match: feed=multi workspace=Lab '
+        'Feed "Dest/Multi" skipped: multiple destination feeds match: feed=multi workspace=Lab '
         "destination_feeds=multi-a,multi-b",
         "Feed package content conflict: feed=content package=p file_name=a.nipkg "
         "destination_feed=content-dest destination_package=dp reason=md5_mismatch "

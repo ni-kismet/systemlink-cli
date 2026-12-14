@@ -302,6 +302,7 @@ def test_feed_summary_reports_reconciliation_and_feed_limit() -> None:
     )
     skipped = _feed("skipped", "Skipped").model_copy(
         update={
+            "destination_workspace": "Mapped",
             "destination_name": "Skipped",
             "reconciliation": FeedReconciliation(
                 action="skip",
@@ -329,7 +330,7 @@ def test_feed_summary_reports_reconciliation_and_feed_limit() -> None:
         "already migrated 1, conflicts 1, not checked 2"
     ) in summary
     assert (
-        'Conflict: "Lab/Skipped": destination feed destination-skip has a different '
+        'Conflict: "Mapped/Skipped": destination feed destination-skip has a different '
         "description (rechecked when applied)"
     ) in summary
     assert (

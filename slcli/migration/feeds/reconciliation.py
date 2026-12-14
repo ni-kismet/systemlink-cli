@@ -56,7 +56,7 @@ def reconcile_feed(
         _logger.warning(
             'Feed "%s/%s" skipped: multiple destination feeds match: feed=%s workspace=%s '
             "destination_feeds=%s",
-            feed.source_workspace,
+            feed.destination_workspace,
             feed.destination_name,
             feed.id,
             feed.source_workspace,
@@ -79,7 +79,7 @@ def reconcile_feed(
             'Feed "%s/%s" skipped: destination feed %s has a different %s; feed=%s '
             "source_platform=%s destination_platform=%s "
             "source_description=%s destination_description=%s",
-            feed.source_workspace,
+            feed.destination_workspace,
             feed.destination_name,
             candidate.id,
             ",".join(conflict.value for conflict in conflicts),
