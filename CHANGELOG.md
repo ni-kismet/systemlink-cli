@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.17.0 (2026-12-14)
+
+### Features
+
+- Add a notebook metadata reference and a `notebook_helper.py` script to the slcli skill for scaffolding and validating SystemLink papermill parameters cells, and fix the documented scalar and data frame result formats. (papermill-support)
+
+
 ## v3.16.2 (2026-12-14)
 
 ### Bug Fixes
