@@ -1,6 +1,7 @@
 """SLS-to-SLE file migration tests using fixture-owned files only."""
 
 import json
+import re
 import secrets
 import uuid
 from collections.abc import Generator
@@ -25,8 +26,9 @@ from slcli.migration.files import planning as file_planning
 from slcli.migration.files.client import FilesClient, SourceFile
 from slcli.migration.files.models import DiscoveredFile, FileTransfer
 from slcli.migration.files.reconciliation import FileReconciliation, reconcile_files
-from slcli.migration.files.transfer import MIGRATED_SOURCE_ID, transfer_batch
-from slcli.migration.state import STATE_DIR_ENV
+from slcli.migration.files.transfer import transfer_batch
+from slcli.migration.flows import discover as discovery_flow
+from slcli.migration.state import STATE_DIR_ENV, open_migration_run
 from slcli.migration.testmonitor.client import TestMonitorClient
 from slcli.migration.users.models import UserMigrationSelections
 from slcli.migration.workspaces import MappedWorkspace, WorkspaceMapping
@@ -160,9 +162,7 @@ class TestFileMigration:
             )
             id_map = {file.id: destination_file_id}
             destination_workspace = endpoints.destination_workspace_id
-            reconciliation = reconcile_files(
-                destination, batch, id_map, migration_id, source_hostname
-            )
+            reconciliation = reconcile_files(destination, batch, id_map, migration_id)
             assert reconciliation == FileReconciliation(to_migrate=batch)
             result = transfer_batch(
                 source,
@@ -186,9 +186,7 @@ class TestFileMigration:
                 migration_id,
             )
 
-            reconciliation = reconcile_files(
-                destination, batch, id_map, migration_id, source_hostname
-            )
+            reconciliation = reconcile_files(destination, batch, id_map, migration_id)
             assert reconciliation == FileReconciliation(to_migrate=(), already_migrated=batch)
             resumed = transfer_batch(
                 source,
@@ -273,6 +271,9 @@ class TestFileMigration:
                     env={STATE_DIR_ENV: str(tmp_path)},
                 )
             assert result.exit_code == 0, result.output
+            migration_id = re.search(r"^Migration ID: (\S+)$", result.output, re.MULTILINE)
+            assert migration_id, result.output
+            discovery = open_migration_run(migration_id.group(1), tmp_path).read_plan().discovery
             [uploaded] = _query_owned_files(destination, endpoints.destination_workspace_id, owner)
             assert uploaded.id != file.id
             _validate_upload(
@@ -298,6 +299,81 @@ class TestFileMigration:
             assert [(item["properties"][STATUS], item.get("fileIds")) for item in matching] == [
                 (COMPLETE, [uploaded.id])
             ]
+            files_before = _query_owned_files(
+                destination, endpoints.destination_workspace_id, owner
+            )
+
+            with pytest.MonkeyPatch.context() as patch:
+                patch.setenv(STATE_DIR_ENV, str(tmp_path))
+                patch.setattr(
+                    discovery_flow,
+                    "report_missing_permissions_and_prompt_to_continue",
+                    lambda *_args: None,
+                )
+                patch.setattr(
+                    discovery_flow, "discover_workspaces_task", lambda *_args: discovery.workspaces
+                )
+                patch.setattr(discovery_flow, "discover_files_task", lambda *_args: discovery.files)
+                patch.setattr(
+                    discovery_flow,
+                    "discover_test_monitor_task",
+                    lambda *_args: discovery.test_monitor,
+                )
+                patch.setattr(
+                    discovery_flow, "discover_assets_task", lambda *_args: discovery.assets
+                )
+                patch.setattr(discovery_flow, "discover_feeds_task", lambda *_args: discovery.feeds)
+                patch.setattr(
+                    "slcli.migration.flows.migrate.select_users_task",
+                    lambda *_args: UserMigrationSelections(users=[]),
+                )
+                plan = CliRunner().invoke(
+                    cli,
+                    [
+                        "migrate",
+                        "plan",
+                        "--source-profile",
+                        endpoints.source.profile_name,
+                        "--destination-profile",
+                        endpoints.destination.profile_name,
+                        "--workspace-mappings",
+                        f"{SOURCE_WORKSPACE}:{DESTINATION_WORKSPACE}",
+                        "--prefect-api-url",
+                        test_prefect_server,
+                    ],
+                    env={STATE_DIR_ENV: str(tmp_path)},
+                )
+                assert plan.exit_code == 0, plan.output
+                match = re.search(r"^Migration ID: (\S+)$", plan.output, re.MULTILINE)
+                assert match, plan.output
+                reapply = CliRunner().invoke(
+                    cli,
+                    [
+                        "migrate",
+                        "apply",
+                        "--migration-id",
+                        match.group(1),
+                        "--prefect-api-url",
+                        test_prefect_server,
+                    ],
+                    env={STATE_DIR_ENV: str(tmp_path)},
+                )
+
+            assert reapply.exit_code == 0, reapply.output
+            assert (
+                _query_owned_files(destination, endpoints.destination_workspace_id, owner)
+                == files_before
+            )
+            results_after_reapply = list(
+                TestMonitorClient(endpoints.destination).query_records(
+                    "results", "workspace == @0", [endpoints.destination_workspace_id]
+                )
+            )
+            assert [
+                item
+                for item in results_after_reapply
+                if item["properties"].get(SOURCE_ID) == source_result_id
+            ] == matching
 
 
 def _setup(unique_id: str) -> TestContext:
@@ -364,7 +440,6 @@ def _validate_upload(
 ) -> None:
     expected_properties = {
         **properties,
-        MIGRATED_SOURCE_ID: source_file_id,
         SOURCE_ID: source_file_id,
         SOURCE_HOSTNAME: source_hostname,
     }

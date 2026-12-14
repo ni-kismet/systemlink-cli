@@ -178,11 +178,7 @@ class ReconciliationWriter:
             {
                 **({"updatedAt": _RESULT_STARTED_AT} if collection == "results" else {}),
                 **record,
-                "id": (
-                    f"destination-{record['properties'][SOURCE_ID]}"
-                    if collection == "products"
-                    else f"destination-{record['properties'][SOURCE_ID]}-{len(current)}"
-                ),
+                "id": f"destination-{record['properties'][SOURCE_ID]}-{len(current)}",
             }
             for record in records
         ]
@@ -204,6 +200,8 @@ def _paused_collection(root: Path) -> Optional[str]:
     if (root / "partial-result-test").exists():
         return "results"
     return None
+
+
 def _reconciliation_mapping(
     migration_id: str,
     destination_profile: str,
@@ -255,7 +253,8 @@ def _migration_id(root: Path) -> str:
                             products=tuple(
                                 DiscoveredProduct(id=f"product-{index}", workspace="Lab")
                                 for index in range(
-                                    1 if _paused_collection(root)
+                                    1
+                                    if _paused_collection(root)
                                     else 8 if (root / "queue").exists() else 2
                                 )
                             ),

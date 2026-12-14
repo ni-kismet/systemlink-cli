@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 import pytest
 
 from slcli.migration import orchestration
+from slcli.migration.annotations import SOURCE_ID
 from slcli.migration.assets.discovery_task import discover_assets_task
 from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.assets.planning_task import plan_assets_task
@@ -23,7 +24,6 @@ from slcli.migration.files.client import FileContent, SourceFile
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
 from slcli.migration.files.planning_task import plan_files_task
-from slcli.migration.files.transfer import MIGRATED_SOURCE_ID
 from slcli.migration.files.transfer_task import transfer_files_task
 from slcli.migration.orchestration import (
     apply_saved_plan,
@@ -403,7 +403,7 @@ def test_file_transfer_resume_reuses_partial_outcomes(
             content: FileContent,
         ) -> str:
             """Store the metadata under the requested ID, as the server does for new IDs."""
-            assert b"".join(content.chunks) == properties[MIGRATED_SOURCE_ID].encode()
+            assert b"".join(content.chunks) == properties[SOURCE_ID].encode()
             uploads.append(file_id)
             stored[file_id] = SourceFile(id=file_id, properties=dict(properties))
             return file_id

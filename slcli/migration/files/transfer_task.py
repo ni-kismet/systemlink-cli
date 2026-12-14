@@ -56,9 +56,7 @@ def transfer_file_batch_task(
     source = FilesClient(source_connection)
     destination = FilesClient(resolve_migration_connection(destination_profile))
     source_hostname = source_connection.hostname
-    reconciliation = reconcile_files(
-        destination, files, source_to_destination_id_map, migration_id, source_hostname
-    )
+    reconciliation = reconcile_files(destination, files, source_to_destination_id_map, migration_id)
     transfer = transfer_batch(
         source,
         destination,

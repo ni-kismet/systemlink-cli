@@ -44,7 +44,7 @@ _Record = TypeVar("_Record", Product, Result)
 
 
 class MigratedQueries(Protocol):
-    """Destination reads that find what this migration already wrote."""
+    """Destination reads that find prior migration writes."""
 
     def query_migrated_products(
         self, migration_id: str, source_hostname: str, source_ids: Sequence[str]
@@ -67,11 +67,11 @@ class ResultDeleter(Protocol):
 
 @dataclass(frozen=True)
 class Reconciliation(Generic[_Discovered]):
-    """A batch split by what this migration already wrote to the destination.
+    """A batch split by what is already at the destination.
 
     Attributes:
         to_migrate: Items to migrate now.
-        already_migrated: Items this migration completed earlier.
+        already_migrated: Items completed earlier.
         deleted: Incomplete results removed so they can be migrated again.
     """
 
@@ -116,7 +116,7 @@ def reconcile_results(
     context: MigrationContext,
     results: Sequence[DiscoveredResult],
 ) -> Reconciliation[DiscoveredResult]:
-    """Skip results already completed and delete every copy a migration left incomplete."""
+    """Skip completed results and delete every copy any migration left incomplete."""
     migrated = list(destination.query_migrated_results(_result_batch_query(context, results)))
     complete = _by_source_id(
         "result", (result for result in migrated if _result_status(result) == COMPLETE)

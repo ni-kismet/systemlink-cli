@@ -339,6 +339,7 @@ def test_discovery_checks_permissions_after_workspaces_before_resources(
         return TestMonitorDiscovery()
 
     monkeypatch.setattr(discovery_flow, "discover_workspaces_task", discover_workspaces_first)
+    monkeypatch.setattr(discovery_flow, "find_destination_workspaces_task", lambda *_args: {})
     monkeypatch.setattr(discovery_flow, "check_permissions_needed_for_discovery", check_permissions)
     monkeypatch.setattr(
         discovery_flow,
@@ -346,7 +347,11 @@ def test_discovery_checks_permissions_after_workspaces_before_resources(
         lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
     )
     monkeypatch.setattr(discovery_flow, "discover_files_task", discover_files)
+    monkeypatch.setattr(discovery_flow, "plan_files_task", lambda *_args: FileDiscovery())
     monkeypatch.setattr(discovery_flow, "discover_test_monitor_task", discover_test_monitor)
+    monkeypatch.setattr(
+        discovery_flow, "plan_test_monitor_task", lambda *_args: TestMonitorDiscovery()
+    )
     _stub_asset_and_feed_discovery(monkeypatch)
 
     discovery_flow.discover_flow.fn("migration", "source", "destination", {"Lab": "Lab"})
@@ -378,10 +383,15 @@ def test_preflight_continues_when_interactive_user_accepts(
         monkeypatch.setattr(discovery_flow, "resolve_migration_connection", connection)
         monkeypatch.setattr(discovery_flow, "check_permissions_needed_for_discovery", check)
         monkeypatch.setattr(discovery_flow, "discover_workspaces_task", lambda *_args: workspaces)
+        monkeypatch.setattr(discovery_flow, "find_destination_workspaces_task", lambda *_args: {})
         files = MagicMock(return_value=FileDiscovery())
         test_monitor = MagicMock(return_value=TestMonitorDiscovery())
         monkeypatch.setattr(discovery_flow, "discover_files_task", files)
+        monkeypatch.setattr(discovery_flow, "plan_files_task", lambda *_args: FileDiscovery())
         monkeypatch.setattr(discovery_flow, "discover_test_monitor_task", test_monitor)
+        monkeypatch.setattr(
+            discovery_flow, "plan_test_monitor_task", lambda *_args: TestMonitorDiscovery()
+        )
         _stub_asset_and_feed_discovery(monkeypatch)
         discovery_flow.discover_flow.fn("migration", "source", "destination", None)
         files.assert_called_once()
