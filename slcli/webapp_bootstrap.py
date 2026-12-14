@@ -42,11 +42,11 @@ _WEBAPP_REACT_VERSIONS = {
     # renovate: datasource=npm depName=@tanstack/charts
     "charts": "^1.5.0",
     # renovate: datasource=npm depName=vite
-    "vite": "~8.3.8",
+    "vite": "~8.4.0",
     # renovate: datasource=npm depName=vite-plus
-    "vitePlus": "1.6.0",
+    "vitePlus": "1.8.0",
     # renovate: datasource=npm depName=vitest
-    "vitest": "5.1.0",
+    "vitest": "5.1.2",
 }
 _WEBAPP_VERSION_MANIFEST: Dict[str, Dict[str, str]] = {
     "20": {
@@ -55,7 +55,7 @@ _WEBAPP_VERSION_MANIFEST: Dict[str, Dict[str, str]] = {
         # renovate: datasource=npm depName=typescript
         "typescript": "~5.9.3",
         # renovate: datasource=npm depName=zone.js
-        "zoneJs": "~0.15.1",
+        "zoneJs": "~0.16.0",
         # renovate: datasource=npm depName=rxjs
         "rxjs": "~7.8.2",
         # renovate: datasource=npm depName=tslib
@@ -71,19 +71,19 @@ _WEBAPP_VERSION_MANIFEST: Dict[str, Dict[str, str]] = {
         # renovate: datasource=npm depName=ajv-formats-draft2019
         "ajvFormatsDraft2019": "^1.6.1",
         # renovate: datasource=npm depName=@ni/nimble-angular
-        "nimbleAngular": "~33.5.0",
+        "nimbleAngular": "~33.6.0",
         # renovate: datasource=npm depName=@ni/nimble-components
         "nimbleComponents": "~35.17.3",
         # renovate: datasource=npm depName=@ni/ok-components
         "okComponents": "~1.20.0",
         # renovate: datasource=npm depName=@ni/ok-angular
-        "okAngular": "2.5.4",
+        "okAngular": "2.7.4",
         # renovate: datasource=npm depName=@ni/unit-format
         "unitFormat": "^1.0.5",
         # renovate: datasource=npm depName=@ni/systemlink-clients-ts
         "systemlinkClients": "3.0.2",
         # renovate: datasource=npm depName=@ni/spright-angular
-        "sprightAngular": "9.5.9",
+        "sprightAngular": "9.6.2",
         "nodeEngine": ">=24",
         # renovate: datasource=npm depName=@playwright/test
         "playwright": "~1.65.2",
