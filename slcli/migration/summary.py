@@ -155,8 +155,8 @@ def format_feed_summary(feeds: FeedDiscovery) -> str:
         )
         for (workspace, status), count in unchecked_workspaces.items():
             details.append(
-                f'Not checked: "{workspace}": no permission to read destination feeds '
-                f"({status}, {count} feed{'s' if count != 1 else ''})"
+                f'Not checked: "{workspace}": no permission to read the destination workspace '
+                f"or its feeds ({status}, {count} feed{'s' if count != 1 else ''})"
             )
         lines.extend(f"    {detail}" for detail in details[:MAX_LISTED_ITEMS])
         if len(details) > MAX_LISTED_ITEMS:

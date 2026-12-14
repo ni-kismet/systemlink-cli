@@ -665,3 +665,60 @@ def test_reconciliation_task_uses_destination_profile_and_finds_workspaces_once(
     assert profiles == ["destination-profile"]
     assert workspace_calls == [{"Dest"}]
     assert reconcile_calls == [(destination, feeds, {"Dest": "destination-id"})]
+
+
+def _fail_workspace_lookup(monkeypatch: pytest.MonkeyPatch, status: int) -> List[str]:
+    class WorkspaceClientStub:
+        def __init__(self, _connection: object) -> None:
+            pass
+
+        def find_workspaces(self, _names: set[str]) -> List[Workspace]:
+            raise _http_error(status)
+
+    feed_clients: List[str] = []
+    monkeypatch.setattr(
+        reconciliation_task_module, "resolve_migration_connection", lambda _profile: object()
+    )
+    monkeypatch.setattr(reconciliation_task_module, "WorkspaceClient", WorkspaceClientStub)
+    monkeypatch.setattr(
+        reconciliation_task_module,
+        "DestinationFeedClient",
+        lambda _connection: feed_clients.append("created"),
+    )
+    return feed_clients
+
+
+def test_reconciliation_task_leaves_feeds_unchecked_when_workspace_lookup_is_denied(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A denied destination workspace lookup leaves included feeds unchecked."""
+    feed_clients = _fail_workspace_lookup(monkeypatch, 403)
+    excluded = _planned_feed("excluded", "Excluded").model_copy(update={"decision": "exclude"})
+    feeds = FeedDiscovery(feeds=(_planned_feed("one", "One"), excluded))
+
+    with caplog.at_level(logging.WARNING, logger="slcli.migration.feeds.reconciliation"):
+        result = reconcile_feeds_task.fn("migration-id", "destination-profile", feeds)
+
+    assert result == feeds.model_copy(
+        update={
+            "feeds": (
+                feeds.feeds[0].model_copy(update={"reconciliation_error_status": 403}),
+                excluded,
+            )
+        }
+    )
+    assert feed_clients == []
+    assert "destination workspaces not readable: status=403" in caplog.text
+
+
+def test_reconciliation_task_propagates_other_workspace_lookup_errors(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Workspace lookup failures other than 401/403 fail the plan."""
+    _fail_workspace_lookup(monkeypatch, 500)
+
+    with pytest.raises(requests.HTTPError):
+        reconcile_feeds_task.fn(
+            "migration-id", "destination-profile", FeedDiscovery(feeds=(_planned_feed(),))
+        )

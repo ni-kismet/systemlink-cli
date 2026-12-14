@@ -338,7 +338,8 @@ def test_feed_summary_reports_reconciliation_and_feed_limit() -> None:
         "(destination package package-conflict)"
     ) in summary
     assert [line.strip() for line in summary.splitlines() if "Not checked" in line] == [
-        'Not checked: "Denied": no permission to read destination feeds (403, 2 feeds)'
+        'Not checked: "Denied": no permission to read the destination workspace or its feeds '
+        "(403, 2 feeds)"
     ]
     assert "Warning: 1000 destination feeds + 1 to create exceeds the 1000-feed limit" in summary
 

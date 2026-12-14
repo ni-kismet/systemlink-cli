@@ -165,7 +165,7 @@ def reconcile_feeds(
         try:
             workspace_feeds = destination.list_feeds(workspace_id)
         except requests.HTTPError as exc:
-            if not _is_authorization_error(exc):
+            if not is_authorization_error(exc):
                 raise
             _log_not_checked(
                 indexed_feeds[0][1].destination_workspace or "",
@@ -185,7 +185,7 @@ def reconcile_feeds(
                     destination.list_packages,
                 )
             except requests.HTTPError as exc:
-                if not _is_authorization_error(exc):
+                if not is_authorization_error(exc):
                     raise
                 _log_not_checked(feed.destination_workspace or "", exc, feed.id)
                 status = _error_status(exc)
@@ -215,7 +215,7 @@ def reconcile_feeds(
         try:
             destination_feed_count = len(destination.list_feeds(None))
         except requests.HTTPError as exc:
-            if not _is_authorization_error(exc):
+            if not is_authorization_error(exc):
                 raise
             _logger.warning(
                 "Destination feed limit not checked: status=%d request_id=%s",
@@ -241,6 +241,44 @@ def reconcile_feeds(
     )
     _log_summary(result)
     return result
+
+
+def mark_feeds_unchecked(discovery: FeedDiscovery, exc: requests.HTTPError) -> FeedDiscovery:
+    """Leave every included feed unchecked after a destination workspace lookup is denied.
+
+    Args:
+        discovery: Planned feed discovery result.
+        exc: The 401/403 from the destination workspace lookup.
+    """
+    _logger.warning(
+        "Feed reconciliation not checked: destination workspaces not readable: "
+        "status=%s request_id=%s",
+        _error_status(exc),
+        _request_id(exc),
+    )
+    status = _error_status(exc)
+    result = discovery.model_copy(
+        update={
+            "feeds": tuple(
+                (
+                    feed.model_copy(
+                        update={"reconciliation": None, "reconciliation_error_status": status}
+                    )
+                    if feed.decision == "include"
+                    else feed
+                )
+                for feed in discovery.feeds
+            ),
+            "destination_feed_count": None,
+        }
+    )
+    _log_summary(result)
+    return result
+
+
+def is_authorization_error(exc: requests.HTTPError) -> bool:
+    """Return whether a destination read failed with 401 or 403."""
+    return _error_status(exc) in (401, 403)
 
 
 def _reconcile_package(
@@ -282,10 +320,6 @@ def _reconcile_package(
         destination_package_id=destination.id,
         conflict=PackageConflict.UNVERIFIABLE,
     )
-
-
-def _is_authorization_error(exc: requests.HTTPError) -> bool:
-    return _error_status(exc) in (401, 403)
 
 
 def _error_status(exc: requests.HTTPError) -> Optional[int]:
