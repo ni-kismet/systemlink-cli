@@ -10,7 +10,12 @@ import requests
 
 from slcli.migration.connection import MigrationConnection, resolve_migration_connection
 from slcli.migration.feeds.destination_client import DestinationFeedClient
-from slcli.migration.feeds.models import DiscoveredFeed, DiscoveredPackage, FeedDiscovery
+from slcli.migration.feeds.models import (
+    DiscoveredFeed,
+    DiscoveredPackage,
+    FeedConflict,
+    FeedDiscovery,
+)
 from slcli.migration.feeds.reconciliation import reconcile_feeds
 from slcli.ssl_trust import inject_os_trust
 from tests.e2e.migration_endpoints import DESTINATION_PROFILE_ENV, get_or_create_workspace
@@ -209,7 +214,7 @@ def test_feed_reconciliation_matches_configuration_and_package_content(
     ]
     assert matching.accepted_count == 1
     assert description.matching_feed_ids == (description_id,)
-    assert description.conflicts
+    assert description.conflicts == (FeedConflict.DESCRIPTION,)
     package_conflict = content.packages[0]
     assert package_conflict.conflict is not None
     assert package_conflict.conflict.value == "md5_mismatch"

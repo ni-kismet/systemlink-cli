@@ -11,10 +11,10 @@ from slcli.migration.assets.models import (
 from slcli.migration.feeds.models import (
     DiscoveredFeed,
     DiscoveredPackage,
-    FeedReconciliation,
+    FeedConflict,
     FeedDiscovery,
     FeedExclusionReason,
-    FeedConflict,
+    FeedReconciliation,
     PackageConflict,
     PackageReconciliation,
 )
