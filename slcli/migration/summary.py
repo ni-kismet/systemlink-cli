@@ -105,26 +105,18 @@ def format_feed_summary(feeds: FeedDiscovery) -> str:
         ]
         action_counts = Counter(reconciliation.action for _, reconciliation in reconciliation_pairs)
         creates = action_counts["create"]
-        uploads = sum(
-            feed.package_count if reconciliation.action == "create" else reconciliation.upload_count
-            for feed, reconciliation in reconciliation_pairs
-        )
-        accepted = sum(
-            (
-                feed.package_count
-                if reconciliation.action == "accept_existing"
-                else reconciliation.accepted_count
-            )
-            for feed, reconciliation in reconciliation_pairs
-        )
-        conflicts = sum(
-            reconciliation.action == "skip" for _, reconciliation in reconciliation_pairs
-        ) + sum(reconciliation.content_conflict_count for _, reconciliation in reconciliation_pairs)
+        reused = [
+            reconciliation
+            for _, reconciliation in reconciliation_pairs
+            if reconciliation.action == "reuse"
+        ]
+        uploads = sum(reconciliation.upload_count for reconciliation in reused)
+        accepted = sum(reconciliation.accepted_count for reconciliation in reused)
         lines.append(
             f"  Destination: create {creates}, reuse {action_counts['reuse']} "
             f"({uploads} packages to upload, {accepted} accepted), "
-            f"already migrated {action_counts['accept_existing']}, conflicts {conflicts}, "
-            f"not checked {len(not_checked)}"
+            f"already migrated {action_counts['accept_existing']}, "
+            f"conflicts {action_counts['skip']}, not checked {len(not_checked)}"
         )
         details: List[str] = []
         for feed, reconciliation in reconciliation_pairs:

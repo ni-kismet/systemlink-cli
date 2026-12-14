@@ -322,8 +322,8 @@ def test_feed_summary_reports_reconciliation_and_feed_limit() -> None:
     )
 
     assert (
-        "  Destination: create 1, reuse 1 (2 packages to upload, 2 accepted), "
-        "already migrated 1, conflicts 2, not checked 1"
+        "  Destination: create 1, reuse 1 (1 packages to upload, 1 accepted), "
+        "already migrated 1, conflicts 1, not checked 1"
     ) in summary
     assert (
         'Conflict: "Lab/Skipped": destination feed destination-skip has a different '
