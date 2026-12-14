@@ -112,12 +112,22 @@ def _value_matches_type(value: Any, param_type: str) -> bool:
     return True
 
 
-def _find_parameters_cells(cells: list[Any]) -> list[dict[str, Any]]:
-    return [
-        cell
-        for cell in cells
-        if isinstance(cell, dict) and "parameters" in (cell.get("metadata", {}).get("tags") or [])
-    ]
+def _find_parameters_cells(cells: list[Any], errors: list[str]) -> list[dict[str, Any]]:
+    parameters_cells = []
+    for index, cell in enumerate(cells):
+        if not isinstance(cell, dict):
+            continue
+        metadata = cell.get("metadata", {})
+        if not isinstance(metadata, dict):
+            errors.append(f"cells[{index}].metadata must be an object")
+            continue
+        tags = metadata.get("tags", [])
+        if not isinstance(tags, list):
+            errors.append(f"cells[{index}].metadata.tags must be a list")
+            continue
+        if "parameters" in tags:
+            parameters_cells.append(cell)
+    return parameters_cells
 
 
 def _assignment_names(target: ast.expr) -> list[str]:
@@ -320,9 +330,10 @@ def validate_notebook(notebook: Any, interface: str | None = None) -> tuple[list
         return ["notebook must be an object with a cells list"], warnings
 
     cells = notebook["cells"]
-    parameters_cells = _find_parameters_cells(cells)
+    parameters_cells = _find_parameters_cells(cells, errors)
     if not parameters_cells:
-        return ['no cell is tagged "parameters"'], warnings
+        errors.append('no cell is tagged "parameters"')
+        return errors, warnings
     if len(parameters_cells) > 1:
         errors.append('more than one cell is tagged "parameters"')
     parameters_cell = parameters_cells[0]
@@ -342,7 +353,11 @@ def validate_notebook(notebook: Any, interface: str | None = None) -> tuple[list
         return errors, warnings
 
     version = systemlink.get("version")
-    if version not in SUPPORTED_VERSIONS:
+    if (
+        not isinstance(version, int)
+        or isinstance(version, bool)
+        or version not in SUPPORTED_VERSIONS
+    ):
         errors.append(f"systemlink.version must be one of {sorted(SUPPORTED_VERSIONS)}")
 
     namespaces = systemlink.get("namespaces", [])
@@ -452,7 +467,9 @@ def validate_notebook(notebook: Any, interface: str | None = None) -> tuple[list
                                 f"literal glued result is missing declared output id {output['id']!r}"
                             )
             for output in outputs:
-                if output.get("type") not in REPORT_OUTPUT_TYPES | {"vector"}:
+                if isinstance(output.get("type"), str) and output["type"] not in (
+                    REPORT_OUTPUT_TYPES | {"vector"}
+                ):
                     warnings.append(
                         f"output {output['id']!r} type {output.get('type')!r} is not "
                         "rendered by dashboards or Grafana"
@@ -575,6 +592,9 @@ def build_notebook(spec: dict[str, Any], interface: str | None = None) -> dict[s
 
     Returns:
         The notebook document as a JSON-serializable dictionary.
+
+    Raises:
+        ValueError: If a parameter shadows an import needed by generated outputs.
     """
     spec = _merge_interface_inputs(spec, interface)
     version = spec.get("version", 2)
@@ -618,6 +638,12 @@ def build_notebook(spec: dict[str, Any], interface: str | None = None) -> dict[s
         }
         for output in spec.get("outputs", [])
     ]
+
+    reserved = {"sb"} if outputs else set()
+    if version == 2 and any(output["type"] == "data_frame" for output in outputs):
+        reserved.add("pd")
+    for name in sorted(reserved & papermill_parameters.keys()):
+        raise ValueError(f"parameter {name!r} conflicts with generated output code")
 
     parameter_metadata = {
         "papermill": {"parameters": papermill_parameters},
@@ -699,7 +725,11 @@ def _handle_init(args: argparse.Namespace) -> int:
         print(f"{output_path} already exists. Use --force to overwrite.", file=sys.stderr)
         return 1
 
-    notebook = build_notebook(spec, args.interface)
+    try:
+        notebook = build_notebook(spec, args.interface)
+    except ValueError as exc:
+        print(f"Invalid notebook spec: {exc}", file=sys.stderr)
+        return 1
     errors, warnings = validate_notebook(notebook, args.interface)
     _print_findings(output_path, errors, warnings)
     if errors:

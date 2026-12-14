@@ -326,6 +326,113 @@ def test_validate_requires_parameters_tag() -> None:
     assert validate_notebook(notebook) == (['no cell is tagged "parameters"'], [])
 
 
+@pytest.mark.parametrize(
+    ("metadata", "expected"),
+    [
+        (None, "cells[0].metadata must be an object"),
+        ({"tags": 1}, "cells[0].metadata.tags must be a list"),
+        ({"tags": "parameters"}, "cells[0].metadata.tags must be a list"),
+        ({"tags": None}, "cells[0].metadata.tags must be a list"),
+    ],
+)
+def test_validate_reports_malformed_cell_metadata(metadata: Any, expected: str) -> None:
+    """Malformed cell metadata and tags are reported rather than raising exceptions."""
+    notebook = make_demo_notebook()
+    notebook["cells"][0]["metadata"] = metadata
+
+    errors, _ = validate_notebook(notebook)
+
+    assert expected in errors
+    assert 'no cell is tagged "parameters"' in errors
+
+
+def test_validate_reports_malformed_metadata_alongside_parameters_cell() -> None:
+    """Malformed metadata remains an error when another parameters cell exists."""
+    notebook = make_demo_notebook()
+    notebook["cells"].insert(0, {"cell_type": "code", "metadata": None})
+
+    errors, _ = validate_notebook(notebook)
+
+    assert errors == ["cells[0].metadata must be an object"]
+
+
+@pytest.mark.parametrize("version", [[], {}, True, False, 2.0])
+def test_validate_rejects_invalid_systemlink_version(version: Any) -> None:
+    """Versions must be supported integers, not booleans or unhashable values."""
+    notebook = make_demo_notebook()
+    notebook["cells"][0]["metadata"]["systemlink"]["version"] = version
+
+    errors, _ = validate_notebook(notebook)
+
+    assert "systemlink.version must be one of [1, 2]" in errors
+
+
+@pytest.mark.parametrize("output_type", [[], {}])
+def test_validate_reports_invalid_output_type(output_type: Any) -> None:
+    """Malformed output types produce metadata errors without crashing."""
+    notebook = make_demo_notebook()
+    notebook["cells"][0]["metadata"]["systemlink"]["outputs"][0]["type"] = output_type
+
+    errors, _ = validate_notebook(notebook)
+
+    assert "systemlink.outputs[0].type must be a non-empty string" in errors
+
+
+@pytest.mark.parametrize(
+    ("name", "output_type", "version", "should_fail"),
+    [
+        ("sb", "scalar", 2, True),
+        ("sb", "scalar", 1, True),
+        ("pd", "data_frame", 2, True),
+        ("pd", "scalar", 2, False),
+        ("pd", "data_frame", 1, False),
+    ],
+)
+def test_scaffold_rejects_parameters_shadowing_required_output_imports(
+    name: str, output_type: str, version: int, should_fail: bool
+) -> None:
+    """Generated code cannot use a parameter name as a required module alias."""
+    spec = {
+        "version": version,
+        "parameters": [{"id": name, "type": "string"}],
+        "outputs": [{"id": "total", "type": output_type}],
+    }
+    if should_fail:
+        with pytest.raises(ValueError, match=f"parameter '{name}' conflicts"):
+            build_notebook(spec)
+    else:
+        assert validate_notebook(build_notebook(spec))[0] == []
+
+
+def test_main_init_reports_hidden_import_collision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Hidden parameters also cannot shadow generated imports during scaffolding."""
+    spec_path = tmp_path / "spec.json"
+    spec_path.write_text(
+        json.dumps({"hidden_parameters": {"sb": ""}, "outputs": [{"id": "total"}]}),
+        encoding="utf-8",
+    )
+    notebook_path = tmp_path / "report.ipynb"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["notebook_helper.py", "init", "--spec", str(spec_path), "--output", str(notebook_path)],
+    )
+
+    assert main() == 1
+    assert "parameter 'sb' conflicts with generated output code" in capsys.readouterr().err
+    assert not notebook_path.exists()
+
+
+def test_scaffold_checks_import_collisions_for_interface_outputs() -> None:
+    """Interface-generated outputs participate in import collision checks."""
+    spec = {"parameters": [{"id": "pd", "type": "string"}]}
+
+    with pytest.raises(ValueError, match="parameter 'pd' conflicts"):
+        build_notebook(spec, "Systems Grid")
+
+
 def test_build_notebook_supports_scalar_parameter_types() -> None:
     """String, integer, float, and boolean parameters round-trip through validation."""
     spec = {

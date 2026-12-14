@@ -220,3 +220,5 @@ A spec lists `title`, `version`, `namespaces`, `parameters`, and `outputs`.
 Parameters accept `id`, `display_name`, `type`, and optional `default`,
 `options`, and `default_display`; outputs accept `id`, `display_name`, and
 `type`. `init --interface NAME` adds the inputs that interface passes.
+When scaffolding outputs, do not name a parameter `sb`; for version 2
+data-frame outputs, also avoid `pd`. Generated output code needs those imports.
