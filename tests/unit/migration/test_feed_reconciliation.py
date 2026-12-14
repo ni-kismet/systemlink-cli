@@ -490,9 +490,9 @@ def test_reconcile_feeds_logs_decisions_with_source_and_destination_ids(
         "Feed reconciliation not checked: workspace=Dest feed=denied status=403 "
         "request_id=request-id",
         "Feed reconciled: feed=conflict workspace=Lab action=skip "
-        "destination_feed=None upload=0 accepted=0 content_conflicts=0",
+        "destination_feed=conflict-dest upload=0 accepted=0 content_conflicts=0",
         "Feed reconciled: feed=multi workspace=Lab action=skip "
-        "destination_feed=None upload=0 accepted=0 content_conflicts=0",
+        "destination_feed=multi-a,multi-b upload=0 accepted=0 content_conflicts=0",
         "Feed reconciled: feed=content workspace=Lab action=reuse "
         "destination_feed=content-dest upload=0 accepted=0 content_conflicts=1",
         "Feed reconciliation finished: create=0 reuse=1 accept_existing=0 skip=2 "

@@ -358,7 +358,9 @@ def _log_summary(discovery: FeedDiscovery) -> None:
             feed.id,
             feed.source_workspace,
             reconciliation.action,
-            reconciliation.destination_feed_id,
+            reconciliation.destination_feed_id
+            or ",".join(reconciliation.matching_feed_ids)
+            or None,
             (
                 feed.package_count
                 if reconciliation.action == "create"
