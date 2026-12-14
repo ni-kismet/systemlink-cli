@@ -5,6 +5,7 @@ from typing import List, Optional, Sequence
 
 from slcli.migration.assets.models import AssetDiscovery, DiscoveredAsset, UnmappedFileLinkCause
 from slcli.migration.feeds.models import FeedDiscovery, FeedWarning
+from slcli.migration.feeds.reconciliation import FEED_LIMIT
 from slcli.migration.feeds.validation import MAX_DESCRIPTION_UTF16_UNITS
 from slcli.migration.files.models import FileDiscovery
 from slcli.migration.testmonitor.models import BatchResult, FailedItem, TestMonitorDiscovery
@@ -162,11 +163,11 @@ def format_feed_summary(feeds: FeedDiscovery) -> str:
             lines.append(f"    +{len(details) - MAX_LISTED_ITEMS} more (see log)")
         if (
             feeds.destination_feed_count is not None
-            and feeds.destination_feed_count + creates > 1000
+            and feeds.destination_feed_count + creates > FEED_LIMIT
         ):
             lines.append(
                 f"  Warning: {feeds.destination_feed_count} destination feeds + {creates} "
-                "to create exceeds the 1000-feed limit"
+                f"to create exceeds the {FEED_LIMIT}-feed limit"
             )
     lines.append(f"  Feeds outside the selected workspaces: {feeds.out_of_scope_count}")
     return "\n".join(lines)
