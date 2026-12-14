@@ -634,6 +634,22 @@ def test_success_reports_log_path(fake_discovery: FakeDiscovery) -> None:
     assert "failed_file_workspaces=[]" in log
 
 
+@pytest.mark.parametrize("external", [False, True])
+def test_service_startup_stage_only_for_managed_server(
+    fake_discovery: FakeDiscovery, external: bool
+) -> None:
+    """Redirected output reports startup only when slcli starts the service."""
+    options = ["--prefect-api-url", "http://prefect/api"] if external else []
+    result = _migrate(
+        "run", "--source-profile", "source", "--destination-profile", "destination", *options
+    )
+
+    assert result.exit_code == 0, result.output
+    assert ("Starting migration service..." in result.stdout) != external
+    assert "Starting migration service..." not in result.stderr
+    assert "\r" not in result.stdout
+
+
 def test_every_workspace_failing_is_an_error(fake_discovery: FakeDiscovery) -> None:
     """Test Monitor discovery with no successful workspace exits non-zero after the summary."""
     fake_discovery.test_monitor_outcome = TEST_MONITOR_DISCOVERY.model_copy(

@@ -14,6 +14,7 @@ from slcli.migration import orchestration
 from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.models import FileDiscovery
+from slcli.migration.flows import discover
 from slcli.migration.flows.migrate import join
 from slcli.migration.state import MigrationDiscovery, MigrationPlan, create_migration_run
 from slcli.migration.testmonitor.models import TestMonitorDiscovery
@@ -191,6 +192,30 @@ def test_cancel_checkpoint_raises_only_when_interrupted() -> None:
             interrupt.raise_if_interrupted()
     finally:
         interrupt._cancellation_event_context.reset(token)
+
+
+def test_interrupted_workspace_discovery_does_not_start_permission_prompt(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Cancellation during workspace discovery stops before the next stage or prompt."""
+    event = threading.Event()
+    token = interrupt._cancellation_event_context.set(event)
+    prompt = MagicMock()
+
+    def discover_workspaces(*_args: object) -> DiscoveredWorkspaces:
+        event.set()
+        return DiscoveredWorkspaces()
+
+    monkeypatch.setattr(discover, "discover_workspaces_task", discover_workspaces)
+    monkeypatch.setattr(discover, "report_missing_permissions_and_prompt_to_continue", prompt)
+    try:
+        with pytest.raises(interrupt.MigrationInterruptedError):
+            discover.discover_flow.fn("run-id", "source", "destination", None)
+    finally:
+        interrupt._cancellation_event_context.reset(token)
+
+    prompt.assert_not_called()
+    assert "Checking discovery permissions" not in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("fails", [False, True])

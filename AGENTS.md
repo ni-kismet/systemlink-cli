@@ -38,17 +38,24 @@ uses Click, Poetry, requests, keyring, and pytest. Command modules live in
 
 - Add or update focused unit tests for changed behavior, including relevant
   error paths.
-- Run the narrowest relevant test immediately after the first implementation
-  change, then complete the repository checks before finishing:
+- During implementation and follow-up corrections, run the narrowest tests
+  covering the changed behavior. Combine related selectors in one invocation.
+  Expand to the full suite only when failures or the change's scope warrant it.
+- Before PR submission or final implementation handoff, run the repository
+  checks once for the completed changes:
 
   ```bash
   poetry run black .
   poetry run ni-python-styleguide lint
   poetry run mypy slcli tests
-  poetry run pytest tests/unit -q
   poetry run pytest
   ```
 
+- `poetry run pytest` already runs `tests/unit` with coverage by default.
+  Do not also run `poetry run pytest tests/unit -q` or repeat the suite just to
+  satisfy equivalent checklist entries. A small follow-up correction needs
+  targeted revalidation, not another full checklist run.
+- Documentation-only changes need no Python validation.
 - Run E2E tests when a change affects live API workflows or integration
   behavior; follow `tests/e2e/README.md` for setup.
 
