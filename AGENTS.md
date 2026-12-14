@@ -52,6 +52,21 @@ uses Click, Poetry, requests, keyring, and pytest. Command modules live in
 - Run E2E tests when a change affects live API workflows or integration
   behavior; follow `tests/e2e/README.md` for setup.
 
+## Test Style
+
+Generated tests tend to pass while being hard to read and brittle under
+refactoring. These preferences keep tests focused on what the code promises.
+They apply equally to human-written tests; reviewers may cite them.
+
+- Keep reusable setup and fault injection in fixtures or small fakes, separate
+  from test logic, so each test body reads as scenario, action, expectation.
+- Prefer one assertion on the whole result or collection over counts and
+  indexed field checks. A whole-value comparison shows the full expected
+  outcome and reports every difference at once.
+- Test observable behavior, not private helpers, exact call sequences, or log
+  wording, unless those details are the contract under test. Tests coupled to
+  internals fail on harmless refactors and miss real behavior changes.
+
 ## Documentation
 
 - Treat `README.md` as a succinct project overview. Update it only when project
