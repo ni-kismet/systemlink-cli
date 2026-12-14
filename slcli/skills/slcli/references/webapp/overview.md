@@ -44,7 +44,7 @@ Before generating code, clarify only the details that change the implementation:
 4. Auth context: same-origin hosted app versus remote/dev API-key flow.
 5. Deployment target: ordinary hosted webapp only, or Plugin Manager package as well.
 
-Do not ask about Angular or Nimble versions unless the user is constrained by an existing project. Default to Angular 20 and the latest compatible `@ni/nimble-angular`, but verify the installed versions immediately after scaffold instead of assuming the generator produced the expected combination.
+Do not ask about Angular or Nimble versions unless the user is constrained by an existing project. Default to Angular 21 and the latest compatible `@ni/nimble-angular`, but verify the installed versions immediately after scaffold instead of assuming the generator produced the expected combination.
 
 For new SystemLink apps, recommend installing the NI UI packages together unless the user is intentionally minimizing dependencies. `@ni/nimble-angular` remains the default foundation, `@ni/spright-angular` adds Spright chat and icon components, and `@ni/ok-angular` is the default entry point for OK surfaces such as accordion items, search input, summary panels, and other OK wrappers. Do not reach for `@ni/ok-components` directly in normal app code.
 
@@ -94,14 +94,14 @@ Validate the composition with populated and empty/error states at desktop and mo
 
 For the currently supported path, standardize on:
 
-- Angular 20.x
+- Angular 21.x
 - Node 24+
-- `@ni/nimble-angular` 33.5.x
-- `@ni/nimble-components` 35.12.x
-- `@ni/unit-format` 1.0.5+
-- `@ni/spright-angular` 9.5.x
-- `@ni/ok-angular` 2.5.4+
-- `@ni/systemlink-clients-ts` 3.0.2
+- `@ni/nimble-angular` 34.3.x
+- `@ni/nimble-components` 35.17.x
+- `@ni/unit-format` 1.0.10+
+- `@ni/spright-angular` 11.x
+- `@ni/ok-angular` 3.4.x
+- `@ni/systemlink-clients-ts` 6.0.0
 - `@angular/build` for the hosted application builder
 - `@angular/localize` installed and added to build polyfills
 
@@ -211,7 +211,7 @@ Always verify:
 
 Before you consider a SystemLink webapp slice correct, confirm all of the following:
 
-- Angular 20 workspace created in the intended starter directory.
+- Angular 21 workspace created in the intended starter directory.
 - Generated template was pruned to the primary user job rather than retained as a multi-route showcase.
 - Primary user job, decision evidence, dominant results surface, and compact page hierarchy are explicit.
 - Populated, empty, and error states have been checked at desktop and mobile widths.
@@ -237,7 +237,7 @@ Before you consider a SystemLink webapp slice correct, confirm all of the follow
 
 Use these defaults unless the user asks for a different tradeoff:
 
-- Angular 20
+- Angular 21
 - NgModule-based app
 - `@ni/nimble-angular`
 - `@ni/nimble-components`
