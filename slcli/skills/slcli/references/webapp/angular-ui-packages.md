@@ -154,22 +154,25 @@ Published Spright icon directives currently include:
 
 ### `@ni/ok-angular`
 
-Published Angular wrappers in `@ni/ok-angular@2.5.4` currently include:
+Published Angular wrappers in `@ni/ok-angular@3.4.1` include:
 
 | Tag                         | Angular symbol                | Import path                             | Use                                          |
 | --------------------------- | ----------------------------- | --------------------------------------- | -------------------------------------------- |
 | `ok-ex-button`              | `OkExButtonModule`            | `@ni/ok-angular/ex/button`              | OK button primitive                          |
 | `ok-fv-accordion-item`      | `OkFvAccordionItemModule`     | `@ni/ok-angular/fv/accordion-item`      | OK accordion item for grouped content        |
 | `ok-fv-card`                | `OkFvCardModule`              | `@ni/ok-angular/fv/card`                | OK card surface with title and description   |
+| `ok-fv-dashboard-card`      | `OkFvDashboardCardModule`     | `@ni/ok-angular/fv/dashboard-card`       | Dashboard card surface and metrics           |
 | `ok-fv-chip-selector`       | `OkFvChipSelectorModule`      | `@ni/ok-angular/fv/chip-selector`       | Multi-value chip selector control            |
 | `ok-fv-context-help`        | `OkFvContextHelpModule`       | `@ni/ok-angular/fv/context-help`        | Inline context-help or severity help content |
 | `ok-fv-master-detail-list`  | `OkFvMasterDetailListModule`  | `@ni/ok-angular/fv/master-detail-list`  | Master/detail list container                 |
 | `ok-fv-master-detail-list-item` | `OkFvMasterDetailListItemModule` | `@ni/ok-angular/fv/master-detail-list-item` | Item rows inside the master/detail list |
 | `ok-fv-search-input`        | `OkFvSearchInputModule`       | `@ni/ok-angular/fv/search-input`        | OK search input control                      |
+| `ok-fv-sticky-header`       | `OkFvStickyHeaderModule`      | `@ni/ok-angular/fv/sticky-header`       | Sticky header with collapsible content       |
 | `ok-fv-split-button`        | `OkFvSplitButtonModule`       | `@ni/ok-angular/fv/split-button`        | Split button with primary and menu actions   |
 | `ok-fv-split-button-anchor` | `OkFvSplitButtonAnchorModule` | `@ni/ok-angular/fv/split-button-anchor` | Anchor-style split button                    |
 | `ok-fv-summary-panel`       | `OkFvSummaryPanelModule`      | `@ni/ok-angular/fv/summary-panel`       | Summary panel container                      |
 | `ok-fv-summary-panel-tile`  | `OkFvSummaryPanelTileModule`  | `@ni/ok-angular/fv/summary-panel-tile`  | Summary panel metric or status tile          |
+| `ok-fv-toolbar`             | `OkFvToolbarModule`           | `@ni/ok-angular/fv/toolbar`             | Responsive action toolbar                    |
 
 Use `@ni/ok-angular` as the default and preferred entry point for OK components in Angular apps. The wrapper package now includes the master-detail list surface as well, so generated apps and skill guidance should stay on `@ni/ok-angular` rather than importing `@ni/ok-components` directly.
 
@@ -177,7 +180,7 @@ Use `@ni/ok-angular` as the default and preferred entry point for OK components 
 
 - Start with Nimble for the app shell and the majority of controls.
 - Add Spright when the app needs chat UI or Spright-specific iconography.
-- Add OK Angular when the design specifically benefits from its accordion item, search input, chip selector, split button, summary panel, card, or OK button components.
+- Add OK Angular when the design specifically benefits from its accordion item, search input, chip selector, split button, summary panel, dashboard card, toolbar, sticky header, or OK button components.
 - Prefer a published component over styling a `div` to imitate the same surface.
 - Keep imports explicit at the module level; do not use `CUSTOM_ELEMENTS_SCHEMA` as a shortcut for missing wrappers.
 

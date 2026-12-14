@@ -2,6 +2,20 @@
 
 <!-- towncrier release notes start -->
 
+## v3.16.2 (2026-12-14)
+
+### Bug Fixes
+
+- Update generated Angular 21 and React webapp template dependencies. (webapp-template-dependencies)
+
+
+## v3.16.1 (2026-12-14)
+
+### Bug Fixes
+
+- Update GitHub Actions. (deps-renovate-github-actions)
+
+
 ## v3.16.0 (2026-12-11)
 
 ### Features

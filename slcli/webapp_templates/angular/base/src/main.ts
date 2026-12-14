@@ -1,5 +1,5 @@
 import { registerLocaleData } from '@angular/common';
-import { LOCALE_ID, importProvidersFrom } from '@angular/core';
+import { LOCALE_ID, importProvidersFrom, provideZoneChangeDetection } from '@angular/core';
 import { bootstrapApplication } from '@angular/platform-browser';
 import { loadTranslations } from '@angular/localize';
 
@@ -52,7 +52,11 @@ async function bootstrap(): Promise<void> {
   const { AppComponent } = await import('./app/app.component');
   const { AppModule } = await import('./app/app.module');
   await bootstrapApplication(AppComponent, {
-    providers: [importProvidersFrom(AppModule), { provide: LOCALE_ID, useValue: locale }],
+    providers: [
+      provideZoneChangeDetection(),
+      importProvidersFrom(AppModule),
+      { provide: LOCALE_ID, useValue: locale },
+    ],
   });
 }
 

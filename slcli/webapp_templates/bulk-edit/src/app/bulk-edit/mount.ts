@@ -23,7 +23,7 @@ import { BulkEditDemo, fields } from "./model";
 
 /**
  * Mount the stock OK pattern without framework-specific bindings.
- * Angular 20 has no wrappers for these OK components; React uses the same UI.
+ * The Angular and React starters share this implementation and mount the same OK elements.
  */
 export function mountBulkEdit(host: HTMLElement): () => void {
   const demo = new BulkEditDemo();
