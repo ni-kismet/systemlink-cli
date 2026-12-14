@@ -123,6 +123,27 @@ def test_migration_reconciles_each_batch_against_the_destination(
     ]
 
 
+def test_migration_reuses_completed_batches(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, prefect_results: None
+) -> None:
+    """A resumed run reuses each completed batch without querying the destination."""
+    monkeypatch.setattr(
+        migration_task,
+        "resolve_migration_connection",
+        lambda profile: MigrationConnection(profile, f"https://{profile}.example.com", {}),
+    )
+    monkeypatch.setattr(migration_task, "AssetClient", _FakeAssetClient)
+    _FakeAssetClient.queries = []
+    discovery = AssetDiscovery(assets=(_planned("a1", "sn-1"), _planned("a2", "sn-2")))
+    first = _migrate_assets(discovery, tmp_path)
+    OwnershipLog(tmp_path, 0).record(OwnershipCheckpoint(source_id="a1", kind="create"))
+
+    resumed = _migrate_assets(discovery, tmp_path)
+
+    assert resumed == first
+    assert sorted(_FakeAssetClient.queries) == [["sn-1"], ["sn-2"]]
+
+
 class _FailingAssetClient(_FakeAssetClient):
     def query_by_serial_numbers(self, serial_numbers: Iterable[str]) -> List[DestinationAsset]:
         if "sn-2" in serial_numbers:
