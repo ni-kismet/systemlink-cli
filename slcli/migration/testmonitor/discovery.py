@@ -131,6 +131,7 @@ def discover_test_monitor(
             workspace=workspace,
             status=result.status.status_type,
             updated_at=result.updated_at,
+            started_at=result.started_at,
         )
         for workspace, result in scan.terminal
     ]

@@ -191,9 +191,12 @@ def format_migration_summary(migration: TestMonitorMigration) -> str:
     failed_results = failed_items(migration.results)
     lines = [
         "Test Monitor migration:",
+        f"  Products already migrated: {sum(len(b.already_migrated) for b in migration.products)}",
         f"  Products migrated: {sum(len(b.migrated) for b in migration.products)}",
         f"  Product conflicts: {len(conflicts)}",
         f"  Products failed: {len(failed_products)}",
+        f"  Results already migrated: {sum(len(b.already_migrated) for b in migration.results)}",
+        f"  Incomplete results deleted: {sum(len(b.deleted) for b in migration.results)}",
         f"  Results migrated: {sum(len(b.migrated) for b in migration.results)}",
         f"  Results failed: {len(failed_results)}",
     ]

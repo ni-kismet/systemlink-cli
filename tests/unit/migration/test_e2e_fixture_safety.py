@@ -70,6 +70,7 @@ def _result(result_id: str, workspace: str = "primary-id", owned: bool = True) -
         workspace=workspace,
         status=ResultStatus(status_type="PASSED"),
         updated_at="2026-01-01T00:00:00Z",  # type: ignore[arg-type]
+        started_at="2026-01-01T00:00:00Z",  # type: ignore[arg-type]
         properties={**OWNED} if owned else {},
     )
 
