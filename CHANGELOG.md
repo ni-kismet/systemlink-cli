@@ -2,6 +2,17 @@
 
 <!-- towncrier release notes start -->
 
+## v3.18.0 (2026-12-14)
+
+### Features
+
+- Show migration stage messages on standard output while planning and applying migrations. (migration-terminal-lifecycle)
+
+### Other Changes
+
+- Avoid stale system search results when selecting systems for E2E tests. (stale-systems-index)
+
+
 ## v3.17.0 (2026-12-14)
 
 ### Features
