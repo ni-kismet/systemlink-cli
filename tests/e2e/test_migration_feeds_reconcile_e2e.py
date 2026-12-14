@@ -146,6 +146,7 @@ def test_feed_reconciliation_matches_configuration_and_package_content(
         )
     )
 
+    cleanup_failures: List[str] = []
     with connection.create_session() as session:
         feed_ids: List[str] = []
         try:
@@ -190,7 +191,12 @@ def test_feed_reconciliation_matches_configuration_and_package_content(
             )
         finally:
             for feed_id in feed_ids:
-                _delete_feed(session, connection, feed_id)
+                try:
+                    _delete_feed(session, connection, feed_id)
+                except requests.RequestException as exc:
+                    cleanup_failures.append(f"{feed_id}: {exc}")
+
+    assert not cleanup_failures, f"Destination feeds were not deleted: {cleanup_failures}"
 
     matching, description, content = [feed.reconciliation for feed in reconciled.feeds]
     assert matching is not None
