@@ -6,7 +6,12 @@ import pytest
 from pydantic import ValidationError
 from requests.adapters import HTTPAdapter
 
-from slcli.migration.assets.client import PAGE_SIZE, AssetClient
+from slcli.migration.assets.client import (
+    PAGE_SIZE,
+    SERIAL_NUMBERS_PER_QUERY,
+    AssetClient,
+    DestinationAsset,
+)
 from slcli.migration.connection import MigrationConnection
 
 
@@ -103,3 +108,70 @@ def test_retries_query_assets_posts() -> None:
 
     assert isinstance(adapter, HTTPAdapter)
     assert "POST" in (adapter.max_retries.allowed_methods or ())
+
+
+def test_serial_number_query_escapes_quotes_and_backslashes() -> None:
+    """Serial numbers are written into the filter as escaped string literals."""
+    session = FakeSession([{"assets": []}])
+    client = AssetClient(CONNECTION, session)  # type: ignore[arg-type]
+
+    list(client.query_by_serial_numbers(["c\\d", 'a"b']))
+
+    assert session.calls[0]["json"]["filter"] == (
+        'SerialNumber == "a\\"b" || SerialNumber == "c\\\\d"'
+    )
+
+
+def test_serial_number_query_matches_trimmed_serial_numbers() -> None:
+    """Serial numbers are trimmed, as Asset Service stores them, and blank ones skipped."""
+    session = FakeSession([{"assets": []}])
+    client = AssetClient(CONNECTION, session)  # type: ignore[arg-type]
+
+    list(client.query_by_serial_numbers([" sn-1 ", "sn-1", "  "]))
+
+    assert [call["json"]["filter"] for call in session.calls] == ['SerialNumber == "sn-1"']
+
+
+def test_serial_number_query_chunks_distinct_serial_numbers() -> None:
+    """Each distinct serial number is queried once, in chunks."""
+    serial_numbers = [f"sn-{index:03}" for index in range(SERIAL_NUMBERS_PER_QUERY + 1)]
+    session = FakeSession([{"assets": []}, {"assets": []}])
+    client = AssetClient(CONNECTION, session)  # type: ignore[arg-type]
+
+    list(client.query_by_serial_numbers(serial_numbers + serial_numbers[:1]))
+
+    filters = [call["json"]["filter"] for call in session.calls]
+    assert [query.count("SerialNumber ==") for query in filters] == [SERIAL_NUMBERS_PER_QUERY, 1]
+    assert filters[1] == f'SerialNumber == "{serial_numbers[-1]}"'
+
+
+def test_serial_number_query_follows_offset_pages() -> None:
+    """Each chunk reads every page and parses the fields reconciliation uses."""
+    first_page = [{"id": f"asset-{index}"} for index in range(PAGE_SIZE)]
+    last = {
+        "id": "last",
+        "serialNumber": "sn-1",
+        "modelName": "PXIe-6368",
+        "modelNumber": 0,
+        "vendorName": "NI",
+        "vendorNumber": 4243,
+        "workspace": "workspace-1",
+        "properties": {"Migration.SourceId": "source-1"},
+    }
+    session = FakeSession([{"assets": first_page}, {"assets": [last]}])
+    client = AssetClient(CONNECTION, session)  # type: ignore[arg-type]
+
+    assets = list(client.query_by_serial_numbers(["sn-1"]))
+
+    assert [call["json"]["skip"] for call in session.calls] == [0, PAGE_SIZE]
+    assert {call["json"]["filter"] for call in session.calls} == {'SerialNumber == "sn-1"'}
+    assert assets[-1] == DestinationAsset(
+        id="last",
+        serial_number="sn-1",
+        model_name="PXIe-6368",
+        model_number=0,
+        vendor_name="NI",
+        vendor_number=4243,
+        workspace="workspace-1",
+        properties={"Migration.SourceId": "source-1"},
+    )
