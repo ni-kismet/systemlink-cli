@@ -6,6 +6,30 @@ from typing import Any, List
 import pytest
 
 
+def _get_approved_system_ids(cli_runner: Any, cli_helper: Any, take: int) -> List[str]:
+    # Pass --all-fields to bypass projection to work around a potential issue. The SystemsManagementServiceCDC has been
+    # known to get into a bad state where Elasticsearch indices are not updated and stale, deleted systems can be returned.
+    # See https://dev.azure.com/ni/DevCentral/_git/Skyline?path=/docs/developer-handbook/Service-documentation/Systems-Management-Service/Systems-Management-Service-runbook.md&_a=preview&anchor=systems-management-service-cdc-flink-apps-falls-behind-with-the-op-log  # noqa: W505
+    args = [
+        "system",
+        "list",
+        "--format",
+        "json",
+        "--state",
+        "APPROVED",
+        "--take",
+        str(take),
+        "--all-fields",
+    ]
+    result = cli_runner(args)
+    cli_helper.assert_success(result)
+    systems = cli_helper.get_json_output(result)
+    assert isinstance(systems, list)
+    ids = [system["id"] for system in systems]
+    assert all(ids)
+    return ids
+
+
 @pytest.mark.e2e
 @pytest.mark.system
 @pytest.mark.e2e_sls_replay
@@ -146,16 +170,10 @@ class TestSystemGetE2E:
 
     def _get_system_id(self, cli_runner: Any, cli_helper: Any) -> str:
         """Get a valid system ID using a filtered list query."""
-        result = cli_runner(
-            ["system", "list", "--format", "json", "--state", "APPROVED", "--take", "1"]
-        )
-        cli_helper.assert_success(result)
-        systems = cli_helper.get_json_output(result)
-        if not systems:
+        ids = _get_approved_system_ids(cli_runner, cli_helper, 1)
+        if not ids:
             pytest.skip("No systems available for testing")
-        system_id: str = systems[0].get("id", "")
-        assert system_id
-        return system_id
+        return ids[0]
 
     @pytest.mark.skip_sls(reason="Requires an approved registered system")
     def test_get_json(self, cli_runner: Any, cli_helper: Any) -> None:
@@ -319,14 +337,10 @@ class TestSystemCompareE2E:
     @staticmethod
     def _get_two_system_ids(cli_runner: Any, cli_helper: Any) -> List[str]:
         """Fetch two real system IDs from the server."""
-        result = cli_runner(
-            ["system", "list", "--format", "json", "--state", "APPROVED", "--take", "2"]
-        )
-        cli_helper.assert_success(result)
-        systems = cli_helper.get_json_output(result)
-        if len(systems) < 2:
+        ids = _get_approved_system_ids(cli_runner, cli_helper, 2)
+        if len(ids) < 2:
             pytest.skip("Need at least 2 APPROVED systems for compare E2E")
-        return [systems[0]["id"], systems[1]["id"]]
+        return ids[:2]
 
     @pytest.mark.skip_sls(reason="Requires two approved registered systems")
     def test_compare_json(self, cli_runner: Any, cli_helper: Any) -> None:
