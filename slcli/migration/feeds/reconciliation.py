@@ -54,9 +54,12 @@ def reconcile_feed(
     matching_ids = tuple(sorted(candidate.id for candidate in candidates))
     if len(candidates) > 1:
         _logger.warning(
-            "Feed %s/%s has multiple destination matches: destination_feeds=%s",
+            'Feed "%s/%s" skipped: multiple destination feeds match: feed=%s workspace=%s '
+            "destination_feeds=%s",
             feed.source_workspace,
             feed.destination_name,
+            feed.id,
+            feed.source_workspace,
             ",".join(matching_ids),
         )
         return FeedReconciliation(
@@ -73,13 +76,14 @@ def reconcile_feed(
         conflicts.append(FeedConflict.DESCRIPTION)
     if conflicts:
         _logger.warning(
-            'Feed "%s/%s" skipped: destination feed %s has a different %s; '
+            'Feed "%s/%s" skipped: destination feed %s has a different %s; feed=%s '
             "source_platform=%s destination_platform=%s "
             "source_description=%s destination_description=%s",
             feed.source_workspace,
             feed.destination_name,
             candidate.id,
             ",".join(conflict.value for conflict in conflicts),
+            feed.id,
             feed.destination_platform,
             candidate.platform,
             _truncate(feed.destination_description),
@@ -183,7 +187,7 @@ def reconcile_feeds(
             except requests.HTTPError as exc:
                 if not _is_authorization_error(exc):
                     raise
-                _log_not_checked(feed.destination_workspace or "", exc)
+                _log_not_checked(feed.destination_workspace or "", exc, feed.id)
                 status = _error_status(exc)
                 if status is not None:
                     error_statuses[index] = status
@@ -297,10 +301,13 @@ def _request_id(exc: requests.HTTPError) -> str:
     return request.headers.get("X-Request-Id", "unknown")
 
 
-def _log_not_checked(workspace: str, exc: requests.HTTPError) -> None:
+def _log_not_checked(
+    workspace: str, exc: requests.HTTPError, feed_id: Optional[str] = None
+) -> None:
     _logger.warning(
-        "Feed reconciliation not checked: workspace=%s status=%s request_id=%s",
+        "Feed reconciliation not checked: workspace=%s feed=%s status=%s request_id=%s",
         workspace,
+        feed_id or "all",
         _error_status(exc),
         _request_id(exc),
     )

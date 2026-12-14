@@ -445,6 +445,61 @@ def test_reconcile_feeds_keeps_package_authorization_failure_feed_unchecked() ->
     assert result.feeds[1].reconciliation.action == "accept_existing"
 
 
+def test_reconcile_feeds_logs_decisions_with_source_and_destination_ids(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Each conflict, unchecked feed, decision, and the totals are logged with their IDs."""
+    feeds = (
+        _planned_feed("conflict", "Conflict", description="source"),
+        _planned_feed("multi", "Multi"),
+        _planned_feed(
+            "content",
+            "Content",
+            packages=(DiscoveredPackage(id="p", file_name="a.nipkg", size_bytes=1, md5="abc"),),
+        ),
+        _planned_feed("denied", "Denied"),
+    )
+    destination = FakeDestination(
+        feeds={
+            "destination-id": [
+                _destination_feed("conflict-dest", "Conflict", description="different"),
+                _destination_feed("multi-b", "Multi"),
+                _destination_feed("multi-a", "Multi"),
+                _destination_feed("content-dest", "Content"),
+                _destination_feed("denied-dest", "Denied"),
+            ]
+        },
+        packages={
+            "content-dest": [DestinationPackage(id="dp", file_name="a.nipkg", size=1, md5="def")]
+        },
+        errors={"packages:denied-dest": _http_error(403)},
+    )
+
+    with caplog.at_level(logging.INFO, logger="slcli.migration.feeds.reconciliation"):
+        reconcile_feeds(destination, FeedDiscovery(feeds=feeds), {"Dest": "destination-id"})
+
+    assert [record.getMessage() for record in caplog.records] == [
+        'Feed "Lab/Conflict" skipped: destination feed conflict-dest has a different '
+        "description; feed=conflict source_platform=WINDOWS destination_platform=WINDOWS "
+        "source_description=source destination_description=different",
+        'Feed "Lab/Multi" skipped: multiple destination feeds match: feed=multi workspace=Lab '
+        "destination_feeds=multi-a,multi-b",
+        "Feed package content conflict: feed=content package=p file_name=a.nipkg "
+        "destination_feed=content-dest destination_package=dp reason=md5_mismatch "
+        "source_md5=abc source_size=1 destination_md5=def destination_size=1",
+        "Feed reconciliation not checked: workspace=Dest feed=denied status=403 "
+        "request_id=request-id",
+        "Feed reconciled: feed=conflict workspace=Lab action=skip "
+        "destination_feed=None upload=0 accepted=0 content_conflicts=0",
+        "Feed reconciled: feed=multi workspace=Lab action=skip "
+        "destination_feed=None upload=0 accepted=0 content_conflicts=0",
+        "Feed reconciled: feed=content workspace=Lab action=reuse "
+        "destination_feed=content-dest upload=0 accepted=0 content_conflicts=1",
+        "Feed reconciliation finished: create=0 reuse=1 accept_existing=0 skip=2 "
+        "packages_to_upload=0 accepted_packages=0 content_conflicts=1",
+    ]
+
+
 @pytest.mark.parametrize(
     ("visible_count", "warning"),
     [(999, False), (1000, True)],
