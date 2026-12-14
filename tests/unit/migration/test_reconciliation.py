@@ -124,14 +124,13 @@ class FakeDestination:
     deleted_ids: List[str] = field(default_factory=list)
 
     def query_migrated_products(
-        self, migration_id: str, source_hostname: str, source_ids: Sequence[str]
+        self, migration_id: str, source_ids: Sequence[str]
     ) -> Iterable[Product]:
         return [
             p
             for p in self.products
             if p.properties.get(SOURCE_ID) in source_ids
             and p.properties.get(MIGRATION_ID) == migration_id
-            and p.properties.get(SOURCE_HOSTNAME) == source_hostname
         ]
 
     def query_migrated_results(self, query: MigratedResultQuery) -> Iterable[Result]:
@@ -161,7 +160,6 @@ def test_reconcile_products_skips_products_already_migrated() -> None:
         products=[
             _product("p1", "dest-p1"),
             _product("p1", "other-migration", migration_id="other"),
-            _product("p1", "other-source", source_hostname="other.example"),
         ]
     )
     p1, p2 = DiscoveredProduct(id="p1", workspace="Lab"), DiscoveredProduct(

@@ -167,19 +167,16 @@ class TestMonitorClient:
                 yield Result.model_validate(record)
 
     def query_migrated_products(
-        self, migration_id: str, source_hostname: str, source_ids: Sequence[str]
+        self, migration_id: str, source_ids: Sequence[str]
     ) -> Iterator[Product]:
-        """Yield products this migration created from the given source products."""
+        """Yield products this migration created from the given source products.
+
+        The migration ID implies the source server, so the hostname is not filtered.
+        """
         if not source_ids:
             return
-        filters = [
-            f'properties["{MIGRATION_ID}"] == @0',
-            f'properties["{SOURCE_HOSTNAME}"] == @1',
-            _any_source_id(2, len(source_ids)),
-        ]
-        yield from self.query_products(
-            " && ".join(filters), [migration_id, source_hostname, *source_ids]
-        )
+        filters = [f'properties["{MIGRATION_ID}"] == @0', _any_source_id(1, len(source_ids))]
+        yield from self.query_products(" && ".join(filters), [migration_id, *source_ids])
 
     def query_migrated_results(self, query: MigratedResultQuery) -> Iterator[Result]:
         """Yield results any migration created from one batch of source results."""

@@ -47,7 +47,7 @@ class MigratedQueries(Protocol):
     """Destination reads that find prior migration writes."""
 
     def query_migrated_products(
-        self, migration_id: str, source_hostname: str, source_ids: Sequence[str]
+        self, migration_id: str, source_ids: Sequence[str]
     ) -> Iterable[Product]:
         """Return products this migration created from the given source products."""
         ...
@@ -101,7 +101,7 @@ def reconcile_products(
     migrated = _by_source_id(
         "product",
         destination.query_migrated_products(
-            context.migration_id, context.source_hostname, [product.id for product in products]
+            context.migration_id, [product.id for product in products]
         ),
     )
     return Reconciliation(

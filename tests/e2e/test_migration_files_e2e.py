@@ -327,6 +327,12 @@ class TestFileMigration:
                     "slcli.migration.flows.migrate.select_users_task",
                     lambda *_args: UserMigrationSelections(users=[]),
                 )
+                # The first run already exercised the authorization preflight.
+                for module in ("slcli.migration.orchestration", "slcli.migration.flows.migrate"):
+                    patch.setattr(
+                        f"{module}.report_missing_permissions_and_prompt_to_continue",
+                        lambda *_args, **_kwargs: None,
+                    )
                 plan = CliRunner().invoke(
                     cli,
                     [

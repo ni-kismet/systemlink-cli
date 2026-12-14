@@ -70,7 +70,7 @@ class ReconciliationClient:
     root: Path
 
     def query_migrated_products(
-        self, migration_id: str, source_hostname: str, source_ids: Sequence[str]
+        self, migration_id: str, source_ids: Sequence[str]
     ) -> list[DestinationProduct]:
         """Read destination writes left by an earlier CLI process."""
         state = self.root / "destination-products.json"

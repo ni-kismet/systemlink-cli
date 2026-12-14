@@ -9,7 +9,7 @@ import logging
 from dataclasses import dataclass
 from typing import Iterable, Mapping, Protocol, Sequence, Tuple
 
-from slcli.migration.annotations import MIGRATION_ID, SOURCE_ID
+from slcli.migration.annotations import MIGRATION_ID
 from slcli.migration.files.client import SourceFile
 from slcli.migration.files.models import DiscoveredFile, FileFailure, FileTransfer
 
@@ -60,7 +60,7 @@ def reconcile_files(
         found = existing.get(source_to_destination_id_map[file.id])
         if found is None:
             to_migrate.append(file)
-        elif _uploaded_by(found, file, migration_id):
+        elif _uploaded_by(found, migration_id):
             already_migrated.append(file)
         else:
             _logger.warning("Cannot reconcile file %s: destination ID conflict", file.id)
@@ -87,8 +87,9 @@ def merge_reconciliation(
     )
 
 
-def _uploaded_by(existing: SourceFile, file: DiscoveredFile, migration_id: str) -> bool:
-    return (
-        existing.properties.get(SOURCE_ID) == file.id
-        and existing.properties.get(MIGRATION_ID) == migration_id
-    )
+def _uploaded_by(existing: SourceFile, migration_id: str) -> bool:
+    # Planning allocated this destination ID while it was free, so a file found there
+    # is almost certainly this migration's interrupted upload. Checking the migration
+    # ID is a conservative guard against very unlikely ID collisions with files that
+    # other migrations or other clients created after planning.
+    return existing.properties.get(MIGRATION_ID) == migration_id

@@ -248,17 +248,16 @@ def test_query_migrated_products_matches_this_migration_and_source_ids() -> None
     session = FakeSession([{"products": []}])
     client = TestMonitorClient(CONNECTION, session)  # type: ignore[arg-type]
 
-    list(client.query_migrated_products("migration-id", "source.example", ["p1", "p2"]))
+    list(client.query_migrated_products("migration-id", ["p1", "p2"]))
 
     assert [call["json"] for call in session.calls] == [
         {
             "filter": (
                 'properties["Migration.Id"] == @0 && '
-                'properties["Migration.SourceHostname"] == @1 && '
-                '(properties["Migration.SourceId"] == @2 || '
-                'properties["Migration.SourceId"] == @3)'
+                '(properties["Migration.SourceId"] == @1 || '
+                'properties["Migration.SourceId"] == @2)'
             ),
-            "substitutions": ["migration-id", "source.example", "p1", "p2"],
+            "substitutions": ["migration-id", "p1", "p2"],
             "take": 1000,
             "descending": False,
         }
