@@ -310,20 +310,23 @@ def test_feed_summary_reports_reconciliation_and_feed_limit() -> None:
             ),
         }
     )
-    unchecked = _feed("unchecked", "Unchecked").model_copy(
+    unchecked = _feed("unchecked", "Unchecked", workspace="Denied").model_copy(
         update={"destination_name": "Unchecked", "reconciliation_error_status": 403}
+    )
+    unchecked_too = _feed("unchecked-too", "Unchecked too", workspace="Denied").model_copy(
+        update={"destination_name": "Unchecked too", "reconciliation_error_status": 403}
     )
 
     summary = format_feed_summary(
         FeedDiscovery(
-            feeds=(create, reuse, existing, skipped, unchecked),
+            feeds=(create, reuse, existing, skipped, unchecked, unchecked_too),
             destination_feed_count=1000,
         )
     )
 
     assert (
         "  Destination: create 1, reuse 1 (1 packages to upload, 1 accepted), "
-        "already migrated 1, conflicts 1, not checked 1"
+        "already migrated 1, conflicts 1, not checked 2"
     ) in summary
     assert (
         'Conflict: "Lab/Skipped": destination feed destination-skip has a different '
@@ -333,7 +336,9 @@ def test_feed_summary_reports_reconciliation_and_feed_limit() -> None:
         'Package conflict: "Lab/Reuse" conflict.nipkg: md5_mismatch '
         "(destination package package-conflict)"
     ) in summary
-    assert 'Not checked: "Lab/Unchecked": no permission to read destination feeds (403)' in summary
+    assert [line.strip() for line in summary.splitlines() if "Not checked" in line] == [
+        'Not checked: "Denied": no permission to read destination feeds (403, 2 feeds)'
+    ]
     assert "Warning: 1000 destination feeds + 1 to create exceeds the 1000-feed limit" in summary
 
 

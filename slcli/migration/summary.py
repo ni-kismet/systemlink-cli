@@ -148,11 +148,14 @@ def format_feed_summary(feeds: FeedDiscovery) -> str:
                         f"{package_result.conflict.value if package_result.conflict else 'unknown'} "
                         f"(destination package {package_result.destination_package_id or 'unknown'})"
                     )
-        for feed in not_checked:
+        unchecked_workspaces = Counter(
+            (feed.destination_workspace or feed.source_workspace, feed.reconciliation_error_status)
+            for feed in not_checked
+        )
+        for (workspace, status), count in unchecked_workspaces.items():
             details.append(
-                f'Not checked: "{feed.source_workspace}/{feed.destination_name}": '
-                "no permission to read destination feeds "
-                f"({feed.reconciliation_error_status})"
+                f'Not checked: "{workspace}": no permission to read destination feeds '
+                f"({status}, {count} feed{'s' if count != 1 else ''})"
             )
         lines.extend(f"    {detail}" for detail in details[:MAX_LISTED_ITEMS])
         if len(details) > MAX_LISTED_ITEMS:
