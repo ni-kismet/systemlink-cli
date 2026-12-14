@@ -100,6 +100,7 @@ def _stub_asset_and_feed_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(discovery_flow, "plan_assets_task", lambda *_args: AssetDiscovery())
     monkeypatch.setattr(discovery_flow, "discover_feeds_task", lambda *_args: FeedDiscovery())
     monkeypatch.setattr(discovery_flow, "plan_feeds_task", lambda *_args: FeedDiscovery())
+    monkeypatch.setattr(discovery_flow, "reconcile_feeds_task", lambda *_args: FeedDiscovery())
 
 
 @dataclass
@@ -338,6 +339,10 @@ def test_discovery_checks_permissions_after_workspaces_before_resources(
         events.append("test monitor")
         return TestMonitorDiscovery()
 
+    def reconcile_feeds(*args: object) -> FeedDiscovery:
+        events.append("reconcile feeds")
+        return FeedDiscovery()
+
     monkeypatch.setattr(discovery_flow, "discover_workspaces_task", discover_workspaces_first)
     monkeypatch.setattr(discovery_flow, "check_permissions_needed_for_discovery", check_permissions)
     monkeypatch.setattr(
@@ -348,10 +353,11 @@ def test_discovery_checks_permissions_after_workspaces_before_resources(
     monkeypatch.setattr(discovery_flow, "discover_files_task", discover_files)
     monkeypatch.setattr(discovery_flow, "discover_test_monitor_task", discover_test_monitor)
     _stub_asset_and_feed_discovery(monkeypatch)
+    monkeypatch.setattr(discovery_flow, "reconcile_feeds_task", reconcile_feeds)
 
     discovery_flow.discover_flow.fn("migration", "source", "destination", {"Lab": "Lab"})
 
-    assert events == ["workspaces", "permissions", "files", "test monitor"]
+    assert events == ["workspaces", "permissions", "files", "test monitor", "reconcile feeds"]
 
 
 @pytest.mark.parametrize("stage", ["discovery", "plan", "user"])

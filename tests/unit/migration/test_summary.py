@@ -11,8 +11,12 @@ from slcli.migration.assets.models import (
 from slcli.migration.feeds.models import (
     DiscoveredFeed,
     DiscoveredPackage,
+    FeedReconciliation,
     FeedDiscovery,
     FeedExclusionReason,
+    FeedConflict,
+    PackageConflict,
+    PackageReconciliation,
 )
 from slcli.migration.feeds.planning import plan_feeds
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
@@ -245,6 +249,92 @@ def test_feed_summary_reports_package_sources() -> None:
     )
 
     assert "  Feeds with package sources that won't be migrated: 1" in format_feed_summary(plan)
+
+
+def test_feed_summary_reports_reconciliation_and_feed_limit() -> None:
+    """Destination actions, conflicts, unreadable feeds, and limit warnings are summarized."""
+    create = _feed(
+        "create",
+        "Create",
+        DiscoveredPackage(id="create-p", file_name="create.nipkg"),
+    ).model_copy(
+        update={
+            "destination_name": "Create",
+            "reconciliation": FeedReconciliation(action="create"),
+        }
+    )
+    reuse = _feed(
+        "reuse",
+        "Reuse",
+        DiscoveredPackage(id="upload-p", file_name="upload.nipkg"),
+        DiscoveredPackage(id="accepted-p", file_name="accepted.nipkg"),
+        DiscoveredPackage(id="conflict-p", file_name="conflict.nipkg"),
+    ).model_copy(
+        update={
+            "destination_name": "Reuse",
+            "reconciliation": FeedReconciliation(
+                action="reuse",
+                destination_feed_id="destination-reuse",
+                packages=(
+                    PackageReconciliation(package_id="upload-p", action="upload"),
+                    PackageReconciliation(
+                        package_id="accepted-p",
+                        action="accept_existing",
+                        destination_package_id="package-accepted",
+                    ),
+                    PackageReconciliation(
+                        package_id="conflict-p",
+                        action="content_conflict",
+                        destination_package_id="package-conflict",
+                        conflict=PackageConflict.MD5_MISMATCH,
+                    ),
+                ),
+            ),
+        }
+    )
+    existing = _feed(
+        "existing", "Existing", DiscoveredPackage(id="existing-p", file_name="existing.nipkg")
+    ).model_copy(
+        update={
+            "destination_name": "Existing",
+            "reconciliation": FeedReconciliation(action="accept_existing"),
+        }
+    )
+    skipped = _feed("skipped", "Skipped").model_copy(
+        update={
+            "destination_name": "Skipped",
+            "reconciliation": FeedReconciliation(
+                action="skip",
+                matching_feed_ids=("destination-skip",),
+                conflicts=(FeedConflict.DESCRIPTION,),
+            ),
+        }
+    )
+    unchecked = _feed("unchecked", "Unchecked").model_copy(
+        update={"destination_name": "Unchecked", "reconciliation_error_status": 403}
+    )
+
+    summary = format_feed_summary(
+        FeedDiscovery(
+            feeds=(create, reuse, existing, skipped, unchecked),
+            destination_feed_count=1000,
+        )
+    )
+
+    assert (
+        "  Destination: create 1, reuse 1 (2 packages to upload, 2 accepted), "
+        "already migrated 1, conflicts 2, not checked 1"
+    ) in summary
+    assert (
+        'Conflict: "Lab/Skipped": destination feed destination-skip has a different '
+        "description (rechecked when applied)"
+    ) in summary
+    assert (
+        'Package conflict: "Lab/Reuse" conflict.nipkg: md5_mismatch '
+        "(destination package package-conflict)"
+    ) in summary
+    assert 'Not checked: "Lab/Unchecked": no permission to read destination feeds (403)' in summary
+    assert "Warning: 1000 destination feeds + 1 to create exceeds the 1000-feed limit" in summary
 
 
 def test_asset_plan_lists_exclusions_and_warnings_with_guidance() -> None:

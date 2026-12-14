@@ -8,7 +8,7 @@ import pytest
 
 from slcli.migration import orchestration
 from slcli.migration.assets.models import AssetDiscovery
-from slcli.migration.feeds.models import DiscoveredFeed, FeedDiscovery
+from slcli.migration.feeds.models import DiscoveredFeed, FeedDiscovery, FeedReconciliation
 from slcli.migration.feeds.planning import plan_feeds
 from slcli.migration.files.models import FileDiscovery
 from slcli.migration.flows import discover
@@ -36,6 +36,18 @@ DISCOVERED = FeedDiscovery(
     )
 )
 PLANNED = plan_feeds(DISCOVERED)
+RECONCILED = PLANNED.model_copy(
+    update={
+        "feeds": tuple(
+            feed.model_copy(
+                update={
+                    "reconciliation": FeedReconciliation(action="create"),
+                }
+            )
+            for feed in PLANNED.feeds
+        )
+    }
+)
 
 
 def test_discover_flow_plans_discovered_feeds(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -60,15 +72,21 @@ def test_discover_flow_plans_discovered_feeds(monkeypatch: pytest.MonkeyPatch) -
         calls.append(("plan", *args))
         return PLANNED
 
+    def reconcile_feeds_task(*args: Any) -> FeedDiscovery:
+        calls.append(("reconcile", *args))
+        return RECONCILED
+
     monkeypatch.setattr(discover, "discover_feeds_task", discover_feeds)
     monkeypatch.setattr(discover, "plan_feeds_task", plan_feeds_task)
+    monkeypatch.setattr(discover, "reconcile_feeds_task", reconcile_feeds_task)
 
     result = discover.discover_flow.fn("m", "source", "destination", {"Lab": "Dest"})
 
-    assert result.feeds == PLANNED
+    assert result.feeds == RECONCILED
     assert calls == [
         ("discover", "m", "source", WORKSPACES, {"Lab": "Dest"}),
         ("plan", "m", DISCOVERED),
+        ("reconcile", "m", "destination", PLANNED),
     ]
 
 

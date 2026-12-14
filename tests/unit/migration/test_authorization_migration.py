@@ -15,6 +15,7 @@ from slcli.migration.auth.eval import grants
 from slcli.migration.auth.requirements import (
     _destination_requirements_for_resource_migration,
     _source_requirements_for_resource_migration,
+    check_permissions_needed_for_discovery,
     check_permissions_needed_for_resource_migration,
 )
 from slcli.migration.connection import MigrationConnection
@@ -72,6 +73,23 @@ def _setup_session_mock(
         "create_session",
         lambda self, query_paths=(): session,
     )
+
+
+def test_discovery_preflight_requires_feed_read_for_each_selected_workspace(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Source feed reads are checked before feed discovery starts."""
+    monkeypatch.setattr(AuthClient, "query_permissions", lambda _self: {})
+    report = check_permissions_needed_for_discovery(
+        MigrationConnection("source", "https://source", {}),
+        _discovery().workspaces,
+        ["Lab"],
+    )
+
+    assert {
+        (requirement.action, requirement.resource, requirement.workspace_id)
+        for requirement in report.missing
+    } >= {("feed:Read", "*", "source-id")}
 
 
 def test_fetch_permissions_for_profile_combines_statements_by_workspace(

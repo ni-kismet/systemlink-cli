@@ -11,6 +11,7 @@ from slcli.migration.auth.requirements import check_permissions_needed_for_disco
 from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.feeds.discovery_task import discover_feeds_task
 from slcli.migration.feeds.planning_task import plan_feeds_task
+from slcli.migration.feeds.reconciliation_task import reconcile_feeds_task
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.interrupt import raise_if_interrupted
 from slcli.migration.state import MigrationDiscovery
@@ -33,14 +34,14 @@ def discover_flow(
 ) -> MigrationDiscovery:
     """Discover source workspaces and each supported resource type within them, then plan them.
 
-    Feeds are planned against destination constraints from the persisted
-    discovery result, without contacting the destination.
+    Feeds are planned against destination constraints, then reconciled against
+    destination feed configuration and package metadata.
 
     Args:
         migration_id: Migration that scopes task cache keys.
         source_profile: Name of the source profile.
-        destination_profile: Name of the destination profile, used to plan unused file IDs
-            and asset dependencies.
+        destination_profile: Name of the destination profile, used to plan unused file IDs,
+            asset dependencies, and feed reconciliation.
         workspace_mappings: Source to destination names of the workspaces to discover; all
             workspaces, by name, when None.
 
@@ -81,10 +82,16 @@ def discover_flow(
     raise_if_interrupted()
     planned_feeds = plan_feeds_task(migration_id, feeds)
     raise_if_interrupted()
+    reconciled_feeds = reconcile_feeds_task(
+        migration_id,
+        destination_profile,
+        planned_feeds,
+    )
+    raise_if_interrupted()
     return MigrationDiscovery(
         workspaces=workspaces,
         files=files,
         test_monitor=test_monitor,
-        feeds=planned_feeds,
+        feeds=reconciled_feeds,
         assets=assets,
     )

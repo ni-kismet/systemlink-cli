@@ -43,7 +43,7 @@ def _format_bytes(count: int) -> str:
 
 
 def format_feed_summary(feeds: FeedDiscovery) -> str:
-    """Return the feed plan: included and excluded feeds, renames, packages, and warnings."""
+    """Return feed planning and destination reconciliation counts and details."""
     included = feeds.included
     excluded = [feed for feed in feeds.feeds if feed.decision == "exclude"]
     reasons = Counter(reason.value for feed in excluded for reason in feed.exclusion_reasons)
@@ -93,6 +93,86 @@ def format_feed_summary(feeds: FeedDiscovery) -> str:
             f"  Feeds with descriptions truncated to {MAX_DESCRIPTION_UTF16_UNITS} characters: "
             f"{truncated}"
         )
+    reconciled = [feed for feed in included if feed.reconciliation is not None]
+    not_checked = [
+        feed
+        for feed in included
+        if feed.reconciliation is None and feed.reconciliation_error_status is not None
+    ]
+    if reconciled or not_checked:
+        reconciliation_pairs = [
+            (feed, feed.reconciliation) for feed in included if feed.reconciliation is not None
+        ]
+        action_counts = Counter(reconciliation.action for _, reconciliation in reconciliation_pairs)
+        creates = action_counts["create"]
+        uploads = sum(
+            feed.package_count if reconciliation.action == "create" else reconciliation.upload_count
+            for feed, reconciliation in reconciliation_pairs
+        )
+        accepted = sum(
+            (
+                feed.package_count
+                if reconciliation.action == "accept_existing"
+                else reconciliation.accepted_count
+            )
+            for feed, reconciliation in reconciliation_pairs
+        )
+        conflicts = sum(
+            reconciliation.action == "skip" for _, reconciliation in reconciliation_pairs
+        ) + sum(reconciliation.content_conflict_count for _, reconciliation in reconciliation_pairs)
+        lines.append(
+            f"  Destination: create {creates}, reuse {action_counts['reuse']} "
+            f"({uploads} packages to upload, {accepted} accepted), "
+            f"already migrated {action_counts['accept_existing']}, conflicts {conflicts}, "
+            f"not checked {len(not_checked)}"
+        )
+        details: List[str] = []
+        for feed, reconciliation in reconciliation_pairs:
+            if reconciliation.action == "skip":
+                if reconciliation.conflicts:
+                    for conflict in reconciliation.conflicts:
+                        destination_id = (
+                            reconciliation.matching_feed_ids[0]
+                            if reconciliation.matching_feed_ids
+                            else "unknown"
+                        )
+                        details.append(
+                            f'Conflict: "{feed.source_workspace}/{feed.destination_name}": '
+                            f"destination feed {destination_id} has a different "
+                            f"{conflict.value} (rechecked when applied)"
+                        )
+                else:
+                    details.append(
+                        f'Conflict: "{feed.source_workspace}/{feed.destination_name}": '
+                        "multiple destination feeds "
+                        f"{', '.join(reconciliation.matching_feed_ids)} "
+                        "(rechecked when applied)"
+                    )
+            for package, package_result in zip(feed.packages, reconciliation.packages):
+                if package_result.action == "content_conflict":
+                    details.append(
+                        f'Package conflict: "{feed.source_workspace}/{feed.destination_name}" '
+                        f"{package.file_name}: "
+                        f"{package_result.conflict.value if package_result.conflict else 'unknown'} "
+                        f"(destination package {package_result.destination_package_id or 'unknown'})"
+                    )
+        for feed in not_checked:
+            details.append(
+                f'Not checked: "{feed.source_workspace}/{feed.destination_name}": '
+                "no permission to read destination feeds "
+                f"({feed.reconciliation_error_status})"
+            )
+        lines.extend(f"    {detail}" for detail in details[:MAX_LISTED_ITEMS])
+        if len(details) > MAX_LISTED_ITEMS:
+            lines.append(f"    +{len(details) - MAX_LISTED_ITEMS} more (see log)")
+        if (
+            feeds.destination_feed_count is not None
+            and feeds.destination_feed_count + creates > 1000
+        ):
+            lines.append(
+                f"  Warning: {feeds.destination_feed_count} destination feeds + {creates} "
+                "to create exceeds the 1000-feed limit"
+            )
     lines.append(f"  Feeds outside the selected workspaces: {feeds.out_of_scope_count}")
     return "\n".join(lines)
 
