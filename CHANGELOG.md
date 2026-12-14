@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.18.1 (2026-12-14)
+
+### Other Changes
+
+- Decide how planned assets reconcile with existing destination assets. (asset-reconciliation)
+
+
 ## v3.18.0 (2026-12-14)
 
 ### Features
