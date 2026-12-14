@@ -21,8 +21,10 @@ class OwnershipLog:
 
     def record(self, *checkpoints: OwnershipCheckpoint) -> None:
         """Append checkpoints and flush them to disk together before returning."""
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        created = not self._path.exists()
+        directory = self._path.parent
+        new_directory = not directory.exists()
+        directory.mkdir(parents=True, exist_ok=True)
+        new_log = not self._path.exists()
         with self._path.open("a+b") as log:
             _drop_partial_line(log)
             log.write(
@@ -33,12 +35,14 @@ class OwnershipLog:
             )
             log.flush()
             os.fsync(log.fileno())
-        if created:
-            _sync_directory(self._path.parent)
+        if new_log:
+            _sync_directory(directory)
+        if new_directory:
+            _sync_directory(directory.parent)
 
 
 def _sync_directory(directory: Path) -> None:
-    """Flush a new file's directory entry on platforms that allow it."""
+    """Flush a new entry's directory on platforms that allow it."""
     if os.name == "nt":
         return
     descriptor = os.open(directory, os.O_RDONLY)
