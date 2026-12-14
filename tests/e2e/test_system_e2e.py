@@ -7,8 +7,8 @@ import pytest
 
 
 def _get_approved_system_ids(cli_runner: Any, cli_helper: Any, take: int) -> List[str]:
-    # Pass --all-fields to bypass projection to work around a potential issue. The SystemsManagementServiceCDC has been
-    # known to get into a bad state where Elasticsearch indices are not updated and stale, deleted systems can be returned.
+    # Pass --all-fields to bypass projection. SystemsManagementServiceCDC can
+    # return stale, deleted systems when Elasticsearch indices are not updated.
     # See https://dev.azure.com/ni/DevCentral/_git/Skyline?path=/docs/developer-handbook/Service-documentation/Systems-Management-Service/Systems-Management-Service-runbook.md&_a=preview&anchor=systems-management-service-cdc-flink-apps-falls-behind-with-the-op-log  # noqa: W505
     args = [
         "system",
