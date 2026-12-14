@@ -86,6 +86,18 @@ class TestMonitorWriter:
             payload["replace"] = True
         return self._post("update-results", "results", payload)
 
+    def delete_results(self, ids: Sequence[str]) -> None:
+        """Delete results and their steps; reject partial or failed deletion."""
+        if not ids:
+            return
+        response = self._post(
+            "delete-results",
+            "results",
+            {"ids": list(ids), "deleteSteps": True},
+        )
+        if response.failed or response.error:
+            raise ValueError(f"Failed to delete incomplete results: {response.error}")
+
     def _create(self, endpoint: str, collection: str, records: Sequence[Record]) -> WriteResponse:
         if not records:
             return WriteResponse()

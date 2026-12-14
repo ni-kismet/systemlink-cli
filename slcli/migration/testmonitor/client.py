@@ -1,18 +1,35 @@
 """Profile-bound Test Monitor queries for migration discovery."""
 
+import logging
 from collections.abc import Iterator
-from typing import Any, Dict, Iterable, List, Optional, Protocol, Sequence, Type, TypeVar
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, Iterable, List, Optional, Protocol, Sequence, Tuple, Type, TypeVar
 
 import requests
 from pydantic import AwareDatetime
 
+from slcli.migration.annotations import MIGRATION_ID, SOURCE_HOSTNAME, SOURCE_ID
 from slcli.migration.api import REQUEST_TIMEOUT_SECONDS, ApiModel
 from slcli.migration.connection import MigrationConnection
+
+_logger = logging.getLogger(__name__)
 
 PAGE_SIZE = 1000
 TEST_MONITOR_BASE_PATH = "nitestmonitor/v2"
 # POST query-products and query-results are read-only, so their retries are safe.
 TEST_MONITOR_QUERY_PATHS = (f"{TEST_MONITOR_BASE_PATH}/query-",)
+
+
+@dataclass(frozen=True)
+class MigratedResultQuery:
+    """Bounds of one result batch: a single workspace and its execution-date range."""
+
+    migration_id: str
+    source_hostname: str
+    workspace_id: str
+    source_ids: Tuple[str, ...]
+    started_at: Tuple[datetime, datetime]
 
 
 class Product(ApiModel):
@@ -38,6 +55,7 @@ class Result(ApiModel):
     workspace: Optional[str] = None
     status: ResultStatus
     updated_at: AwareDatetime
+    started_at: AwareDatetime
     properties: Dict[str, Optional[str]] = {}
 
 
@@ -56,7 +74,7 @@ class _ProductPage(_Page):
 
 
 class _ResultPage(_Page):
-    results: List[Result] = []
+    results: List[Dict[str, Any]] = []
 
     def __len__(self) -> int:
         return len(self.results)
@@ -140,7 +158,46 @@ class TestMonitorClient:
             query["filter"] = filter_expr
             query["substitutions"] = list(substitutions or [])
         for page in self._query_pages("results", _ResultPage, query):
-            yield from page.results
+            for record in page.results:
+                # Test Monitor always stores startedAt; skip a result that lacks one
+                # rather than failing its whole workspace.
+                if record.get("startedAt") is None:
+                    _logger.warning("Skipped: result=%s reason=no startedAt", record.get("id"))
+                    continue
+                yield Result.model_validate(record)
+
+    def query_migrated_products(
+        self, migration_id: str, source_hostname: str, source_ids: Sequence[str]
+    ) -> Iterator[Product]:
+        """Yield products this migration created from the given source products."""
+        if not source_ids:
+            return
+        filters = [
+            f'properties["{MIGRATION_ID}"] == @0',
+            f'properties["{SOURCE_HOSTNAME}"] == @1',
+            _any_source_id(2, len(source_ids)),
+        ]
+        yield from self.query_products(
+            " && ".join(filters), [migration_id, source_hostname, *source_ids]
+        )
+
+    def query_migrated_results(self, query: MigratedResultQuery) -> Iterator[Result]:
+        """Yield results this migration created from one batch of source results."""
+        filters = [
+            "workspace == @0",
+            f'properties["{MIGRATION_ID}"] == @1',
+            f'properties["{SOURCE_HOSTNAME}"] == @2',
+            "startedAt >= @3 && startedAt <= @4",
+        ]
+        substitutions = [
+            query.workspace_id,
+            query.migration_id,
+            query.source_hostname,
+            *_whole_seconds(*query.started_at),
+        ]
+        filters.append(_any_source_id(len(substitutions), len(query.source_ids)))
+        substitutions += query.source_ids
+        yield from self.query_results(" && ".join(filters), substitutions)
 
     def query_records(
         self,
@@ -182,3 +239,18 @@ class TestMonitorClient:
             if not token or len(page) < PAGE_SIZE:
                 return
             payload = {**payload, "continuationToken": token}
+
+
+def _any_source_id(first_substitution: int, count: int) -> str:
+    """Match any of ``count`` source IDs substituted from index ``first_substitution``."""
+    matches = (
+        f'properties["{SOURCE_ID}"] == @{first_substitution + index}' for index in range(count)
+    )
+    return f"({' || '.join(matches)})"
+
+
+def _whole_seconds(earliest: datetime, latest: datetime) -> List[str]:
+    """Widen a range to whole UTC seconds; servers may store dates at different precisions."""
+    lower = earliest.astimezone(timezone.utc).replace(microsecond=0)
+    upper = latest.astimezone(timezone.utc).replace(microsecond=0) + timedelta(seconds=1)
+    return [lower.isoformat(), upper.isoformat()]

@@ -211,12 +211,8 @@ class FilesClient:
                 return
             skip += PAGE_SIZE
 
-    def query_existing_ids(self, ids: Sequence[str]) -> Set[str]:
-        """Return which of the given file IDs exist on the server, in any workspace.
-
-        IDs are looked up in chunks of ``ID_QUERY_SIZE`` so each request stays bounded.
-        """
-        existing: Set[str] = set()
+    def query_files_by_ids(self, ids: Sequence[str]) -> Iterator[SourceFile]:
+        """Yield metadata for the requested file IDs, in bounded chunks."""
         for start in range(0, len(ids), ID_QUERY_SIZE):
             chunk = list(ids[start : start + ID_QUERY_SIZE])
             response = self._session.post(
@@ -227,8 +223,14 @@ class FilesClient:
             )
             response.raise_for_status()
             page = _FilePage.model_validate(response.json())
-            existing.update(file.id for file in page.available_files if file.id in chunk)
-        return existing
+            yield from (file for file in page.available_files if file.id in chunk)
+
+    def query_existing_ids(self, ids: Sequence[str]) -> Set[str]:
+        """Return which of the given file IDs exist on the server, in any workspace.
+
+        IDs are looked up in chunks of ``ID_QUERY_SIZE`` so each request stays bounded.
+        """
+        return {file.id for file in self.query_files_by_ids(ids)}
 
 
 def _content_length(response: requests.Response) -> Optional[int]:

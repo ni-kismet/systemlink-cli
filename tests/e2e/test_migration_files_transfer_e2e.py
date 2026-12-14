@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 from uuid import uuid4
 
-import click
 import pytest
 from prefect import flow
 from prefect.events.worker import EventsWorker
@@ -18,8 +17,8 @@ from prefect.settings import (
 )
 
 from slcli.migration.connection import MigrationConnection
-from slcli.migration.files.client import FileContent
-from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileTransfer
+from slcli.migration.files.client import FileContent, SourceFile
+from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
 from slcli.migration.files.transfer_task import transfer_files_task
 from slcli.migration.flows.service import migration_task_runner
 from slcli.migration.workspaces import MappedWorkspace, WorkspaceMapping
@@ -49,9 +48,9 @@ class FakeFiles:
             raise RuntimeError("download failed")
         yield FileContent(chunks=[file_id.encode()], length=len(file_id))
 
-    def query_existing_ids(self, ids: Sequence[str]) -> set[str]:
+    def query_files_by_ids(self, ids: Sequence[str]) -> list[SourceFile]:
         """No files have been uploaded before this transfer."""
-        return set()
+        return []
 
     def upload_file(
         self,
@@ -107,22 +106,16 @@ def _run_transfer(
             EventsWorker.drain_all()
 
 
-def test_task_raises_when_any_file_fails_so_resume_retries(
+def test_task_returns_failed_files_with_transferred_ones(
     task_files: FakeFiles, test_prefect_server: str, tmp_path: Path
 ) -> None:
-    """Failed files fail the task, which leaves its batch uncached for a resumed run."""
-    migration_id = uuid4().hex
-    with pytest.raises(click.ClickException, match="1 of 2 files failed") as raised:
-        _run_transfer(("bad", "good"), migration_id, test_prefect_server, tmp_path)
+    """A file that fails is recorded without stopping the rest of its batch."""
+    transfer = _run_transfer(("bad", "good"), uuid4().hex, test_prefect_server, tmp_path)
 
-    assert f"--migration-id {migration_id}" in raised.value.message
-    assert task_files.uploads == ["new-good"]
-
-
-def test_task_returns_transfer_when_every_file_succeeds(
-    task_files: FakeFiles, test_prefect_server: str, tmp_path: Path
-) -> None:
-    """A completed file batch returns its transfer result."""
-    transfer = _run_transfer(("good",), uuid4().hex, test_prefect_server, tmp_path)
-
-    assert transfer == FileTransfer(transferred=1)
+    assert (transfer, task_files.uploads) == (
+        FileTransfer(
+            transferred=1,
+            failures=(FileFailure(id="bad", workspace="Lab", error_type="RuntimeError"),),
+        ),
+        ["new-good"],
+    )
