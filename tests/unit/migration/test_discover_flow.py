@@ -1,13 +1,14 @@
-"""Tests for feed wiring in the discovery flow and plan orchestration."""
+"""Tests for discovery flow scheduling and plan orchestration."""
 
-from concurrent.futures import Future, ThreadPoolExecutor, TimeoutError as FuturesTimeoutError
 from contextlib import contextmanager
 from pathlib import Path
 from threading import Barrier, Lock
-from typing import Any, Callable, Dict, Generator, List, Optional
+from typing import Any, Dict, Generator, List, Optional
 
 import pytest
-from prefect.task_runners import ThreadPoolTaskRunner
+from prefect import task
+from prefect.settings import temporary_settings
+from prefect.testing.utilities import prefect_test_harness
 
 from slcli.migration import orchestration
 from slcli.migration.assets.models import AssetDiscovery
@@ -41,50 +42,38 @@ DISCOVERED = FeedDiscovery(
 PLANNED = plan_feeds(DISCOVERED)
 
 
-def test_discover_flow_plans_discovered_feeds(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def _patch_attributes(monkeypatch: pytest.MonkeyPatch, target: object, **attributes: Any) -> None:
+    """Patch several attributes on one module using pytest's fixture."""
+    for name, value in attributes.items():
+        monkeypatch.setattr(target, name, value)
+
+
+def _mock_discovery(monkeypatch: pytest.MonkeyPatch, **attributes: Any) -> None:
+    _patch_attributes(monkeypatch, discover, **attributes)
+
+
+def _mock_orchestration(monkeypatch: pytest.MonkeyPatch, **attributes: Any) -> None:
+    _patch_attributes(monkeypatch, orchestration, **attributes)
+
+
+def test_discover_flow_submits_discovery_tasks_concurrently(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
 ) -> None:
     """Resource discovery runs concurrently and the plans are returned."""
     calls: List[Any] = []
     calls_lock = Lock()
     discovery_barrier = Barrier(4)
-    monkeypatch.setattr(discover, "discover_workspaces_task", lambda *args: WORKSPACES)
 
     def check_permissions(_check: Any) -> None:
         assert capsys.readouterr().out == "Checking discovery permissions...\n"
 
-    monkeypatch.setattr(
-        discover, "report_missing_permissions_and_prompt_to_continue", check_permissions
+    _mock_discovery(
+        monkeypatch,
+        discover_workspaces_task=lambda *args: WORKSPACES,
+        report_missing_permissions_and_prompt_to_continue=check_permissions,
     )
-
-    class TaskState:
-        def __init__(self, future: Future[Any]) -> None:
-            self.future = future
-
-        def is_final(self) -> bool:
-            return self.future.done()
-
-    class TaskFuture:
-        def __init__(self, future: Future[Any]) -> None:
-            self.future = future
-            self.state = TaskState(future)
-
-        def wait(self, timeout: float) -> None:
-            try:
-                self.future.result(timeout=timeout)
-            except FuturesTimeoutError:
-                pass
-
-        def result(self) -> Any:
-            return self.future.result()
-
-    class SubmittedTask:
-        def __init__(self, function: Callable[..., Any], executor: ThreadPoolExecutor) -> None:
-            self.function = function
-            self.executor = executor
-
-        def submit(self, *args: Any) -> TaskFuture:
-            return TaskFuture(self.executor.submit(self.function, *args))
 
     def await_discovery_peers() -> None:
         discovery_barrier.wait(timeout=5)
@@ -93,55 +82,55 @@ def test_discover_flow_plans_discovered_feeds(
         with calls_lock:
             calls.append(call)
 
+    @task
     def discover_files(*args: Any) -> FileDiscovery:
         await_discovery_peers()
         record_call(("files", *args))
         return FileDiscovery()
 
+    @task
     def discover_test_monitor(*args: Any) -> TestMonitorDiscovery:
         await_discovery_peers()
         record_call(("test-monitor", *args))
         return TestMonitorDiscovery()
 
+    @task
     def discover_assets(*args: Any) -> AssetDiscovery:
         await_discovery_peers()
         record_call(("assets", *args))
         return AssetDiscovery()
 
+    @task
     def discover_feeds(*args: Any) -> FeedDiscovery:
         await_discovery_peers()
         record_call(("feeds", *args))
         return DISCOVERED
 
+    @task
     def plan_assets(*args: Any) -> AssetDiscovery:
         record_call(("plan-assets", *args))
         return AssetDiscovery()
 
+    @task
     def plan_feeds_task(*args: Any) -> FeedDiscovery:
         record_call(("plan-feeds", *args))
         return PLANNED
 
-    with ThreadPoolExecutor(max_workers=4) as executor:
-        assert isinstance(discover.discover_flow.task_runner, ThreadPoolTaskRunner)
-        assert discover.discover_flow.task_runner._max_workers >= 4
-        monkeypatch.setattr(
-            discover, "discover_files_task", SubmittedTask(discover_files, executor)
-        )
-        monkeypatch.setattr(
-            discover,
-            "discover_test_monitor_task",
-            SubmittedTask(discover_test_monitor, executor),
-        )
-        monkeypatch.setattr(
-            discover, "discover_assets_task", SubmittedTask(discover_assets, executor)
-        )
-        monkeypatch.setattr(
-            discover, "discover_feeds_task", SubmittedTask(discover_feeds, executor)
-        )
-        monkeypatch.setattr(discover, "plan_assets_task", SubmittedTask(plan_assets, executor))
-        monkeypatch.setattr(discover, "plan_feeds_task", SubmittedTask(plan_feeds_task, executor))
+    _mock_discovery(
+        monkeypatch,
+        discover_files_task=discover_files,
+        discover_test_monitor_task=discover_test_monitor,
+        discover_assets_task=discover_assets,
+        discover_feeds_task=discover_feeds,
+        plan_assets_task=plan_assets,
+        plan_feeds_task=plan_feeds_task,
+    )
 
-        result = discover.discover_flow.fn("m", "source", "destination", {"Lab": "Dest"})
+    with (
+        prefect_test_harness(),
+        temporary_settings(updates={"results.local_storage_path": str(tmp_path / "results")}),
+    ):
+        result = discover.discover_flow("m", "source", "destination", {"Lab": "Dest"})
 
     assert result.feeds == PLANNED
     assert {call[0] for call in calls} == {
@@ -198,10 +187,13 @@ def test_run_migration_saves_feed_plan_before_migrating(
         migrated.append(run.read_plan().discovery.feeds)
 
     migrated: List[FeedDiscovery] = []
-    monkeypatch.setattr(orchestration, "_run_settings", no_settings)
-    monkeypatch.setattr(orchestration, "discover_flow", discover_flow)
-    monkeypatch.setattr(orchestration, "migrate_flow", migrate_flow)
-    monkeypatch.setattr(orchestration, "_verify_migration_permissions", lambda *_args: None)
+    _mock_orchestration(
+        monkeypatch,
+        _run_settings=no_settings,
+        discover_flow=discover_flow,
+        migrate_flow=migrate_flow,
+        _verify_migration_permissions=lambda *_args: None,
+    )
 
     with caplog.at_level("INFO", logger="slcli.migration.orchestration"):
         orchestration.run_migration(run, "http://prefect")
