@@ -1,58 +1,43 @@
 """Tests for the Prefect tasks that migrate planned assets."""
 
-from pathlib import Path
 from typing import Iterable, List, Optional
 
 import pytest
 from prefect import flow
 
-from slcli.migration.annotations import INCOMPLETE, MIGRATION_ID, SOURCE_HOSTNAME, SOURCE_ID, STATUS
+from slcli.migration.annotations import (
+    COMPLETE,
+    INCOMPLETE,
+    MIGRATION_ID,
+    SOURCE_ID,
+    STATUS,
+)
 from slcli.migration.assets import migration_task
 from slcli.migration.assets.client import DestinationAsset
 from slcli.migration.assets.models import (
     AssetBatchFailure,
+    AssetBatchReconciliation,
     AssetDiscovery,
     AssetMigration,
-    AssetReconciliation,
     DiscoveredAsset,
-    OwnershipCheckpoint,
+    MigratedAsset,
 )
-from slcli.migration.assets.ownership import OwnershipLog
 from slcli.migration.connection import MigrationConnection
-from slcli.migration.workspaces import MappedWorkspace, WorkspaceMapping
 from tests.unit.migration.users_test_helpers import prefect_results as _prefect_results
 
 prefect_results = _prefect_results
 pytestmark = pytest.mark.usefixtures("prefect_results")
 
-MAPPING = WorkspaceMapping(
-    workspaces=(
-        MappedWorkspace(
-            source_name="Lab",
-            source_id="lab-id",
-            destination_name="Target",
-            destination_id="target-id",
-        ),
+
+def _migrated(source_id: str, serial_number: str, status: str) -> DestinationAsset:
+    return DestinationAsset(
+        id=f"d-{source_id}",
+        serial_number=serial_number,
+        properties={SOURCE_ID: source_id, MIGRATION_ID: "migration-1", STATUS: status},
     )
-)
-DESTINATION_ASSETS = [
-    DestinationAsset(
-        id="d2", serial_number="sn-2", model_name="M", vendor_name="V", workspace="other-id"
-    ),
-    DestinationAsset(
-        id="d3",
-        serial_number="sn-3",
-        model_name="M",
-        vendor_name="V",
-        workspace="target-id",
-        properties={
-            SOURCE_ID: "a3",
-            SOURCE_HOSTNAME: "source.example.com",
-            MIGRATION_ID: "migration-1",
-            STATUS: INCOMPLETE,
-        },
-    ),
-]
+
+
+DESTINATION_ASSETS = [_migrated("a2", "sn-2", COMPLETE), _migrated("a3", "sn-3", INCOMPLETE)]
 
 
 class _FakeDestination:
@@ -103,17 +88,14 @@ def _planned(asset_id: str, serial_number: str, **fields: object) -> DiscoveredA
 
 
 @flow
-def _migrate_assets(discovery: AssetDiscovery, ownership_directory: Path) -> AssetMigration:
-    return migration_task.migrate_assets_task(
-        "migration-1", "destination", MAPPING, discovery, 1, ownership_directory
-    )
+def _migrate_assets(discovery: AssetDiscovery) -> AssetMigration:
+    return migration_task.migrate_assets_task("migration-1", "destination", discovery, 1)
 
 
-def test_migration_reconciles_each_batch_against_the_destination(
-    destination: _FakeDestination, tmp_path: Path
+def test_migration_reconciles_each_batch_with_this_migrations_writes(
+    destination: _FakeDestination,
 ) -> None:
-    """Each batch is reconciled with this migration's checkpoints and source hostname."""
-    OwnershipLog(tmp_path, 0).record(OwnershipCheckpoint(source_id="a3", kind="create"))
+    """Each batch of included assets finds what this migration wrote for it."""
     discovery = AssetDiscovery(
         assets=(
             _planned("a1", "sn-1"),
@@ -123,43 +105,43 @@ def test_migration_reconciles_each_batch_against_the_destination(
         )
     )
 
-    migration = _migrate_assets(discovery, tmp_path)
+    migration = _migrate_assets(discovery)
 
     assert sorted(destination.queries) == [["sn-1"], ["sn-2"], ["sn-3"]]
-    assert sorted(migration.reconciliations, key=lambda r: r.source_id) == [
-        AssetReconciliation(source_id="a1", decision="create"),
-        AssetReconciliation(
-            source_id="a2",
-            decision="accepted-existing",
-            destination_id="d2",
-            expected_workspace="Target",
+    assert migration.batches == (
+        AssetBatchReconciliation(batch=0, to_migrate=("a1",)),
+        AssetBatchReconciliation(
+            batch=1, already_migrated=(MigratedAsset(source_id="a2", destination_id="d-a2"),)
         ),
-        AssetReconciliation(source_id="a3", decision="recreate", destination_id="d3"),
-    ]
+        AssetBatchReconciliation(
+            batch=2,
+            to_migrate=("a3",),
+            incomplete=(MigratedAsset(source_id="a3", destination_id="d-a3"),),
+        ),
+    )
 
 
-def test_migration_reuses_completed_batches(destination: _FakeDestination, tmp_path: Path) -> None:
+def test_migration_reuses_completed_batches(destination: _FakeDestination) -> None:
     """A resumed run reuses each completed batch without querying the destination."""
     discovery = AssetDiscovery(assets=(_planned("a1", "sn-1"), _planned("a2", "sn-2")))
-    first = _migrate_assets(discovery, tmp_path)
-    OwnershipLog(tmp_path, 0).record(OwnershipCheckpoint(source_id="a1", kind="create"))
+    first = _migrate_assets(discovery)
 
-    resumed = _migrate_assets(discovery, tmp_path)
+    resumed = _migrate_assets(discovery)
 
     assert resumed == first
     assert sorted(destination.queries) == [["sn-1"], ["sn-2"]]
 
 
 def test_migration_records_batches_that_fail_and_reconciles_the_rest(
-    destination: _FakeDestination, tmp_path: Path
+    destination: _FakeDestination,
 ) -> None:
     """A failed batch lists its assets and error type while other batches are reconciled."""
     destination.failing_serial_number = "sn-2"
     discovery = AssetDiscovery(assets=(_planned("a1", "sn-1"), _planned("a2", "sn-2")))
 
-    migration = _migrate_assets(discovery, tmp_path)
+    migration = _migrate_assets(discovery)
 
-    assert migration.reconciliations == (AssetReconciliation(source_id="a1", decision="create"),)
+    assert migration.batches == (AssetBatchReconciliation(batch=0, to_migrate=("a1",)),)
     assert migration.failures == (
         AssetBatchFailure(batch=1, source_ids=("a2",), error_type="RuntimeError"),
     )

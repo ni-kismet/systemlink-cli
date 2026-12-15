@@ -1,7 +1,6 @@
 """Apply a migration plan by synchronizing workspaces and migrating resources."""
 
 import logging
-from pathlib import Path
 from typing import Dict, Optional, TypeVar
 
 import click
@@ -78,7 +77,6 @@ def migrate_flow(
     result_batch_size: int,
     discovery: MigrationDiscovery,
     asset_batch_size: int,
-    asset_ownership_directory: Path,
 ) -> MigrationOutcome:
     """Apply previously discovered resources to the destination.
 
@@ -94,7 +92,6 @@ def migrate_flow(
         result_batch_size: Results, with their steps, per migration task.
         discovery: Completed discovery results, including the planned file IDs.
         asset_batch_size: Assets per reconciliation task.
-        asset_ownership_directory: Directory of the assets this run created or adopted.
     """
     raise_if_interrupted()
     click.echo("Creating missing destination workspaces...")
@@ -125,10 +122,8 @@ def migrate_flow(
     assets_future = migrate_assets_task.submit(
         migration_id,
         destination_profile,
-        mapping,
         discovery.assets,
         asset_batch_size,
-        asset_ownership_directory,
     )
     join("User", users_future)
     test_monitor_result = join("Test Monitor", test_monitor_future)

@@ -20,9 +20,10 @@ from slcli.migrate_click import register_migrate_command
 from slcli.migration import command, orchestration, trust
 from slcli.migration.assets.models import (
     AssetBatchFailure,
+    AssetBatchReconciliation,
     AssetDiscovery,
     AssetMigration,
-    AssetReconciliation,
+    MigratedAsset,
 )
 from slcli.migration.auth import report as authorization_report
 from slcli.migration.auth.requirements import (
@@ -1020,13 +1021,14 @@ def test_conflicts_alone_succeed(fake_discovery: FakeDiscovery) -> None:
     assert "Product conflicts: 1" in result.output
 
 
-def test_asset_conflicts_are_reported_without_failing(fake_discovery: FakeDiscovery) -> None:
-    """Asset conflicts appear in the reconciliation summary and do not fail the run."""
+def test_incomplete_assets_are_reported_without_failing(fake_discovery: FakeDiscovery) -> None:
+    """Assets left incomplete by an earlier attempt are reported and do not fail the run."""
     fake_discovery.assets = AssetMigration(
-        reconciliations=(
-            AssetReconciliation(source_id="a1", decision="create"),
-            AssetReconciliation(
-                source_id="a2", decision="conflict", reason="multiple destination assets match"
+        batches=(
+            AssetBatchReconciliation(
+                batch=0,
+                to_migrate=("a1", "a2"),
+                incomplete=(MigratedAsset(source_id="a2", destination_id="d2"),),
             ),
         )
     )
@@ -1034,8 +1036,8 @@ def test_asset_conflicts_are_reported_without_failing(fake_discovery: FakeDiscov
     result = _migrate("run", "--source-profile", "source", "--destination-profile", "destination")
 
     assert result.exit_code == 0, result.output
-    assert "  To create: 1" in result.output
-    assert "    a2: multiple destination assets match" in result.output
+    assert "  To migrate: 2" in result.output
+    assert "    a2: destination d2" in result.output
 
 
 def test_failed_asset_batches_exit_non_zero_after_summary(fake_discovery: FakeDiscovery) -> None:

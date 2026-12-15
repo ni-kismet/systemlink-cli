@@ -4,11 +4,12 @@ from datetime import datetime, timezone
 
 from slcli.migration.assets.models import (
     AssetBatchFailure,
+    AssetBatchReconciliation,
     AssetDiscovery,
     AssetLocation,
     AssetMigration,
-    AssetReconciliation,
     DiscoveredAsset,
+    MigratedAsset,
     UnmappedFileLink,
 )
 from slcli.migration.feeds.models import (
@@ -317,58 +318,44 @@ def test_asset_plan_lists_only_counts_for_clean_assets() -> None:
     )
 
 
-def test_asset_reconciliation_lists_conflicts_workspaces_and_failed_batches() -> None:
-    """Counts for every decision precede the details of each problem."""
+def test_asset_reconciliation_lists_incomplete_assets_and_failed_batches() -> None:
+    """Counts of what this migration already wrote precede the details of each problem."""
     migration = AssetMigration(
-        reconciliations=(
-            AssetReconciliation(source_id="a1", decision="create"),
-            AssetReconciliation(source_id="a2", decision="create"),
-            AssetReconciliation(source_id="a3", decision="skipped", destination_id="d3"),
-            AssetReconciliation(
-                source_id="a4",
-                decision="accepted-existing",
-                destination_id="d4",
-                expected_workspace="Target",
+        batches=(
+            AssetBatchReconciliation(
+                batch=0,
+                to_migrate=("a1", "a3"),
+                already_migrated=(MigratedAsset(source_id="a2", destination_id="d2"),),
+                incomplete=(MigratedAsset(source_id="a3", destination_id="d3"),),
             ),
-            AssetReconciliation(
-                source_id="a5", decision="conflict", reason="multiple destination assets match"
-            ),
+            AssetBatchReconciliation(batch=1, to_migrate=("a4",)),
         ),
         failures=(AssetBatchFailure(batch=2, source_ids=("a6", "a7"), error_type="HTTPError"),),
     )
 
     assert format_asset_reconciliation(migration) == (
         "Asset reconciliation:\n"
-        "  Assets are not created or changed yet; this shows how they reconcile with the "
-        "destination.\n"
-        "  To create: 2\n"
-        "  To recreate: 0\n"
-        "  To resume: 0\n"
-        "  Existing, to adopt: 1\n"
+        "  Assets are not created or changed yet; this shows what this migration already "
+        "wrote.\n"
         "  Already migrated: 1\n"
-        "  Conflicts: 1\n"
-        "    a5: multiple destination assets match\n"
-        "  Existing assets in another workspace: 1\n"
-        "    a4: expected workspace Target\n"
+        "  To migrate: 3\n"
+        "  Incomplete from an earlier attempt: 1\n"
+        "    a3: destination d3\n"
         "  Failed batches: 1\n"
         "    batch 2 (2 assets): HTTPError"
     )
 
 
-def test_asset_reconciliation_truncates_long_conflict_lists() -> None:
-    """Only the first conflicts are listed; the remainder points at the log."""
-    migration = AssetMigration(
-        reconciliations=tuple(
-            AssetReconciliation(source_id=f"a{i}", decision="conflict", reason="r")
-            for i in range(12)
-        )
-    )
+def test_asset_reconciliation_truncates_long_incomplete_lists() -> None:
+    """Only the first incomplete assets are listed; the remainder points at the log."""
+    incomplete = tuple(MigratedAsset(source_id=f"a{i}", destination_id=f"d{i}") for i in range(12))
+    migration = AssetMigration(batches=(AssetBatchReconciliation(batch=0, incomplete=incomplete),))
 
     summary = format_asset_reconciliation(migration)
 
-    assert "a9: r" in summary
-    assert "a10: r" not in summary
-    assert "+2 more conflicts (see log)" in summary
+    assert "a9: destination d9" in summary
+    assert "a10: destination d10" not in summary
+    assert "+2 more (see log)" in summary
 
 
 def test_asset_plan_truncates_long_warning_lists() -> None:

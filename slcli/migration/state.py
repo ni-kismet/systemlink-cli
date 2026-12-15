@@ -121,11 +121,6 @@ class MigrationRun:
         return self.plan_path.exists()
 
     @property
-    def asset_ownership_path(self) -> Path:
-        """Return the directory of the assets this run created or adopted."""
-        return self.directory / "asset-ownership"
-
-    @property
     def client_home(self) -> Path:
         """Return the Prefect home for the slcli process running the flow."""
         return self.directory / "prefect-client"

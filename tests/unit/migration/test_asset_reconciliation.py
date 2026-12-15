@@ -1,6 +1,6 @@
 """Tests for reconciling planned assets with existing destination assets."""
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 import pytest
 
@@ -14,12 +14,18 @@ from slcli.migration.annotations import (
 )
 from slcli.migration.assets.client import DestinationAsset
 from slcli.migration.assets.models import (
+    AssetBatchReconciliation,
     AssetReconciliation,
     DiscoveredAsset,
+    MigratedAsset,
     OwnershipCheckpoint,
     OwnershipKind,
 )
-from slcli.migration.assets.reconciliation import batch_assets, reconcile_assets
+from slcli.migration.assets.reconciliation import (
+    AssetReconciliationError,
+    reconcile_assets,
+    reconcile_batch,
+)
 
 MIGRATION = "migration-1"
 SOURCE_HOST = "sls"
@@ -273,15 +279,65 @@ def test_reconciliation_covers_only_included_assets() -> None:
     assert [reconciliation.source_id for reconciliation in reconciliations] == ["a1"]
 
 
-def test_batches_keep_included_assets_with_the_same_serial_number_together() -> None:
-    """Assets that could collide share a serial number, so they share a batch."""
-    assets = [
-        _planned(id="a1"),
-        _planned(id="a2", serial_number="sn-2"),
-        _planned(id="a3", serial_number=" sn-1 "),
-        _planned(id="a4", serial_number="sn-4", decision="exclude"),
-    ]
+class _Destination:
+    def __init__(self, *assets: DestinationAsset) -> None:
+        self._assets = assets
 
-    batches = batch_assets(assets, 2)
+    def query_by_serial_numbers(self, serial_numbers: Iterable[str]) -> List[DestinationAsset]:
+        serials = set(serial_numbers)
+        return [asset for asset in self._assets if asset.serial_number in serials]
 
-    assert [[asset.id for asset in batch] for batch in batches] == [["a1", "a3"], ["a2"]]
+
+def _reconcile_batch(*candidates: DestinationAsset) -> AssetBatchReconciliation:
+    return reconcile_batch(_Destination(*candidates), MIGRATION, 0, [_planned()])
+
+
+@pytest.mark.parametrize(
+    "properties",
+    [
+        {},
+        _annotations(COMPLETE, migration_id="migration-0"),
+        _annotations(COMPLETE, source_id="a2"),
+    ],
+)
+def test_batch_reconciliation_migrates_assets_this_migration_has_not_written(
+    properties: Dict[str, str],
+) -> None:
+    """Destination assets from other migrations, other source assets, or users are ignored."""
+    assert _reconcile_batch(_destination(properties)) == AssetBatchReconciliation(
+        batch=0, to_migrate=("a1",)
+    )
+
+
+def test_batch_reconciliation_skips_assets_this_migration_completed() -> None:
+    """A complete asset from this migration is already migrated."""
+    assert _reconcile_batch(_destination(_annotations(COMPLETE))) == AssetBatchReconciliation(
+        batch=0, already_migrated=(MigratedAsset(source_id="a1", destination_id="d1"),)
+    )
+
+
+def test_batch_reconciliation_migrates_assets_this_migration_left_incomplete_again() -> None:
+    """An incomplete asset from this migration is reported and still to migrate."""
+    assert _reconcile_batch(_destination(_annotations(INCOMPLETE))) == AssetBatchReconciliation(
+        batch=0,
+        to_migrate=("a1",),
+        incomplete=(MigratedAsset(source_id="a1", destination_id="d1"),),
+    )
+
+
+@pytest.mark.parametrize(
+    "candidates, reason",
+    [
+        (
+            [_destination(_annotations(COMPLETE)), _destination(_annotations(INCOMPLETE), id="d2")],
+            "multiple destination assets",
+        ),
+        ([_destination(_annotations("PENDING"))], "status 'PENDING'"),
+    ],
+)
+def test_batch_reconciliation_rejects_ambiguous_writes_by_this_migration(
+    candidates: List[DestinationAsset], reason: str
+) -> None:
+    """This migration's writes that cannot be classified fail the batch."""
+    with pytest.raises(AssetReconciliationError, match=f"asset a1: {reason}"):
+        _reconcile_batch(*candidates)

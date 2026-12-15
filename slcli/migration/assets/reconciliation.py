@@ -1,8 +1,20 @@
 """Decide how planned assets reconcile with existing destination assets."""
 
+import logging
 from collections import defaultdict
 from itertools import combinations
-from typing import Dict, Iterable, List, Mapping, Optional, Set, Tuple
+from typing import (
+    Dict,
+    Iterable,
+    List,
+    Mapping,
+    NoReturn,
+    Optional,
+    Protocol,
+    Sequence,
+    Set,
+    Tuple,
+)
 
 from slcli.migration.annotations import (
     COMPLETE,
@@ -14,12 +26,27 @@ from slcli.migration.annotations import (
 from slcli.migration.assets.client import DestinationAsset
 from slcli.migration.assets.identification import identify
 from slcli.migration.assets.models import (
+    AssetBatchReconciliation,
     AssetIdentification,
     AssetReconciliation,
     DiscoveredAsset,
+    MigratedAsset,
     OwnershipCheckpoint,
 )
-from slcli.migration.flows.batching import partition_by_weight
+
+_logger = logging.getLogger(__name__)
+
+
+class AssetReconciliationError(Exception):
+    """This migration's writes for a source asset are ambiguous, so it is left unchanged."""
+
+
+class DestinationAssetQuery(Protocol):
+    """Destination reads that find what this migration already wrote."""
+
+    def query_by_serial_numbers(self, serial_numbers: Iterable[str]) -> Iterable[DestinationAsset]:
+        """Return every destination asset with one of the given serial numbers."""
+        ...
 
 
 def _same_part(
@@ -50,21 +77,62 @@ def _same_asset(planned: AssetIdentification, existing: AssetIdentification) -> 
     )
 
 
-def batch_assets(assets: Iterable[DiscoveredAsset], size: int) -> List[List[DiscoveredAsset]]:
-    """Split included assets into stable batches that keep each serial number together.
+def reconcile_batch(
+    destination: DestinationAssetQuery,
+    migration_id: str,
+    batch: int,
+    assets: Sequence[DiscoveredAsset],
+) -> AssetBatchReconciliation:
+    """Find what this migration already wrote for one batch of planned assets.
 
-    Assets that Asset Service treats as the same asset share a serial number, so
-    keeping them in one batch lets :func:`reconcile_assets` report them as conflicts.
-    A serial number with more than ``size`` assets forms a batch of its own.
+    Assets written by other migrations or users are out of scope. Asset Service cannot
+    filter on migration annotations, so the batch's serial numbers are queried and the
+    annotations are checked here.
+
+    Raises:
+        AssetReconciliationError: If this migration wrote a source asset more than once,
+            or with a status other than complete or incomplete.
     """
-    by_serial: Dict[str, List[DiscoveredAsset]] = {}
+    source_ids = {asset.id for asset in assets}
+    written: Dict[str, DestinationAsset] = {}
+    for candidate in destination.query_by_serial_numbers(
+        identify(asset).serial_number for asset in assets
+    ):
+        properties = candidate.properties or {}
+        source_id = properties.get(SOURCE_ID)
+        if source_id not in source_ids or properties.get(MIGRATION_ID) != migration_id:
+            continue
+        if source_id in written:
+            _raise_conflict(source_id, "multiple destination assets")
+        written[source_id] = candidate
+    already_migrated: List[MigratedAsset] = []
+    incomplete: List[MigratedAsset] = []
     for asset in assets:
-        if asset.decision == "include":
-            by_serial.setdefault(identify(asset).serial_number, []).append(asset)
-    return [
-        [asset for group in batch for asset in group]
-        for batch in partition_by_weight(list(by_serial.values()), size, len)
-    ]
+        if asset.id not in written:
+            continue
+        found = written[asset.id]
+        status = (found.properties or {}).get(STATUS)
+        migrated = MigratedAsset(source_id=asset.id, destination_id=found.id)
+        if status == COMPLETE:
+            already_migrated.append(migrated)
+        elif status == INCOMPLETE:
+            incomplete.append(migrated)
+        else:
+            _raise_conflict(asset.id, f"status {status!r}")
+    completed = {migrated.source_id for migrated in already_migrated}
+    return AssetBatchReconciliation(
+        batch=batch,
+        to_migrate=tuple(asset.id for asset in assets if asset.id not in completed),
+        already_migrated=tuple(already_migrated),
+        incomplete=tuple(incomplete),
+    )
+
+
+def _raise_conflict(source_id: str, reason: str) -> NoReturn:
+    """Log a reconciliation conflict and stop without changing the asset."""
+    message = f"Cannot reconcile asset {source_id}: {reason}"
+    _logger.error(message)
+    raise AssetReconciliationError(message)
 
 
 def reconcile_assets(

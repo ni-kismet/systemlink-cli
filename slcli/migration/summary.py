@@ -1,13 +1,12 @@
 """Human-readable summaries of migration discovery, mapping, and outcomes."""
 
 from collections import Counter
-from typing import Dict, List, Optional, Sequence
+from typing import List, Optional, Sequence
 
 from slcli.migration.assets.models import (
     AssetDiscovery,
     AssetMigration,
     DiscoveredAsset,
-    ReconciliationDecision,
     UnmappedFileLinkCause,
 )
 from slcli.migration.feeds.models import FeedDiscovery, FeedWarning
@@ -21,14 +20,6 @@ MAX_LISTED_ITEMS = 10
 _UNMAPPED_FILE_CAUSES = {
     "workspace-not-selected": "workspace not selected",
     "source-file-missing": "missing or inaccessible on the source",
-}
-_RECONCILIATION_LABELS: Dict[ReconciliationDecision, str] = {
-    "create": "To create",
-    "recreate": "To recreate",
-    "resume-merge": "To resume",
-    "accepted-existing": "Existing, to adopt",
-    "skipped": "Already migrated",
-    "conflict": "Conflicts",
 }
 
 
@@ -197,17 +188,11 @@ def format_asset_plan(plan: AssetDiscovery) -> str:
 
 
 def format_asset_reconciliation(migration: AssetMigration) -> str:
-    """Return how planned assets reconcile with the destination, with the first problems."""
-    counts = Counter(reconciliation.decision for reconciliation in migration.reconciliations)
-    conflicts = [
-        f"{reconciliation.source_id}: {reconciliation.reason}"
-        for reconciliation in migration.reconciliations
-        if reconciliation.decision == "conflict"
-    ]
-    elsewhere = [
-        f"{reconciliation.source_id}: expected workspace {reconciliation.expected_workspace}"
-        for reconciliation in migration.reconciliations
-        if reconciliation.expected_workspace
+    """Return what this migration already wrote for the planned assets, and failed batches."""
+    incomplete = [
+        f"{migrated.source_id}: destination {migrated.destination_id}"
+        for batch in migration.batches
+        for migrated in batch.incomplete
     ]
     failures = [
         f"batch {failure.batch} ({len(failure.source_ids)} assets): {failure.error_type}"
@@ -216,15 +201,12 @@ def format_asset_reconciliation(migration: AssetMigration) -> str:
     return "\n".join(
         [
             "Asset reconciliation:",
-            "  Assets are not created or changed yet; this shows how they reconcile with the "
-            "destination.",
-            *(
-                f"  {label}: {counts[decision]}"
-                for decision, label in _RECONCILIATION_LABELS.items()
-            ),
-            *_limited(conflicts, "conflicts (see log)"),
-            f"  Existing assets in another workspace: {len(elsewhere)}",
-            *_limited(elsewhere, "(see log)"),
+            "  Assets are not created or changed yet; this shows what this migration already "
+            "wrote.",
+            f"  Already migrated: {sum(len(b.already_migrated) for b in migration.batches)}",
+            f"  To migrate: {sum(len(b.to_migrate) for b in migration.batches)}",
+            f"  Incomplete from an earlier attempt: {len(incomplete)}",
+            *_limited(incomplete, "(see log)"),
             f"  Failed batches: {len(failures)}",
             *_limited(failures, "failures (see log)"),
         ]

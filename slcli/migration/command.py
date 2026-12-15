@@ -353,20 +353,12 @@ def _apply(
             + len(outcome.files.failures)
             + sum(len(failure.source_ids) for failure in outcome.assets.failures)
         )
-        for reconciliation in outcome.assets.reconciliations:
-            if reconciliation.decision == "conflict":
+        for batch in outcome.assets.batches:
+            for migrated in batch.incomplete:
                 _logger.info(
-                    "Asset conflict: source=%s destination=%s reason=%s",
-                    reconciliation.source_id,
-                    reconciliation.destination_id,
-                    reconciliation.reason,
-                )
-            elif reconciliation.expected_workspace:
-                _logger.info(
-                    "Existing asset in another workspace: source=%s destination=%s expected=%s",
-                    reconciliation.source_id,
-                    reconciliation.destination_id,
-                    reconciliation.expected_workspace,
+                    "Asset incomplete from an earlier attempt: source=%s destination=%s",
+                    migrated.source_id,
+                    migrated.destination_id,
                 )
         for failure in outcome.assets.failures:
             _logger.info(

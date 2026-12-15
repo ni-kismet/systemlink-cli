@@ -1,6 +1,5 @@
 """Tests for user migration flow orchestration."""
 
-from pathlib import Path
 from types import SimpleNamespace
 from typing import List
 from unittest.mock import MagicMock
@@ -29,8 +28,6 @@ from tests.unit.migration.users_test_helpers import (
 )
 
 prefect_results = _prefect_results
-
-OWNERSHIP = Path("asset-ownership")
 
 
 def test_flow_reviews_users_after_workspace_synchronization(
@@ -95,9 +92,7 @@ def test_flow_reviews_users_after_workspace_synchronization(
     )
     monkeypatch.setattr("slcli.migration.flows.migrate.migrate_assets_task", _AssetTask())
 
-    outcome = migration_flow.fn(
-        "migration", "source", "destination", None, 10, 10, discovery, 10, OWNERSHIP
-    )
+    outcome = migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery, 10)
 
     assert events == ["workspaces", "review", "users", "files", "test monitor", "assets"]
     users_future.result.assert_called_once()
@@ -129,9 +124,7 @@ def test_flow_does_not_start_migrations_if_review_aborts(
     )
 
     with pytest.raises(click.Abort):
-        migration_flow.fn(
-            "migration", "source", "destination", None, 10, 10, discovery, 10, OWNERSHIP
-        )
+        migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery, 10)
 
     users.submit.assert_not_called()
     synchronize.assert_called_once()
@@ -180,9 +173,7 @@ def test_missing_selected_user_permission_stops_after_workspace_synchronization(
     )
 
     with pytest.raises(click.ClickException, match="required permissions are missing"):
-        migration_flow.fn(
-            "migration", "source", "destination", None, 10, 10, discovery, 10, OWNERSHIP
-        )
+        migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery, 10)
 
     synchronize.assert_called_once()
     users.submit.assert_not_called()
@@ -263,7 +254,7 @@ def test_resume_after_missing_user_permissions_reuses_workspaces_and_review(
     )
 
     def apply() -> None:
-        migration_flow("migration", "source", "destination", None, 10, 10, discovery, 10, OWNERSHIP)
+        migration_flow("migration", "source", "destination", None, 10, 10, discovery, 10)
 
     with pytest.raises(click.ClickException, match="required permissions are missing"):
         apply()
@@ -324,9 +315,7 @@ def test_flow_reports_first_failure_without_joining_later_migrations(
     )
 
     with pytest.raises(RuntimeError, match="users failed"):
-        migration_flow.fn(
-            "migration", "source", "destination", None, 10, 10, discovery, 10, OWNERSHIP
-        )
+        migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery, 10)
 
     files.result.assert_not_called()
     test_monitor.result.assert_not_called()
@@ -398,7 +387,6 @@ def test_flow_resume_after_resource_failure_keeps_user_review(
             10,
             discovery,
             10,
-            OWNERSHIP,
         )
 
     with pytest.raises(RuntimeError, match="resource failure"):
