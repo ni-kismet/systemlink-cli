@@ -25,6 +25,7 @@ from slcli.paths import get_state_dir
 STATE_DIR_ENV = "SLCLI_MIGRATION_STATE_DIR"
 DEFAULT_PRODUCT_BATCH_SIZE = 500
 DEFAULT_RESULT_BATCH_SIZE = 100
+DEFAULT_ASSET_BATCH_SIZE = 500
 
 
 class MigrationDiscovery(VersionedModel):
@@ -54,6 +55,15 @@ class MigrationPlan(VersionedModel):
         planned_ids = files.source_to_destination_id_map
         if planned_ids.keys() != {file.id for file in (*files.files, *files.previously_migrated)}:
             raise ValueError("The plan does not map every discovered file")
+        for asset in self.discovery.assets.assets:
+            if asset.decision is None:
+                raise ValueError(f"Asset {asset.id} is not planned")
+            if asset.decision == "include":
+                if asset.destination_workspace is None:
+                    raise ValueError(f"Asset {asset.id} has no destination workspace")
+                unmapped = {link.file_id for link in asset.unmapped_file_links}
+                if not set(asset.file_ids) - unmapped <= planned_ids.keys():
+                    raise ValueError(f"Asset {asset.id} links a file that is not in the plan")
         return self
 
 
@@ -79,6 +89,7 @@ class RunInputs(VersionedModel):
     product_batch_size: int = DEFAULT_PRODUCT_BATCH_SIZE
     result_batch_size: int = DEFAULT_RESULT_BATCH_SIZE
     """Batch sizes define task cache identity, so a run keeps them for its lifetime."""
+    asset_batch_size: int = DEFAULT_ASSET_BATCH_SIZE
     created_at: datetime
 
 

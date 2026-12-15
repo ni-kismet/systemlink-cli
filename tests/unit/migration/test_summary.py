@@ -3,9 +3,13 @@
 from datetime import datetime, timezone
 
 from slcli.migration.assets.models import (
+    AssetBatchFailure,
+    AssetBatchReconciliation,
     AssetDiscovery,
     AssetLocation,
+    AssetMigration,
     DiscoveredAsset,
+    MigratedAsset,
     UnmappedFileLink,
 )
 from slcli.migration.feeds.models import (
@@ -19,6 +23,7 @@ from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFail
 from slcli.migration.flows.migrate import format_file_transfer_summary
 from slcli.migration.summary import (
     format_asset_plan,
+    format_asset_reconciliation,
     format_feed_summary,
     format_migration_summary,
     format_summary,
@@ -311,6 +316,46 @@ def test_asset_plan_lists_only_counts_for_clean_assets() -> None:
         "  Assets without a destination system: 0\n"
         "  Unmapped file links: 0"
     )
+
+
+def test_asset_reconciliation_lists_incomplete_assets_and_failed_batches() -> None:
+    """Counts of what this migration already wrote precede the details of each problem."""
+    migration = AssetMigration(
+        batches=(
+            AssetBatchReconciliation(
+                batch=0,
+                to_migrate=("a1", "a3"),
+                already_migrated=(MigratedAsset(source_id="a2", destination_id="d2"),),
+                incomplete=(MigratedAsset(source_id="a3", destination_id="d3"),),
+            ),
+            AssetBatchReconciliation(batch=1, to_migrate=("a4",)),
+        ),
+        failures=(AssetBatchFailure(batch=2, source_ids=("a6", "a7"), error_type="HTTPError"),),
+    )
+
+    assert format_asset_reconciliation(migration) == (
+        "Asset reconciliation:\n"
+        "  Assets are not created or changed yet; this shows what this migration already "
+        "wrote.\n"
+        "  Already migrated: 1\n"
+        "  To migrate: 3\n"
+        "  Incomplete from an earlier attempt: 1\n"
+        "    a3: destination d3\n"
+        "  Failed batches: 1\n"
+        "    batch 2 (2 assets): HTTPError"
+    )
+
+
+def test_asset_reconciliation_truncates_long_incomplete_lists() -> None:
+    """Only the first incomplete assets are listed; the remainder points at the log."""
+    incomplete = tuple(MigratedAsset(source_id=f"a{i}", destination_id=f"d{i}") for i in range(12))
+    migration = AssetMigration(batches=(AssetBatchReconciliation(batch=0, incomplete=incomplete),))
+
+    summary = format_asset_reconciliation(migration)
+
+    assert "a9: destination d9" in summary
+    assert "a10: destination d10" not in summary
+    assert "+2 more (see log)" in summary
 
 
 def test_asset_plan_truncates_long_warning_lists() -> None:
