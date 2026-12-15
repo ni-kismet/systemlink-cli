@@ -2,8 +2,9 @@
 
 import hashlib
 import os
+import uuid
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 import pytest
 import requests
@@ -20,6 +21,7 @@ from slcli.migration.feeds.reconciliation import reconcile_feeds
 from slcli.ssl_trust import inject_os_trust
 from tests.e2e.migration_endpoints import DESTINATION_PROFILE_ENV, get_or_create_workspace
 from tests.e2e.workspaces import E2EWorkspace
+from tests.replay.server import Deck
 
 pytestmark = [pytest.mark.e2e_migration]
 
@@ -27,6 +29,17 @@ PACKAGES_DIR = Path(__file__).parent / "packages"
 MATCHING_PACKAGE = PACKAGES_DIR / "eula-ni-standard.nipkg"
 CONFLICT_PACKAGE = PACKAGES_DIR / "slcli-e2e-dummy_20.7.0.1-0+d1_all.ipk"
 DIFFERENT_PACKAGE = PACKAGES_DIR / "slcli-e2e-dummy-notices_20.7.0.1-0+d1_all.ipk"
+
+
+@pytest.fixture
+def unique_id(replay_decks: Dict[str, Deck]) -> str:
+    """Return a fresh feed-name identifier, or the recorded one on destination replay."""
+    destination_deck = replay_decks.get("destination")
+    return (
+        destination_deck.generated("feedUniqueId", lambda: uuid.uuid4().hex[:8])
+        if destination_deck
+        else uuid.uuid4().hex[:8]
+    )
 
 
 def _create_feed(
@@ -97,7 +110,7 @@ def _discovered_feed(
 
 
 def test_feed_reconciliation_matches_configuration_and_package_content(
-    e2e_unique_id: str,
+    unique_id: str,
 ) -> None:
     """Matching feeds are reused; configuration and content conflicts are preserved."""
     profile = os.getenv(DESTINATION_PROFILE_ENV)
@@ -107,7 +120,7 @@ def test_feed_reconciliation_matches_configuration_and_package_content(
     connection = resolve_migration_connection(profile)
     workspace_id = get_or_create_workspace(connection, E2EWorkspace.DESTINATION)
     names = {
-        kind: f"e2e-slcli-reconcile-{e2e_unique_id}-{kind}"
+        kind: f"e2e-slcli-reconcile-{unique_id}-{kind}"
         for kind in ("matching", "description", "content")
     }
 

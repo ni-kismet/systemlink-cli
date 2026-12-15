@@ -272,6 +272,7 @@ def test_reconcile_feed_treats_null_and_empty_descriptions_as_equal() -> None:
         (None, 10, "abc", 11, "content_conflict", PackageConflict.SIZE_MISMATCH),
         (None, None, "abc", None, "content_conflict", PackageConflict.UNVERIFIABLE),
         ("abc", None, None, None, "content_conflict", PackageConflict.UNVERIFIABLE),
+        ("abc", 10, None, 10, "content_conflict", PackageConflict.UNVERIFIABLE),
     ],
 )
 def test_reconcile_feed_compares_same_name_packages(

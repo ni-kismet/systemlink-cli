@@ -301,7 +301,7 @@ def _reconcile_package(
             conflict=PackageConflict.MD5_MISMATCH,
         )
 
-    if source.size_bytes is not None and destination.size is not None:
+    if not source.md5 and source.size_bytes is not None and destination.size is not None:
         if source.size_bytes == destination.size:
             return PackageReconciliation(
                 package_id=source.id,
