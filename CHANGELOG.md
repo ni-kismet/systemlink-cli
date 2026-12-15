@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.19.1 (2026-12-15)
+
+### Other Changes
+
+- Reconcile planned assets with the destination during migration apply and report the results. (asset-reconciliation-apply)
+
+
 ## v3.19.0 (2026-12-15)
 
 ### Features
