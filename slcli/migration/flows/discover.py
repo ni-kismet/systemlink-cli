@@ -15,7 +15,7 @@ from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.feeds.discovery_task import discover_feeds_task
 from slcli.migration.feeds.planning_task import plan_feeds_task
 from slcli.migration.files.discovery_task import discover_files_task
-from slcli.migration.interrupt import raise_if_interrupted
+from slcli.migration.interrupt import raise_if_interrupted, wait_for_task
 from slcli.migration.state import MigrationDiscovery
 from slcli.migration.testmonitor.discovery_task import discover_test_monitor_task
 from slcli.migration.workspace_task import discover_workspaces_task
@@ -112,10 +112,7 @@ def discover_flow(
 
 def _join(future: PrefectFuture[_T]) -> _T:
     """Wait for a task while keeping the flow responsive to cancellation."""
-    while True:
-        raise_if_interrupted()
-        if future.state.is_final():
-            result = future.result()
-            raise_if_interrupted()
-            return result
-        future.wait(timeout=0.1)
+    wait_for_task(future)
+    result = future.result()
+    raise_if_interrupted()
+    return result

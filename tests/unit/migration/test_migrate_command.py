@@ -95,38 +95,21 @@ def _named(names: Iterable[str]) -> List[Workspace]:
     return [Workspace(id=f"{name}-id", name=name) for name in names]
 
 
-def _stub_asset_and_feed_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
+def _stub_asset_and_feed_discovery(
+    monkeypatch: pytest.MonkeyPatch, submitted_task: Callable[[Callable[..., Any]], MagicMock]
+) -> None:
     monkeypatch.setattr(
-        discovery_flow, "discover_assets_task", _submitted_task(lambda *_args: AssetDiscovery())
+        discovery_flow, "discover_assets_task", submitted_task(lambda *_args: AssetDiscovery())
     )
     monkeypatch.setattr(
-        discovery_flow, "plan_assets_task", _submitted_task(lambda *_args: AssetDiscovery())
+        discovery_flow, "plan_assets_task", submitted_task(lambda *_args: AssetDiscovery())
     )
     monkeypatch.setattr(
-        discovery_flow, "discover_feeds_task", _submitted_task(lambda *_args: FeedDiscovery())
+        discovery_flow, "discover_feeds_task", submitted_task(lambda *_args: FeedDiscovery())
     )
     monkeypatch.setattr(
-        discovery_flow, "plan_feeds_task", _submitted_task(lambda *_args: FeedDiscovery())
+        discovery_flow, "plan_feeds_task", submitted_task(lambda *_args: FeedDiscovery())
     )
-
-
-class _CompletedFuture:
-    def __init__(self, value: Any) -> None:
-        self.value = value
-        self.state = self
-
-    def is_final(self) -> bool:
-        return True
-
-    def result(self) -> Any:
-        return self.value
-
-
-def _submitted_task(function: Callable[..., Any]) -> MagicMock:
-    """Wrap a synchronous fake as a completed Prefect task future."""
-    task = MagicMock()
-    task.submit.side_effect = lambda *args: _CompletedFuture(function(*args))
-    return task
 
 
 @dataclass
@@ -343,6 +326,7 @@ def test_missing_source_read_permission_stops_before_resource_discovery(
 
 def test_discovery_checks_permissions_after_workspaces_before_resources(
     monkeypatch: pytest.MonkeyPatch,
+    submitted_task: Callable[[Callable[..., Any]], MagicMock],
 ) -> None:
     events: List[str] = []
     workspaces = discover_workspaces(_named(["Lab"]), ["Lab"])
@@ -372,13 +356,13 @@ def test_discovery_checks_permissions_after_workspaces_before_resources(
         "resolve_migration_connection",
         lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
     )
-    monkeypatch.setattr(discovery_flow, "discover_files_task", _submitted_task(discover_files))
+    monkeypatch.setattr(discovery_flow, "discover_files_task", submitted_task(discover_files))
     monkeypatch.setattr(
         discovery_flow,
         "discover_test_monitor_task",
-        _submitted_task(discover_test_monitor),
+        submitted_task(discover_test_monitor),
     )
-    _stub_asset_and_feed_discovery(monkeypatch)
+    _stub_asset_and_feed_discovery(monkeypatch, submitted_task)
 
     discovery_flow.discover_flow.fn("migration", "source", "destination", {"Lab": "Lab"})
 
@@ -389,7 +373,10 @@ def test_discovery_checks_permissions_after_workspaces_before_resources(
 @pytest.mark.parametrize("stage", ["discovery", "plan", "user"])
 @pytest.mark.parametrize("failure", ["missing", "exception"])
 def test_preflight_continues_when_interactive_user_accepts(
-    monkeypatch: pytest.MonkeyPatch, stage: str, failure: str
+    monkeypatch: pytest.MonkeyPatch,
+    stage: str,
+    failure: str,
+    submitted_task: Callable[[Callable[..., Any]], MagicMock],
 ) -> None:
     report = MigrationPermissionReport(
         missing=(PermissionRequirement("source", "https://source", "Lab", "Lab-id", "file:Query"),)
@@ -410,11 +397,11 @@ def test_preflight_continues_when_interactive_user_accepts(
         monkeypatch.setattr(discovery_flow, "resolve_migration_connection", connection)
         monkeypatch.setattr(discovery_flow, "check_permissions_needed_for_discovery", check)
         monkeypatch.setattr(discovery_flow, "discover_workspaces_task", lambda *_args: workspaces)
-        files = _submitted_task(lambda *_args: FileDiscovery())
-        test_monitor = _submitted_task(lambda *_args: TestMonitorDiscovery())
+        files = submitted_task(lambda *_args: FileDiscovery())
+        test_monitor = submitted_task(lambda *_args: TestMonitorDiscovery())
         monkeypatch.setattr(discovery_flow, "discover_files_task", files)
         monkeypatch.setattr(discovery_flow, "discover_test_monitor_task", test_monitor)
-        _stub_asset_and_feed_discovery(monkeypatch)
+        _stub_asset_and_feed_discovery(monkeypatch, submitted_task)
         discovery_flow.discover_flow.fn("migration", "source", "destination", None)
         files.submit.assert_called_once()
         test_monitor.submit.assert_called_once()

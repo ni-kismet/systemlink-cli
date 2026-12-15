@@ -29,10 +29,22 @@ TOKEN_SERVICE_PATH = "/nitoken/v1"
 DEFAULT_SCOPES = ("openid", "profile", "email", "offline_access")
 PKCE_TIMEOUT_SECONDS = 300
 PKCE_CALLBACK_PORT = 9876
-_refresh_locks_guard = threading.Lock()
-_refresh_locks: "weakref.WeakValueDictionary[Tuple[str, str], LockType]" = (
+_refresh_token_locks_guard = threading.Lock()
+_refresh_token_locks: "weakref.WeakValueDictionary[Tuple[str, str], LockType]" = (
     weakref.WeakValueDictionary()
 )
+
+
+def _get_refresh_token_lock(credential_id: str, credential_store: str) -> LockType:
+    key = (credential_id, credential_store)
+    with _refresh_token_locks_guard:
+        lock = _refresh_token_locks.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _refresh_token_locks[key] = lock
+        return lock
+
+
 _SYSTEMLINK_LOGO_DATA = base64.b64encode(
     Path(__file__).with_name("systemlink-logo.svg").read_bytes()
 ).decode("ascii")
@@ -635,13 +647,7 @@ def resolve_pkce_token(profile: "Profile", emit_error: bool = True) -> PkceToken
     Raises:
         PkceError: Credentials cannot be read or no usable token can be resolved.
     """
-    key = (profile.credential_store, profile.credential_id)
-    with _refresh_locks_guard:
-        lock = _refresh_locks.get(key)
-        if lock is None:
-            lock = threading.Lock()
-            _refresh_locks[key] = lock
-    with lock:
+    with _get_refresh_token_lock(profile.credential_id, profile.credential_store):
         access_token = get_pkce_access_token(profile.credential_id, profile.credential_store)
         if access_token:
             return PkceTokenResolution(access_token, f"{profile.credential_store}:pkce")

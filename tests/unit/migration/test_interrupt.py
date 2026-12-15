@@ -3,7 +3,7 @@
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from unittest.mock import MagicMock
 
 import click
@@ -123,7 +123,7 @@ def test_join_observes_cancellation_without_reading_task_result(
     future = MagicMock()
     future.state.is_final.return_value = False
     checkpoint = MagicMock(side_effect=[None, interrupt.MigrationInterruptedError()])
-    monkeypatch.setattr("slcli.migration.flows.migrate.raise_if_interrupted", checkpoint)
+    monkeypatch.setattr(interrupt, "raise_if_interrupted", checkpoint)
 
     with pytest.raises(interrupt.MigrationInterruptedError):
         join("Test Monitor", future)
@@ -148,6 +148,7 @@ def test_join_preserves_task_failure() -> None:
 def test_discovery_does_not_plan_after_interrupt_during_result_loading(
     monkeypatch: pytest.MonkeyPatch,
     interrupted_resource: str,
+    submitted_task: Callable[[Callable[..., Any]], MagicMock],
 ) -> None:
     """Cancellation while loading discovery results prevents dependent planning."""
     event = threading.Event()
@@ -159,21 +160,15 @@ def test_discovery_does_not_plan_after_interrupt_during_result_loading(
         event.set()
         return discovered_assets if interrupted_resource == "assets" else discovered_feeds
 
-    def completed_task(value: object) -> MagicMock:
-        task = MagicMock()
-        task.submit.return_value.state.is_final.return_value = True
-        task.submit.return_value.result.return_value = value
-        return task
-
-    files = completed_task(FileDiscovery())
-    test_monitor = completed_task(TestMonitorDiscovery())
-    assets = completed_task(discovered_assets)
-    feeds = completed_task(discovered_feeds)
+    files = submitted_task(lambda *_args: FileDiscovery())
+    test_monitor = submitted_task(lambda *_args: TestMonitorDiscovery())
+    assets = submitted_task(lambda *_args: discovered_assets)
+    feeds = submitted_task(lambda *_args: discovered_feeds)
     (
         assets if interrupted_resource == "assets" else feeds
     ).submit.return_value.result.side_effect = load_result
-    asset_plan = completed_task(discovered_assets)
-    feed_plan = completed_task(discovered_feeds)
+    asset_plan = submitted_task(lambda *_args: discovered_assets)
+    feed_plan = submitted_task(lambda *_args: discovered_feeds)
     monkeypatch.setattr(discover, "discover_workspaces_task", lambda *_args: DiscoveredWorkspaces())
     monkeypatch.setattr(
         discover, "report_missing_permissions_and_prompt_to_continue", lambda _: None

@@ -42,18 +42,10 @@ DISCOVERED = FeedDiscovery(
 PLANNED = plan_feeds(DISCOVERED)
 
 
-def _patch_attributes(monkeypatch: pytest.MonkeyPatch, target: object, **attributes: Any) -> None:
+def _mock_functions(monkeypatch: pytest.MonkeyPatch, target: object, **attributes: Any) -> None:
     """Patch several attributes on one module using pytest's fixture."""
     for name, value in attributes.items():
         monkeypatch.setattr(target, name, value)
-
-
-def _mock_discovery(monkeypatch: pytest.MonkeyPatch, **attributes: Any) -> None:
-    _patch_attributes(monkeypatch, discover, **attributes)
-
-
-def _mock_orchestration(monkeypatch: pytest.MonkeyPatch, **attributes: Any) -> None:
-    _patch_attributes(monkeypatch, orchestration, **attributes)
 
 
 def test_discover_flow_submits_discovery_tasks_concurrently(
@@ -69,8 +61,9 @@ def test_discover_flow_submits_discovery_tasks_concurrently(
     def check_permissions(_check: Any) -> None:
         assert capsys.readouterr().out == "Checking discovery permissions...\n"
 
-    _mock_discovery(
+    _mock_functions(
         monkeypatch,
+        discover,
         discover_workspaces_task=lambda *args: WORKSPACES,
         report_missing_permissions_and_prompt_to_continue=check_permissions,
     )
@@ -116,8 +109,9 @@ def test_discover_flow_submits_discovery_tasks_concurrently(
         record_call(("plan-feeds", *args))
         return PLANNED
 
-    _mock_discovery(
+    _mock_functions(
         monkeypatch,
+        discover,
         discover_files_task=discover_files,
         discover_test_monitor_task=discover_test_monitor,
         discover_assets_task=discover_assets,
@@ -187,8 +181,9 @@ def test_run_migration_saves_feed_plan_before_migrating(
         migrated.append(run.read_plan().discovery.feeds)
 
     migrated: List[FeedDiscovery] = []
-    _mock_orchestration(
+    _mock_functions(
         monkeypatch,
+        orchestration,
         _run_settings=no_settings,
         discover_flow=discover_flow,
         migrate_flow=migrate_flow,
