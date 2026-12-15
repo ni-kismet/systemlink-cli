@@ -163,12 +163,20 @@ def format_asset_plan(plan: AssetDiscovery) -> str:
         for asset in included
         for link in asset.unmapped_file_links
     ]
+    adopted = [asset for asset in included if asset.existing_destination_id]
+    elsewhere = [
+        f"{_asset_label(asset)}: mapped to {asset.destination_workspace}"
+        for asset in adopted
+        if asset.existing_in_other_workspace
+    ]
     lines = [
         "Asset plan:",
         "  Assets are not migrated yet; this shows how they will be migrated.",
         f"  Included: {len(included)}",
+        f"    Existing destination assets to adopt: {len(adopted)}",
         f"  Excluded: {len(excluded)}",
         *_limited(excluded),
+        f"  Previously migrated: {len(plan.previously_migrated)}",
         f"  Outside selected workspaces: {plan.out_of_scope_count}",
         f"  Assets without a destination system: {len(missing_systems)}",
         *_limited(missing_systems),
@@ -184,6 +192,11 @@ def format_asset_plan(plan: AssetDiscovery) -> str:
             "  These assets will be migrated without their unmapped file links. To keep a link, "
             "select its file's workspace or fix the link on the source, then create a new plan."
         )
+    lines.extend(
+        [f"  Existing assets to adopt in another workspace: {len(elsewhere)}", *_limited(elsewhere)]
+    )
+    if elsewhere:
+        lines.append("  These assets will stay in their current destination workspace.")
     return "\n".join(lines)
 
 

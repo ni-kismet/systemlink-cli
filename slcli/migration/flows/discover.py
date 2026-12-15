@@ -105,6 +105,7 @@ def discover_flow(
         destination_profile,
         discovered_assets,
         destination_names(workspaces, workspace_mappings),
+        destination_workspace_ids,
         files.source_to_destination_id_map,
     )
     raise_if_interrupted()

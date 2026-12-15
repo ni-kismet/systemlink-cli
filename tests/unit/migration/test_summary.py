@@ -271,6 +271,9 @@ def test_asset_plan_lists_exclusions_and_warnings_with_guidance() -> None:
                     UnmappedFileLink(file_id="f1", cause="workspace-not-selected"),
                     UnmappedFileLink(file_id="f2", cause="source-file-missing"),
                 ),
+                destination_workspace="Target",
+                existing_destination_id="d1",
+                existing_in_other_workspace=True,
             ),
             DiscoveredAsset(
                 id="a2",
@@ -279,6 +282,7 @@ def test_asset_plan_lists_exclusions_and_warnings_with_guidance() -> None:
                 exclusion_reason="no destination workspace mapping",
             ),
         ),
+        previously_migrated=(DiscoveredAsset(id="a3", workspace="Lab", decision="include"),),
         out_of_scope_count=3,
     )
 
@@ -286,8 +290,10 @@ def test_asset_plan_lists_exclusions_and_warnings_with_guidance() -> None:
         "Asset plan:\n"
         "  Assets are not migrated yet; this shows how they will be migrated.\n"
         "  Included: 1\n"
+        "    Existing destination assets to adopt: 1\n"
         "  Excluded: 1\n"
         "    a2: no destination workspace mapping\n"
+        "  Previously migrated: 1\n"
         "  Outside selected workspaces: 3\n"
         "  Assets without a destination system: 1\n"
         "    DAQ (a1): minion minion-1\n"
@@ -297,7 +303,10 @@ def test_asset_plan_lists_exclusions_and_warnings_with_guidance() -> None:
         "    DAQ (a1): file f1 (workspace not selected)\n"
         "    DAQ (a1): file f2 (missing or inaccessible on the source)\n"
         "  These assets will be migrated without their unmapped file links. To keep a link, "
-        "select its file's workspace or fix the link on the source, then create a new plan."
+        "select its file's workspace or fix the link on the source, then create a new plan.\n"
+        "  Existing assets to adopt in another workspace: 1\n"
+        "    DAQ (a1): mapped to Target\n"
+        "  These assets will stay in their current destination workspace."
     )
 
 
@@ -311,10 +320,13 @@ def test_asset_plan_lists_only_counts_for_clean_assets() -> None:
         "Asset plan:\n"
         "  Assets are not migrated yet; this shows how they will be migrated.\n"
         "  Included: 1\n"
+        "    Existing destination assets to adopt: 0\n"
         "  Excluded: 0\n"
+        "  Previously migrated: 0\n"
         "  Outside selected workspaces: 0\n"
         "  Assets without a destination system: 0\n"
-        "  Unmapped file links: 0"
+        "  Unmapped file links: 0\n"
+        "  Existing assets to adopt in another workspace: 0"
     )
 
 
