@@ -61,13 +61,6 @@ def test_discover_flow_submits_discovery_tasks_concurrently(
     def check_permissions(_check: Any) -> None:
         assert capsys.readouterr().out == "Checking discovery permissions...\n"
 
-    _mock_functions(
-        monkeypatch,
-        discover,
-        discover_workspaces_task=lambda *args: WORKSPACES,
-        report_missing_permissions_and_prompt_to_continue=check_permissions,
-    )
-
     def await_discovery_peers() -> None:
         discovery_barrier.wait(timeout=5)
 
@@ -105,19 +98,21 @@ def test_discover_flow_submits_discovery_tasks_concurrently(
         return AssetDiscovery()
 
     @task
-    def plan_feeds_task(*args: Any) -> FeedDiscovery:
+    def plan_feeds(*args: Any) -> FeedDiscovery:
         record_call(("plan-feeds", *args))
         return PLANNED
 
     _mock_functions(
         monkeypatch,
         discover,
+        discover_workspaces_task=lambda *args: WORKSPACES,
+        report_missing_permissions_and_prompt_to_continue=check_permissions,
         discover_files_task=discover_files,
         discover_test_monitor_task=discover_test_monitor,
         discover_assets_task=discover_assets,
         discover_feeds_task=discover_feeds,
         plan_assets_task=plan_assets,
-        plan_feeds_task=plan_feeds_task,
+        plan_feeds_task=plan_feeds,
     )
 
     with (

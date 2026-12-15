@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple
 from unittest.mock import MagicMock
 
 import click
@@ -60,6 +60,7 @@ from slcli.migration.workspace_task import synchronize_workspaces_task
 from slcli.migration.workspaces import discover_workspaces, synchronize_workspaces
 from slcli.utils import ExitCodes
 from tests.migration_servers import SERVERS
+from tests.unit.migration.flow_test_helpers import submitted_task
 
 TEST_MONITOR_DISCOVERY = TestMonitorDiscovery(
     products=(DiscoveredProduct(id="p", workspace="Lab"),),
@@ -95,9 +96,7 @@ def _named(names: Iterable[str]) -> List[Workspace]:
     return [Workspace(id=f"{name}-id", name=name) for name in names]
 
 
-def _stub_asset_and_feed_discovery(
-    monkeypatch: pytest.MonkeyPatch, submitted_task: Callable[[Callable[..., Any]], MagicMock]
-) -> None:
+def _stub_asset_and_feed_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         discovery_flow, "discover_assets_task", submitted_task(lambda *_args: AssetDiscovery())
     )
@@ -326,7 +325,6 @@ def test_missing_source_read_permission_stops_before_resource_discovery(
 
 def test_discovery_checks_permissions_after_workspaces_before_resources(
     monkeypatch: pytest.MonkeyPatch,
-    submitted_task: Callable[[Callable[..., Any]], MagicMock],
 ) -> None:
     events: List[str] = []
     workspaces = discover_workspaces(_named(["Lab"]), ["Lab"])
@@ -362,7 +360,7 @@ def test_discovery_checks_permissions_after_workspaces_before_resources(
         "discover_test_monitor_task",
         submitted_task(discover_test_monitor),
     )
-    _stub_asset_and_feed_discovery(monkeypatch, submitted_task)
+    _stub_asset_and_feed_discovery(monkeypatch)
 
     discovery_flow.discover_flow.fn("migration", "source", "destination", {"Lab": "Lab"})
 
@@ -376,7 +374,6 @@ def test_preflight_continues_when_interactive_user_accepts(
     monkeypatch: pytest.MonkeyPatch,
     stage: str,
     failure: str,
-    submitted_task: Callable[[Callable[..., Any]], MagicMock],
 ) -> None:
     report = MigrationPermissionReport(
         missing=(PermissionRequirement("source", "https://source", "Lab", "Lab-id", "file:Query"),)
@@ -401,7 +398,7 @@ def test_preflight_continues_when_interactive_user_accepts(
         test_monitor = submitted_task(lambda *_args: TestMonitorDiscovery())
         monkeypatch.setattr(discovery_flow, "discover_files_task", files)
         monkeypatch.setattr(discovery_flow, "discover_test_monitor_task", test_monitor)
-        _stub_asset_and_feed_discovery(monkeypatch, submitted_task)
+        _stub_asset_and_feed_discovery(monkeypatch)
         discovery_flow.discover_flow.fn("migration", "source", "destination", None)
         files.submit.assert_called_once()
         test_monitor.submit.assert_called_once()

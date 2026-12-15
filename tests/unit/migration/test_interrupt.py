@@ -3,7 +3,7 @@
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from unittest.mock import MagicMock
 
 import click
@@ -20,6 +20,7 @@ from slcli.migration.state import MigrationDiscovery, MigrationPlan, create_migr
 from slcli.migration.testmonitor.models import TestMonitorDiscovery
 from slcli.migration.trust import ServerEvidence
 from slcli.migration.workspaces import DiscoveredWorkspaces
+from tests.unit.migration.flow_test_helpers import submitted_task
 
 
 def test_worker_thread_rejects_migration_before_starting_work(tmp_path: Path) -> None:
@@ -148,7 +149,6 @@ def test_join_preserves_task_failure() -> None:
 def test_discovery_does_not_plan_after_interrupt_during_result_loading(
     monkeypatch: pytest.MonkeyPatch,
     interrupted_resource: str,
-    submitted_task: Callable[[Callable[..., Any]], MagicMock],
 ) -> None:
     """Cancellation while loading discovery results prevents dependent planning."""
     event = threading.Event()
