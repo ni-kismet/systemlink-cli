@@ -1,7 +1,7 @@
 """Tests for the Prefect tasks that migrate planned assets."""
 
 from pathlib import Path
-from typing import Iterable, List
+from typing import Iterable, List, Optional
 
 import pytest
 from prefect import flow
@@ -15,13 +15,15 @@ from slcli.migration.assets.models import (
     AssetMigration,
     AssetReconciliation,
     DiscoveredAsset,
+    OwnershipCheckpoint,
 )
-from slcli.migration.assets.ownership import OwnershipCheckpoint, OwnershipLog
+from slcli.migration.assets.ownership import OwnershipLog
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.workspaces import MappedWorkspace, WorkspaceMapping
 from tests.unit.migration.users_test_helpers import prefect_results as _prefect_results
 
 prefect_results = _prefect_results
+pytestmark = pytest.mark.usefixtures("prefect_results")
 
 MAPPING = WorkspaceMapping(
     workspaces=(
@@ -53,16 +55,36 @@ DESTINATION_ASSETS = [
 ]
 
 
-class _FakeAssetClient:
-    queries: List[List[str]] = []
+class _FakeDestination:
+    """Destination assets found by serial number, recording each query."""
 
-    def __init__(self, connection: MigrationConnection) -> None:
-        assert connection.profile_name == "destination"
+    def __init__(self) -> None:
+        self.queries: List[List[str]] = []
+        self.failing_serial_number: Optional[str] = None
 
     def query_by_serial_numbers(self, serial_numbers: Iterable[str]) -> List[DestinationAsset]:
         serials = sorted(serial_numbers)
         self.queries.append(serials)
+        if self.failing_serial_number in serials:
+            raise RuntimeError("query failed")
         return [asset for asset in DESTINATION_ASSETS if asset.serial_number in serials]
+
+
+@pytest.fixture
+def destination(monkeypatch: pytest.MonkeyPatch) -> _FakeDestination:
+    fake = _FakeDestination()
+
+    def client(connection: MigrationConnection) -> _FakeDestination:
+        assert connection.profile_name == "destination"
+        return fake
+
+    monkeypatch.setattr(
+        migration_task,
+        "resolve_migration_connection",
+        lambda profile: MigrationConnection(profile, f"https://{profile}.example.com", {}),
+    )
+    monkeypatch.setattr(migration_task, "AssetClient", client)
+    return fake
 
 
 def _planned(asset_id: str, serial_number: str, **fields: object) -> DiscoveredAsset:
@@ -88,16 +110,9 @@ def _migrate_assets(discovery: AssetDiscovery, ownership_directory: Path) -> Ass
 
 
 def test_migration_reconciles_each_batch_against_the_destination(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, prefect_results: None
+    destination: _FakeDestination, tmp_path: Path
 ) -> None:
     """Each batch is reconciled with this migration's checkpoints and source hostname."""
-    monkeypatch.setattr(
-        migration_task,
-        "resolve_migration_connection",
-        lambda profile: MigrationConnection(profile, f"https://{profile}.example.com", {}),
-    )
-    monkeypatch.setattr(migration_task, "AssetClient", _FakeAssetClient)
-    _FakeAssetClient.queries = []
     OwnershipLog(tmp_path, 0).record(OwnershipCheckpoint(source_id="a3", kind="create"))
     discovery = AssetDiscovery(
         assets=(
@@ -110,7 +125,7 @@ def test_migration_reconciles_each_batch_against_the_destination(
 
     migration = _migrate_assets(discovery, tmp_path)
 
-    assert sorted(_FakeAssetClient.queries) == [["sn-1"], ["sn-2"], ["sn-3"]]
+    assert sorted(destination.queries) == [["sn-1"], ["sn-2"], ["sn-3"]]
     assert sorted(migration.reconciliations, key=lambda r: r.source_id) == [
         AssetReconciliation(source_id="a1", decision="create"),
         AssetReconciliation(
@@ -123,17 +138,8 @@ def test_migration_reconciles_each_batch_against_the_destination(
     ]
 
 
-def test_migration_reuses_completed_batches(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, prefect_results: None
-) -> None:
+def test_migration_reuses_completed_batches(destination: _FakeDestination, tmp_path: Path) -> None:
     """A resumed run reuses each completed batch without querying the destination."""
-    monkeypatch.setattr(
-        migration_task,
-        "resolve_migration_connection",
-        lambda profile: MigrationConnection(profile, f"https://{profile}.example.com", {}),
-    )
-    monkeypatch.setattr(migration_task, "AssetClient", _FakeAssetClient)
-    _FakeAssetClient.queries = []
     discovery = AssetDiscovery(assets=(_planned("a1", "sn-1"), _planned("a2", "sn-2")))
     first = _migrate_assets(discovery, tmp_path)
     OwnershipLog(tmp_path, 0).record(OwnershipCheckpoint(source_id="a1", kind="create"))
@@ -141,26 +147,14 @@ def test_migration_reuses_completed_batches(
     resumed = _migrate_assets(discovery, tmp_path)
 
     assert resumed == first
-    assert sorted(_FakeAssetClient.queries) == [["sn-1"], ["sn-2"]]
-
-
-class _FailingAssetClient(_FakeAssetClient):
-    def query_by_serial_numbers(self, serial_numbers: Iterable[str]) -> List[DestinationAsset]:
-        if "sn-2" in serial_numbers:
-            raise RuntimeError("query failed")
-        return super().query_by_serial_numbers(serial_numbers)
+    assert sorted(destination.queries) == [["sn-1"], ["sn-2"]]
 
 
 def test_migration_records_batches_that_fail_and_reconciles_the_rest(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, prefect_results: None
+    destination: _FakeDestination, tmp_path: Path
 ) -> None:
     """A failed batch lists its assets and error type while other batches are reconciled."""
-    monkeypatch.setattr(
-        migration_task,
-        "resolve_migration_connection",
-        lambda profile: MigrationConnection(profile, f"https://{profile}.example.com", {}),
-    )
-    monkeypatch.setattr(migration_task, "AssetClient", _FailingAssetClient)
+    destination.failing_serial_number = "sn-2"
     discovery = AssetDiscovery(assets=(_planned("a1", "sn-1"), _planned("a2", "sn-2")))
 
     migration = _migrate_assets(discovery, tmp_path)
