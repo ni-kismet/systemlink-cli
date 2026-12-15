@@ -1,26 +1,4 @@
 exchanges:
-- request: GET /niauth/v1/auth
-  note: Sanitized source profile response reused from test_migration_testmonitor_e2e.yaml.
-  response:
-    status: 200
-    contentType: application/json
-    body:
-      policies:
-      - statements:
-        - actions: ['*']
-          resource: ['*']
-          workspace: '*'
-- request: GET /niauth/v1/auth
-  note: Sanitized source profile response reused from test_migration_testmonitor_e2e.yaml.
-  response:
-    status: 200
-    contentType: application/json
-    body:
-      policies:
-      - statements:
-        - actions: ['*']
-          resource: ['*']
-          workspace: '*'
 - request: GET /niuser/v1/workspaces?name=e2e-slcli-migration-source
   response:
     status: 200
@@ -30,7 +8,7 @@ exchanges:
       workspaces:
       - default: false
         enabled: true
-        id: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
         name: e2e-slcli-migration-source
 - request: GET /niuser/v1/workspaces?name=e2e-slcli-migration-source-other
   response:
@@ -41,7 +19,7 @@ exchanges:
       workspaces:
       - default: false
         enabled: true
-        id: 218aac13-a1ba-493f-aa47-82be4522de07
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
         name: e2e-slcli-migration-source-other
 - request: GET /niuser/v1/workspaces?name=e2e-slcli-migration-disabled-source
   response:
@@ -52,7 +30,7 @@ exchanges:
       workspaces:
       - default: false
         enabled: false
-        id: 9d6f2367-decf-4ac3-8025-ba335a29ff32
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
         name: e2e-slcli-migration-disabled-source
 - request: POST /nitestmonitor/v2/query-products
   body:
@@ -71,7 +49,7 @@ exchanges:
     filter: properties["slcli.e2e.owner"] == @0 && workspace == @1
     substitutions:
     - migration-e2e-discovery
-    - 2cbf3420-7454-4158-82fd-ea9690c094e1
+    - 3aeed209-8f57-446c-9fb6-1b2b66866ca3
     take: 1000
     descending: false
   response:
@@ -85,7 +63,7 @@ exchanges:
     filter: properties["slcli.e2e.owner"] == @0 && workspace == @1
     substitutions:
     - migration-e2e-discovery
-    - 218aac13-a1ba-493f-aa47-82be4522de07
+    - 72e26583-0b36-4f77-99fb-50a6df279dda
     take: 1000
     descending: false
   response:
@@ -98,7 +76,7 @@ exchanges:
   body:
     filter: workspace == @0
     substitutions:
-    - 2cbf3420-7454-4158-82fd-ea9690c094e1
+    - 3aeed209-8f57-446c-9fb6-1b2b66866ca3
     take: 1000
     descending: false
   response:
@@ -111,7 +89,7 @@ exchanges:
   body:
     filter: workspace == @0
     substitutions:
-    - 218aac13-a1ba-493f-aa47-82be4522de07
+    - 72e26583-0b36-4f77-99fb-50a6df279dda
     take: 1000
     descending: false
   response:
@@ -125,17 +103,17 @@ exchanges:
     products:
     - name: migration-e2e-states
       partNumber: migration-e2e-states
-      workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+      workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       properties:
         slcli.e2e.owner: migration-e2e-discovery
     - name: migration-e2e-spanning
       partNumber: migration-e2e-spanning
-      workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+      workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       properties:
         slcli.e2e.owner: migration-e2e-discovery
     - name: migration-e2e-orphan
       partNumber: migration-e2e-orphan
-      workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+      workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       properties:
         slcli.e2e.owner: migration-e2e-discovery
   response:
@@ -143,29 +121,29 @@ exchanges:
     contentType: application/json
     body:
       products:
-      - id: ca4b1536-a45f-4569-bf81-a633876f26bc
+      - id: 66c6d7db-5ad9-4a26-ab19-d2b04dbd322e
         partNumber: migration-e2e-states
         name: migration-e2e-states
         family: null
-        updatedAt: '2026-12-09T00:46:35.9540477Z'
+        updatedAt: '2026-12-15T19:19:41.9878439Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-discovery
         fileIds: []
-      - id: 15ad94ce-c664-487e-bd37-0d38590aa025
+      - id: cd2cb406-60d1-4dbf-aade-5e10dc5269f1
         partNumber: migration-e2e-spanning
         name: migration-e2e-spanning
         family: null
-        updatedAt: '2026-12-09T00:46:35.9540477Z'
+        updatedAt: '2026-12-15T19:19:41.9878439Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-discovery
         fileIds: []
-      - id: d3d273a5-f2ff-40ad-8cb4-8fb45d58dc4c
+      - id: 8c842a67-ae68-47e2-a515-5b327639b70c
         partNumber: migration-e2e-orphan
         name: migration-e2e-orphan
         family: null
-        updatedAt: '2026-12-09T00:46:35.9540477Z'
+        updatedAt: '2026-12-15T19:19:41.9878439Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-discovery
@@ -178,7 +156,7 @@ exchanges:
       status:
         statusType: DONE
         statusName: Done
-      workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+      workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       properties:
         slcli.e2e.owner: migration-e2e-discovery
     - programName: migration-e2e-states PASSED
@@ -186,7 +164,7 @@ exchanges:
       status:
         statusType: PASSED
         statusName: Passed
-      workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+      workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       properties:
         slcli.e2e.owner: migration-e2e-discovery
     - programName: migration-e2e-states FAILED
@@ -194,7 +172,7 @@ exchanges:
       status:
         statusType: FAILED
         statusName: Failed
-      workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+      workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       properties:
         slcli.e2e.owner: migration-e2e-discovery
     - programName: migration-e2e-states SKIPPED
@@ -202,7 +180,7 @@ exchanges:
       status:
         statusType: SKIPPED
         statusName: Skipped
-      workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+      workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       properties:
         slcli.e2e.owner: migration-e2e-discovery
     - programName: migration-e2e-states TERMINATED
@@ -210,7 +188,7 @@ exchanges:
       status:
         statusType: TERMINATED
         statusName: Terminated
-      workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+      workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       properties:
         slcli.e2e.owner: migration-e2e-discovery
     - programName: migration-e2e-states ERRORED
@@ -218,7 +196,7 @@ exchanges:
       status:
         statusType: ERRORED
         statusName: Errored
-      workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+      workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       properties:
         slcli.e2e.owner: migration-e2e-discovery
     - programName: migration-e2e-states TIMEDOUT
@@ -226,7 +204,7 @@ exchanges:
       status:
         statusType: TIMEDOUT
         statusName: Timedout
-      workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+      workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       properties:
         slcli.e2e.owner: migration-e2e-discovery
     - programName: migration-e2e-states RUNNING
@@ -234,7 +212,7 @@ exchanges:
       status:
         statusType: RUNNING
         statusName: Running
-      workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+      workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       properties:
         slcli.e2e.owner: migration-e2e-discovery
     - programName: migration-e2e-states CUSTOM
@@ -242,7 +220,7 @@ exchanges:
       status:
         statusType: CUSTOM
         statusName: Custom
-      workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+      workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       properties:
         slcli.e2e.owner: migration-e2e-discovery
   response:
@@ -253,10 +231,10 @@ exchanges:
       - status:
           statusType: DONE
           statusName: Done
-        startedAt: '2026-12-09T00:46:40.8680433Z'
-        updatedAt: '2026-12-09T00:46:41.4450424Z'
+        startedAt: '2026-12-15T19:19:42.2558274Z'
+        updatedAt: '2026-12-15T19:19:42.2988301Z'
         programName: migration-e2e-states DONE
-        id: d73cb6ed-9fb3-4ddf-b3a5-511bc0ba6d88
+        id: 3e6dfa34-a4da-4c53-bbc0-1b5e20b07597
         systemId: null
         hostName: null
         operator: null
@@ -279,14 +257,14 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-09T00:46:40.8880424Z'
-        updatedAt: '2026-12-09T00:46:42.5740475Z'
+        startedAt: '2026-12-15T19:19:42.2568486Z'
+        updatedAt: '2026-12-15T19:19:42.3438585Z'
         programName: migration-e2e-states PASSED
-        id: 793218d6-71e4-4a6e-a09f-569d6edf5386
+        id: 3dd7f020-c1e8-423c-ae24-80245b636493
         systemId: null
         hostName: null
         operator: null
@@ -309,14 +287,14 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - status:
           statusType: FAILED
           statusName: Failed
-        startedAt: '2026-12-09T00:46:40.8880424Z'
-        updatedAt: '2026-12-09T00:46:42.5750417Z'
+        startedAt: '2026-12-15T19:19:42.2568486Z'
+        updatedAt: '2026-12-15T19:19:42.3438585Z'
         programName: migration-e2e-states FAILED
-        id: ec4e67c5-ff80-40c2-9971-94d4db708091
+        id: aae1281d-b193-4571-9515-77c401f12b0b
         systemId: null
         hostName: null
         operator: null
@@ -339,14 +317,14 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - status:
           statusType: SKIPPED
           statusName: Skipped
-        startedAt: '2026-12-09T00:46:40.8880424Z'
-        updatedAt: '2026-12-09T00:46:42.5760417Z'
+        startedAt: '2026-12-15T19:19:42.2568486Z'
+        updatedAt: '2026-12-15T19:19:42.3438585Z'
         programName: migration-e2e-states SKIPPED
-        id: 75d1573f-954e-4968-9a0b-f36224faca62
+        id: 2c13073f-b781-4363-9708-6a020c1e3edb
         systemId: null
         hostName: null
         operator: null
@@ -369,14 +347,14 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - status:
           statusType: TERMINATED
           statusName: Terminated
-        startedAt: '2026-12-09T00:46:40.8880424Z'
-        updatedAt: '2026-12-09T00:46:42.5900425Z'
+        startedAt: '2026-12-15T19:19:42.2568486Z'
+        updatedAt: '2026-12-15T19:19:42.3438585Z'
         programName: migration-e2e-states TERMINATED
-        id: 41c6dcb7-dc95-4ebd-a8fe-2e4380accbc5
+        id: c48098c6-b1c5-4a56-9a41-d13125f936f2
         systemId: null
         hostName: null
         operator: null
@@ -399,14 +377,14 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - status:
           statusType: ERRORED
           statusName: Errored
-        startedAt: '2026-12-09T00:46:40.8880424Z'
-        updatedAt: '2026-12-09T00:46:42.5910423Z'
+        startedAt: '2026-12-15T19:19:42.2568486Z'
+        updatedAt: '2026-12-15T19:19:42.3438585Z'
         programName: migration-e2e-states ERRORED
-        id: 8de7bda8-ac3e-413d-b4f2-e0296f9f15ba
+        id: 9e15ccb2-5fa1-4f8a-ba1c-486fe733f4d6
         systemId: null
         hostName: null
         operator: null
@@ -429,14 +407,14 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - status:
           statusType: TIMED_OUT
           statusName: Timedout
-        startedAt: '2026-12-09T00:46:40.8880424Z'
-        updatedAt: '2026-12-09T00:46:42.592042Z'
+        startedAt: '2026-12-15T19:19:42.2568486Z'
+        updatedAt: '2026-12-15T19:19:42.3438585Z'
         programName: migration-e2e-states TIMEDOUT
-        id: bac2c1f4-0ff6-4c9b-aa7a-d2a3f50db947
+        id: a621ed8a-f003-4726-b2b0-3b8a555078d9
         systemId: null
         hostName: null
         operator: null
@@ -459,14 +437,14 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - status:
           statusType: RUNNING
           statusName: Running
-        startedAt: '2026-12-09T00:46:40.8880424Z'
-        updatedAt: '2026-12-09T00:46:42.593043Z'
+        startedAt: '2026-12-15T19:19:42.2568486Z'
+        updatedAt: '2026-12-15T19:19:42.3438585Z'
         programName: migration-e2e-states RUNNING
-        id: a92b6a2b-4bb9-42e3-97d4-3b901d700622
+        id: f95ffc8e-0e05-45c2-b906-63dacacf0465
         systemId: null
         hostName: null
         operator: null
@@ -489,14 +467,14 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - status:
           statusType: CUSTOM
           statusName: Custom
-        startedAt: '2026-12-09T00:46:40.8880424Z'
-        updatedAt: '2026-12-09T00:46:42.593043Z'
+        startedAt: '2026-12-15T19:19:42.2568486Z'
+        updatedAt: '2026-12-15T19:19:42.3438585Z'
         programName: migration-e2e-states CUSTOM
-        id: f32750c6-60fe-4ded-be8d-c45bc4a8a07c
+        id: a3eb2e54-5c97-4014-a3c9-14784f598fff
         systemId: null
         hostName: null
         operator: null
@@ -519,7 +497,7 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
 - request: POST /nitestmonitor/v2/results
   body:
     results:
@@ -528,7 +506,7 @@ exchanges:
       status:
         statusType: PASSED
         statusName: Passed
-      workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+      workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       properties:
         slcli.e2e.owner: migration-e2e-discovery
   response:
@@ -539,10 +517,10 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-09T00:46:45.4230422Z'
-        updatedAt: '2026-12-09T00:46:45.4250419Z'
+        startedAt: '2026-12-15T19:19:42.4888465Z'
+        updatedAt: '2026-12-15T19:19:42.4908517Z'
         programName: migration-e2e-spanning PASSED
-        id: 45c7ff65-de63-44ce-a1e6-6949aac3430f
+        id: 872876b7-abb6-4db5-949f-3635b76a482a
         systemId: null
         hostName: null
         operator: null
@@ -565,7 +543,7 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
 - request: POST /nitestmonitor/v2/results
   body:
     results:
@@ -574,7 +552,7 @@ exchanges:
       status:
         statusType: FAILED
         statusName: Failed
-      workspace: 218aac13-a1ba-493f-aa47-82be4522de07
+      workspace: 72e26583-0b36-4f77-99fb-50a6df279dda
       properties:
         slcli.e2e.owner: migration-e2e-discovery
   response:
@@ -585,10 +563,10 @@ exchanges:
       - status:
           statusType: FAILED
           statusName: Failed
-        startedAt: '2026-12-09T00:46:45.605042Z'
-        updatedAt: '2026-12-09T00:46:45.627043Z'
+        startedAt: '2026-12-15T19:19:42.5108554Z'
+        updatedAt: '2026-12-15T19:19:42.5128219Z'
         programName: migration-e2e-spanning FAILED
-        id: a46a2bb9-3c1b-43da-9ab8-fa5f393d0d3c
+        id: 6b72b1ad-c40a-4551-a9b3-1fa4bd3d427f
         systemId: null
         hostName: null
         operator: null
@@ -611,7 +589,7 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 218aac13-a1ba-493f-aa47-82be4522de07
+        workspace: 72e26583-0b36-4f77-99fb-50a6df279dda
 - request: GET /niuser/v1/workspaces?take=100&skip=0
   response:
     status: 200
@@ -621,25 +599,87 @@ exchanges:
       workspaces:
       - default: true
         enabled: true
-        id: 83453433-fa08-424c-bac8-fce11946476d
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
         name: Default
       - default: false
         enabled: true
-        id: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
         name: e2e-slcli-migration-source
       - default: false
         enabled: true
-        id: 218aac13-a1ba-493f-aa47-82be4522de07
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
         name: e2e-slcli-migration-source-other
       - default: false
         enabled: false
-        id: 9d6f2367-decf-4ac3-8025-ba335a29ff32
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
         name: e2e-slcli-migration-disabled-source
       - default: false
         enabled: true
-        id: 15b5af89-fbdb-4547-a623-a6173cac181c
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
         name: e2e-slcli-migration-files-source
-- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=2cbf3420-7454-4158-82fd-ea9690c094e1
+- request: GET /niauth/v1/auth
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      org:
+        id: 8ef9d741-74fe-4dc6-b343-0c4ba4c5807f
+        name: SystemLink Server
+        ownerId: 9875d36a-5fac-4422-b333-023a6a2beddc
+      policies:
+      - statements:
+        - actions:
+          - '*'
+          resource:
+          - '*'
+          workspace: '*'
+      properties: null
+      user:
+        acceptedToS: true
+        created: '2026-09-02T20:37:19.115Z'
+        email: '-'
+        entitlements:
+          entitled: 'no'
+          entitlements: []
+          evaluation:
+            expiresOn: null
+            used: false
+          expiresOn: null
+        firstName: Admin
+        id: 9875d36a-5fac-4422-b333-023a6a2beddc
+        keywords: []
+        lastName: User
+        login: admin
+        niuaId: admin
+        orgId: 8ef9d741-74fe-4dc6-b343-0c4ba4c5807f
+        phone: null
+        policies:
+        - add94bfd-0c0f-4ffe-a959-c6848c32956b
+        properties: {}
+        status: active
+        updated: '2026-12-07T23:07:19.312Z'
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=3aeed209-8f57-446c-9fb6-1b2b66866ca3
   body: {}
   response:
     status: 200
@@ -658,7 +698,7 @@ exchanges:
           href: /nifile/v1/service-groups/Default/delete-files
       availableFiles: []
       totalCount: 0
-- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=218aac13-a1ba-493f-aa47-82be4522de07
+- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=72e26583-0b36-4f77-99fb-50a6df279dda
   body: {}
   response:
     status: 200
@@ -681,7 +721,7 @@ exchanges:
   body:
     filter: workspace == @0
     substitutions:
-    - 2cbf3420-7454-4158-82fd-ea9690c094e1
+    - 3aeed209-8f57-446c-9fb6-1b2b66866ca3
     take: 1000
     descending: false
   response:
@@ -689,73 +729,13 @@ exchanges:
     contentType: application/json
     body:
       results:
-      - status:
-          statusType: TERMINATED
-          statusName: Terminated
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.590042Z'
-        programName: migration-e2e-states TERMINATED
-        id: 41c6dcb7-dc95-4ebd-a8fe-2e4380accbc5
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: PASSED
-          statusName: Passed
-        startedAt: '2026-12-09T00:46:45.423042Z'
-        updatedAt: '2026-12-09T00:46:45.425041Z'
-        programName: migration-e2e-spanning PASSED
-        id: 45c7ff65-de63-44ce-a1e6-6949aac3430f
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-spanning
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
       - status:
           statusType: SKIPPED
           statusName: Skipped
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.576041Z'
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
         programName: migration-e2e-states SKIPPED
-        id: 75d1573f-954e-4968-9a0b-f36224faca62
+        id: 2c13073f-b781-4363-9708-6a020c1e3edb
         systemId: null
         hostName: null
         operator: null
@@ -778,14 +758,14 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.574047Z'
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
         programName: migration-e2e-states PASSED
-        id: 793218d6-71e4-4a6e-a09f-569d6edf5386
+        id: 3dd7f020-c1e8-423c-ae24-80245b636493
         systemId: null
         hostName: null
         operator: null
@@ -808,104 +788,14 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: ERRORED
-          statusName: Errored
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.591042Z'
-        programName: migration-e2e-states ERRORED
-        id: 8de7bda8-ac3e-413d-b4f2-e0296f9f15ba
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: RUNNING
-          statusName: Running
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.593043Z'
-        programName: migration-e2e-states RUNNING
-        id: a92b6a2b-4bb9-42e3-97d4-3b901d700622
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: TIMED_OUT
-          statusName: Timedout
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.592042Z'
-        programName: migration-e2e-states TIMEDOUT
-        id: bac2c1f4-0ff6-4c9b-aa7a-d2a3f50db947
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - status:
           statusType: DONE
           statusName: Done
-        startedAt: '2026-12-09T00:46:40.868043Z'
-        updatedAt: '2026-12-09T00:46:41.445042Z'
+        startedAt: '2026-12-15T19:19:42.255827Z'
+        updatedAt: '2026-12-15T19:19:42.29883Z'
         programName: migration-e2e-states DONE
-        id: d73cb6ed-9fb3-4ddf-b3a5-511bc0ba6d88
+        id: 3e6dfa34-a4da-4c53-bbc0-1b5e20b07597
         systemId: null
         hostName: null
         operator: null
@@ -928,87 +818,14 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - status:
-          statusType: FAILED
-          statusName: Failed
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.575041Z'
-        programName: migration-e2e-states FAILED
-        id: ec4e67c5-ff80-40c2-9971-94d4db708091
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: CUSTOM
-          statusName: Custom
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.593043Z'
-        programName: migration-e2e-states CUSTOM
-        id: f32750c6-60fe-4ded-be8d-c45bc4a8a07c
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      continuationToken: ZjMyNzUwYzYtNjBmZS00ZGVkLWJlOGQtYzQ1YmM0YThhMDdj
-- request: POST /nitestmonitor/v2/query-results
-  body:
-    filter: workspace == @0
-    substitutions:
-    - 218aac13-a1ba-493f-aa47-82be4522de07
-    take: 1000
-    descending: false
-  response:
-    status: 200
-    contentType: application/json
-    body:
-      results:
-      - status:
-          statusType: FAILED
-          statusName: Failed
-        startedAt: '2026-12-09T00:46:45.605042Z'
-        updatedAt: '2026-12-09T00:46:45.627043Z'
-        programName: migration-e2e-spanning FAILED
-        id: a46a2bb9-3c1b-43da-9ab8-fa5f393d0d3c
+          statusType: PASSED
+          statusName: Passed
+        startedAt: '2026-12-15T19:19:42.488846Z'
+        updatedAt: '2026-12-15T19:19:42.490851Z'
+        programName: migration-e2e-spanning PASSED
+        id: 872876b7-abb6-4db5-949f-3635b76a482a
         systemId: null
         hostName: null
         operator: null
@@ -1031,8 +848,231 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 218aac13-a1ba-493f-aa47-82be4522de07
-      continuationToken: YTQ2YTJiYjktM2MxYi00M2RhLTlhYjgtZmE1ZjM5M2QwZDNj
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: ERRORED
+          statusName: Errored
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states ERRORED
+        id: 9e15ccb2-5fa1-4f8a-ba1c-486fe733f4d6
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: CUSTOM
+          statusName: Custom
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states CUSTOM
+        id: a3eb2e54-5c97-4014-a3c9-14784f598fff
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: TIMED_OUT
+          statusName: Timedout
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states TIMEDOUT
+        id: a621ed8a-f003-4726-b2b0-3b8a555078d9
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: FAILED
+          statusName: Failed
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states FAILED
+        id: aae1281d-b193-4571-9515-77c401f12b0b
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: TERMINATED
+          statusName: Terminated
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states TERMINATED
+        id: c48098c6-b1c5-4a56-9a41-d13125f936f2
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: RUNNING
+          statusName: Running
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states RUNNING
+        id: f95ffc8e-0e05-45c2-b906-63dacacf0465
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      continuationToken: Zjk1ZmZjOGUtMGUwNS00NWMyLWI5MDYtNjNkYWNhY2YwNDY1
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    filter: workspace == @0
+    substitutions:
+    - 72e26583-0b36-4f77-99fb-50a6df279dda
+    take: 1000
+    descending: false
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results:
+      - status:
+          statusType: FAILED
+          statusName: Failed
+        startedAt: '2026-12-15T19:19:42.510855Z'
+        updatedAt: '2026-12-15T19:19:42.512821Z'
+        programName: migration-e2e-spanning FAILED
+        id: 6b72b1ad-c40a-4551-a9b3-1fa4bd3d427f
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-spanning
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 72e26583-0b36-4f77-99fb-50a6df279dda
+      continuationToken: NmI3MmIxYWQtYzQwYS00NTUxLWE5YjMtMWZhNGJkM2Q0Mjdm
 - request: POST /nitestmonitor/v2/query-products
   body:
     take: 1000
@@ -1042,34 +1082,42 @@ exchanges:
     contentType: application/json
     body:
       products:
-      - id: 15ad94ce-c664-487e-bd37-0d38590aa025
-        partNumber: migration-e2e-spanning
-        name: migration-e2e-spanning
+      - id: 438e63bd-682f-4d0e-8224-397ea46a5372
+        partNumber: probe
+        name: null
         family: null
-        updatedAt: '2026-12-09T00:46:35.954047Z'
+        updatedAt: '2026-10-28T20:01:54.195931Z'
         keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
+        properties: {}
         fileIds: []
-      - id: ca4b1536-a45f-4569-bf81-a633876f26bc
+      - id: 66c6d7db-5ad9-4a26-ab19-d2b04dbd322e
         partNumber: migration-e2e-states
         name: migration-e2e-states
         family: null
-        updatedAt: '2026-12-09T00:46:35.954047Z'
+        updatedAt: '2026-12-15T19:19:41.987843Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-discovery
         fileIds: []
-      - id: d3d273a5-f2ff-40ad-8cb4-8fb45d58dc4c
+      - id: 8c842a67-ae68-47e2-a515-5b327639b70c
         partNumber: migration-e2e-orphan
         name: migration-e2e-orphan
         family: null
-        updatedAt: '2026-12-09T00:46:35.954047Z'
+        updatedAt: '2026-12-15T19:19:41.987843Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-discovery
         fileIds: []
-      continuationToken: ZDNkMjczYTUtZjJmZi00MGFkLThjYjQtOGZiNDVkNThkYzRj
+      - id: cd2cb406-60d1-4dbf-aade-5e10dc5269f1
+        partNumber: migration-e2e-spanning
+        name: migration-e2e-spanning
+        family: null
+        updatedAt: '2026-12-15T19:19:41.987843Z'
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+      continuationToken: Y2QyY2I0MDYtNjBkMS00ZGJmLWFhZGUtNWUxMGRjNTI2OWYx
 - request: POST /niapm/v1/query-assets
   body:
     skip: 0
@@ -1079,8 +1127,43 @@ exchanges:
     status: 200
     contentType: application/json; charset=utf-8
     body:
-      assets: []
-      totalCount: 0
+      assets:
+      - modelName: Virtual Machine
+        modelNumber: 0
+        serialNumber: 9044-8930-5670-1006-2434-9954-92
+        vendorName: Microsoft Corporation
+        vendorNumber: 0
+        busType: BUILT_IN_SYSTEM
+        name: WinDev2407Eval
+        assetType: SYSTEM
+        discoveryType: AUTOMATIC
+        firmwareVersion: Hyper-V UEFI Release v4.1
+        hardwareVersion: Hyper-V UEFI Release v4.1
+        visaResourceName: ''
+        temperatureSensors: []
+        supportsSelfCalibration: false
+        supportsExternalCalibration: false
+        isNIAsset: false
+        id: 4efb9e10-437d-4d8a-ba4d-a27d85509ac2
+        location:
+          minionId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+          parent: ''
+          resourceUri: system
+          slotNumber: -1
+          systemName: WinDev2407Eval
+          state:
+            assetPresence: PRESENT
+            systemConnection: DISCONNECTED
+        calibrationStatus: OK
+        isSystemController: true
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        properties: {}
+        keywords: []
+        lastUpdatedTimestamp: '2026-09-04T21:24:14.780Z'
+        fileIds: []
+        supportsSelfTest: false
+        supportsReset: false
+      totalCount: 1
 - request: POST /nisysmgmt/v1/query-systems
   body:
     skip: 0
@@ -1090,44 +1173,31 @@ exchanges:
     status: 200
     contentType: application/json; charset=utf-8
     body:
-      count: 0
-      data: []
+      count: 1
+      data:
+      - id: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
 - request: GET /nirepo/v1/feeds?omitPackageReferences=true
   response:
     status: 200
     contentType: application/json; charset=utf-8
     body:
       feeds:
-      - id: 6afe3e981301180055661766
-        feedName: Linux_
-        name: Linux_
-        directoryUri: /nirepo/v1/files/feeds/134cf11d-6441-46cf-a1f7-2e5a00ea2413
-        description: ''
+      - id: 6b0eea7ac95a486199820ece
+        feedName: e2e-slcli-migration-feeds
+        name: e2e-slcli-migration-feeds
+        directoryUri: /nirepo/v1/files/feeds/dfbab249-2ff7-44ef-aa78-c838ccdcce4b
         platform: ni-linux-rt
-        workspace: 83453433-fa08-424c-bac8-fce11946476d
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
         packageSources: []
-        lastUpdated: '2026-11-25T20:09:43.97Z'
+        lastUpdated: '2026-12-01T15:40:42.874Z'
         ready: true
-      - id: 6aff5498b633e0c491401716
-        feedName: My LabVIEW feed
-        name: My LabVIEW feed
-        directoryUri: /nirepo/v1/files/feeds/8b482c93-b731-4e1d-886c-f688b924959f
-        description: Feed containing all the necessary packages for configuring LabVIEW 2015
-        platform: windows
-        workspace: 83453433-fa08-424c-bac8-fce11946476d
-        packageSources: []
-        lastUpdated: '2026-11-19T23:58:44.291Z'
-        ready: true
-      - id: 6afe35881301180055661762
-        feedName: The_E2E_testing_framework_validates_that_CLI_commands_work_correctly_against_non-mocked_SystemLink_services
-        name: The_E2E_testing_framework_validates_that_CLI_commands_work_correctly_against_non-mocked_SystemLink_services
-        directoryUri: /nirepo/v1/files/feeds/c6962d83-fc43-464b-9faf-6979a10d1384
-        description: ''
-        platform: windows
-        workspace: 83453433-fa08-424c-bac8-fce11946476d
-        packageSources: []
-        lastUpdated: '2026-11-18T23:32:24.824Z'
-        ready: true
+- request: GET /nirepo/v1/feeds/6b0eea7ac95a486199820ece/packages?omitFeedReferences=true
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      packages: []
 - request: GET /niuser/v1/workspaces?take=100&skip=0
   response:
     status: 200
@@ -1137,25 +1207,87 @@ exchanges:
       workspaces:
       - default: true
         enabled: true
-        id: 83453433-fa08-424c-bac8-fce11946476d
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
         name: Default
       - default: false
         enabled: true
-        id: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
         name: e2e-slcli-migration-source
       - default: false
         enabled: true
-        id: 218aac13-a1ba-493f-aa47-82be4522de07
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
         name: e2e-slcli-migration-source-other
       - default: false
         enabled: false
-        id: 9d6f2367-decf-4ac3-8025-ba335a29ff32
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
         name: e2e-slcli-migration-disabled-source
       - default: false
         enabled: true
-        id: 15b5af89-fbdb-4547-a623-a6173cac181c
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
         name: e2e-slcli-migration-files-source
-- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=2cbf3420-7454-4158-82fd-ea9690c094e1
+- request: GET /niauth/v1/auth
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      org:
+        id: 8ef9d741-74fe-4dc6-b343-0c4ba4c5807f
+        name: SystemLink Server
+        ownerId: 9875d36a-5fac-4422-b333-023a6a2beddc
+      policies:
+      - statements:
+        - actions:
+          - '*'
+          resource:
+          - '*'
+          workspace: '*'
+      properties: null
+      user:
+        acceptedToS: true
+        created: '2026-09-02T20:37:19.115Z'
+        email: '-'
+        entitlements:
+          entitled: 'no'
+          entitlements: []
+          evaluation:
+            expiresOn: null
+            used: false
+          expiresOn: null
+        firstName: Admin
+        id: 9875d36a-5fac-4422-b333-023a6a2beddc
+        keywords: []
+        lastName: User
+        login: admin
+        niuaId: admin
+        orgId: 8ef9d741-74fe-4dc6-b343-0c4ba4c5807f
+        phone: null
+        policies:
+        - add94bfd-0c0f-4ffe-a959-c6848c32956b
+        properties: {}
+        status: active
+        updated: '2026-12-07T23:07:19.312Z'
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=3aeed209-8f57-446c-9fb6-1b2b66866ca3
   body: {}
   response:
     status: 200
@@ -1178,7 +1310,7 @@ exchanges:
   body:
     filter: workspace == @0
     substitutions:
-    - 2cbf3420-7454-4158-82fd-ea9690c094e1
+    - 3aeed209-8f57-446c-9fb6-1b2b66866ca3
     take: 1000
     descending: false
   response:
@@ -1187,12 +1319,12 @@ exchanges:
     body:
       results:
       - status:
-          statusType: TERMINATED
-          statusName: Terminated
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.590042Z'
-        programName: migration-e2e-states TERMINATED
-        id: 41c6dcb7-dc95-4ebd-a8fe-2e4380accbc5
+          statusType: SKIPPED
+          statusName: Skipped
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states SKIPPED
+        id: 2c13073f-b781-4363-9708-6a020c1e3edb
         systemId: null
         hostName: null
         operator: null
@@ -1215,14 +1347,74 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-09T00:46:45.423042Z'
-        updatedAt: '2026-12-09T00:46:45.425041Z'
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states PASSED
+        id: 3dd7f020-c1e8-423c-ae24-80245b636493
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: DONE
+          statusName: Done
+        startedAt: '2026-12-15T19:19:42.255827Z'
+        updatedAt: '2026-12-15T19:19:42.29883Z'
+        programName: migration-e2e-states DONE
+        id: 3e6dfa34-a4da-4c53-bbc0-1b5e20b07597
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: PASSED
+          statusName: Passed
+        startedAt: '2026-12-15T19:19:42.488846Z'
+        updatedAt: '2026-12-15T19:19:42.490851Z'
         programName: migration-e2e-spanning PASSED
-        id: 45c7ff65-de63-44ce-a1e6-6949aac3430f
+        id: 872876b7-abb6-4db5-949f-3635b76a482a
         systemId: null
         hostName: null
         operator: null
@@ -1245,74 +1437,14 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: SKIPPED
-          statusName: Skipped
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.576041Z'
-        programName: migration-e2e-states SKIPPED
-        id: 75d1573f-954e-4968-9a0b-f36224faca62
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: PASSED
-          statusName: Passed
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.574047Z'
-        programName: migration-e2e-states PASSED
-        id: 793218d6-71e4-4a6e-a09f-569d6edf5386
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - status:
           statusType: ERRORED
           statusName: Errored
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.591042Z'
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
         programName: migration-e2e-states ERRORED
-        id: 8de7bda8-ac3e-413d-b4f2-e0296f9f15ba
+        id: 9e15ccb2-5fa1-4f8a-ba1c-486fe733f4d6
         systemId: null
         hostName: null
         operator: null
@@ -1335,134 +1467,14 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: RUNNING
-          statusName: Running
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.593043Z'
-        programName: migration-e2e-states RUNNING
-        id: a92b6a2b-4bb9-42e3-97d4-3b901d700622
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: TIMED_OUT
-          statusName: Timedout
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.592042Z'
-        programName: migration-e2e-states TIMEDOUT
-        id: bac2c1f4-0ff6-4c9b-aa7a-d2a3f50db947
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: DONE
-          statusName: Done
-        startedAt: '2026-12-09T00:46:40.868043Z'
-        updatedAt: '2026-12-09T00:46:41.445042Z'
-        programName: migration-e2e-states DONE
-        id: d73cb6ed-9fb3-4ddf-b3a5-511bc0ba6d88
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: FAILED
-          statusName: Failed
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.575041Z'
-        programName: migration-e2e-states FAILED
-        id: ec4e67c5-ff80-40c2-9971-94d4db708091
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - status:
           statusType: CUSTOM
           statusName: Custom
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.593043Z'
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
         programName: migration-e2e-states CUSTOM
-        id: f32750c6-60fe-4ded-be8d-c45bc4a8a07c
+        id: a3eb2e54-5c97-4014-a3c9-14784f598fff
         systemId: null
         hostName: null
         operator: null
@@ -1485,8 +1497,128 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      continuationToken: ZjMyNzUwYzYtNjBmZS00ZGVkLWJlOGQtYzQ1YmM0YThhMDdj
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: TIMED_OUT
+          statusName: Timedout
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states TIMEDOUT
+        id: a621ed8a-f003-4726-b2b0-3b8a555078d9
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: FAILED
+          statusName: Failed
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states FAILED
+        id: aae1281d-b193-4571-9515-77c401f12b0b
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: TERMINATED
+          statusName: Terminated
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states TERMINATED
+        id: c48098c6-b1c5-4a56-9a41-d13125f936f2
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: RUNNING
+          statusName: Running
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states RUNNING
+        id: f95ffc8e-0e05-45c2-b906-63dacacf0465
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      continuationToken: Zjk1ZmZjOGUtMGUwNS00NWMyLWI5MDYtNjNkYWNhY2YwNDY1
 - request: POST /nitestmonitor/v2/query-products
   body:
     take: 1000
@@ -1496,34 +1628,42 @@ exchanges:
     contentType: application/json
     body:
       products:
-      - id: 15ad94ce-c664-487e-bd37-0d38590aa025
-        partNumber: migration-e2e-spanning
-        name: migration-e2e-spanning
+      - id: 438e63bd-682f-4d0e-8224-397ea46a5372
+        partNumber: probe
+        name: null
         family: null
-        updatedAt: '2026-12-09T00:46:35.954047Z'
+        updatedAt: '2026-10-28T20:01:54.195931Z'
         keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
+        properties: {}
         fileIds: []
-      - id: ca4b1536-a45f-4569-bf81-a633876f26bc
+      - id: 66c6d7db-5ad9-4a26-ab19-d2b04dbd322e
         partNumber: migration-e2e-states
         name: migration-e2e-states
         family: null
-        updatedAt: '2026-12-09T00:46:35.954047Z'
+        updatedAt: '2026-12-15T19:19:41.987843Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-discovery
         fileIds: []
-      - id: d3d273a5-f2ff-40ad-8cb4-8fb45d58dc4c
+      - id: 8c842a67-ae68-47e2-a515-5b327639b70c
         partNumber: migration-e2e-orphan
         name: migration-e2e-orphan
         family: null
-        updatedAt: '2026-12-09T00:46:35.954047Z'
+        updatedAt: '2026-12-15T19:19:41.987843Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-discovery
         fileIds: []
-      continuationToken: ZDNkMjczYTUtZjJmZi00MGFkLThjYjQtOGZiNDVkNThkYzRj
+      - id: cd2cb406-60d1-4dbf-aade-5e10dc5269f1
+        partNumber: migration-e2e-spanning
+        name: migration-e2e-spanning
+        family: null
+        updatedAt: '2026-12-15T19:19:41.987843Z'
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+      continuationToken: Y2QyY2I0MDYtNjBkMS00ZGJmLWFhZGUtNWUxMGRjNTI2OWYx
 - request: POST /niapm/v1/query-assets
   body:
     skip: 0
@@ -1533,8 +1673,43 @@ exchanges:
     status: 200
     contentType: application/json; charset=utf-8
     body:
-      assets: []
-      totalCount: 0
+      assets:
+      - modelName: Virtual Machine
+        modelNumber: 0
+        serialNumber: 9044-8930-5670-1006-2434-9954-92
+        vendorName: Microsoft Corporation
+        vendorNumber: 0
+        busType: BUILT_IN_SYSTEM
+        name: WinDev2407Eval
+        assetType: SYSTEM
+        discoveryType: AUTOMATIC
+        firmwareVersion: Hyper-V UEFI Release v4.1
+        hardwareVersion: Hyper-V UEFI Release v4.1
+        visaResourceName: ''
+        temperatureSensors: []
+        supportsSelfCalibration: false
+        supportsExternalCalibration: false
+        isNIAsset: false
+        id: 4efb9e10-437d-4d8a-ba4d-a27d85509ac2
+        location:
+          minionId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+          parent: ''
+          resourceUri: system
+          slotNumber: -1
+          systemName: WinDev2407Eval
+          state:
+            assetPresence: PRESENT
+            systemConnection: DISCONNECTED
+        calibrationStatus: OK
+        isSystemController: true
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        properties: {}
+        keywords: []
+        lastUpdatedTimestamp: '2026-09-04T21:24:14.780Z'
+        fileIds: []
+        supportsSelfTest: false
+        supportsReset: false
+      totalCount: 1
 - request: POST /nisysmgmt/v1/query-systems
   body:
     skip: 0
@@ -1544,44 +1719,31 @@ exchanges:
     status: 200
     contentType: application/json; charset=utf-8
     body:
-      count: 0
-      data: []
+      count: 1
+      data:
+      - id: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
 - request: GET /nirepo/v1/feeds?omitPackageReferences=true
   response:
     status: 200
     contentType: application/json; charset=utf-8
     body:
       feeds:
-      - id: 6afe3e981301180055661766
-        feedName: Linux_
-        name: Linux_
-        directoryUri: /nirepo/v1/files/feeds/134cf11d-6441-46cf-a1f7-2e5a00ea2413
-        description: ''
+      - id: 6b0eea7ac95a486199820ece
+        feedName: e2e-slcli-migration-feeds
+        name: e2e-slcli-migration-feeds
+        directoryUri: /nirepo/v1/files/feeds/dfbab249-2ff7-44ef-aa78-c838ccdcce4b
         platform: ni-linux-rt
-        workspace: 83453433-fa08-424c-bac8-fce11946476d
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
         packageSources: []
-        lastUpdated: '2026-11-25T20:09:43.97Z'
+        lastUpdated: '2026-12-01T15:40:42.874Z'
         ready: true
-      - id: 6aff5498b633e0c491401716
-        feedName: My LabVIEW feed
-        name: My LabVIEW feed
-        directoryUri: /nirepo/v1/files/feeds/8b482c93-b731-4e1d-886c-f688b924959f
-        description: Feed containing all the necessary packages for configuring LabVIEW 2015
-        platform: windows
-        workspace: 83453433-fa08-424c-bac8-fce11946476d
-        packageSources: []
-        lastUpdated: '2026-11-19T23:58:44.291Z'
-        ready: true
-      - id: 6afe35881301180055661762
-        feedName: The_E2E_testing_framework_validates_that_CLI_commands_work_correctly_against_non-mocked_SystemLink_services
-        name: The_E2E_testing_framework_validates_that_CLI_commands_work_correctly_against_non-mocked_SystemLink_services
-        directoryUri: /nirepo/v1/files/feeds/c6962d83-fc43-464b-9faf-6979a10d1384
-        description: ''
-        platform: windows
-        workspace: 83453433-fa08-424c-bac8-fce11946476d
-        packageSources: []
-        lastUpdated: '2026-11-18T23:32:24.824Z'
-        ready: true
+- request: GET /nirepo/v1/feeds/6b0eea7ac95a486199820ece/packages?omitFeedReferences=true
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      packages: []
 - request: GET /niuser/v1/workspaces?take=100&skip=0
   response:
     status: 200
@@ -1591,106 +1753,29 @@ exchanges:
       workspaces:
       - default: true
         enabled: true
-        id: 83453433-fa08-424c-bac8-fce11946476d
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
         name: Default
       - default: false
         enabled: true
-        id: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
         name: e2e-slcli-migration-source
       - default: false
         enabled: true
-        id: 218aac13-a1ba-493f-aa47-82be4522de07
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
         name: e2e-slcli-migration-source-other
       - default: false
         enabled: false
-        id: 9d6f2367-decf-4ac3-8025-ba335a29ff32
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
         name: e2e-slcli-migration-disabled-source
       - default: false
         enabled: true
-        id: 15b5af89-fbdb-4547-a623-a6173cac181c
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
         name: e2e-slcli-migration-files-source
 - request: POST /nitestmonitor/v2/query-results
   body:
     filter: workspace == @0
     substitutions:
-    - 83453433-fa08-424c-bac8-fce11946476d
-    take: 1000
-    descending: false
-  response:
-    status: 200
-    contentType: application/json
-    body:
-      results: []
-      continuationToken: null
-- request: POST /nitestmonitor/v2/query-products
-  body:
-    take: 1000
-    descending: false
-  response:
-    status: 200
-    contentType: application/json
-    body:
-      products:
-      - id: 15ad94ce-c664-487e-bd37-0d38590aa025
-        partNumber: migration-e2e-spanning
-        name: migration-e2e-spanning
-        family: null
-        updatedAt: '2026-12-09T00:46:35.954047Z'
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-      - id: ca4b1536-a45f-4569-bf81-a633876f26bc
-        partNumber: migration-e2e-states
-        name: migration-e2e-states
-        family: null
-        updatedAt: '2026-12-09T00:46:35.954047Z'
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-      - id: d3d273a5-f2ff-40ad-8cb4-8fb45d58dc4c
-        partNumber: migration-e2e-orphan
-        name: migration-e2e-orphan
-        family: null
-        updatedAt: '2026-12-09T00:46:35.954047Z'
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-      continuationToken: ZDNkMjczYTUtZjJmZi00MGFkLThjYjQtOGZiNDVkNThkYzRj
-- request: GET /niuser/v1/workspaces?take=100&skip=0
-  response:
-    status: 200
-    contentType: application/json; charset=utf-8
-    body:
-      totalCount: 5
-      workspaces:
-      - default: true
-        enabled: true
-        id: 83453433-fa08-424c-bac8-fce11946476d
-        name: Default
-      - default: false
-        enabled: true
-        id: 2cbf3420-7454-4158-82fd-ea9690c094e1
-        name: e2e-slcli-migration-source
-      - default: false
-        enabled: true
-        id: 218aac13-a1ba-493f-aa47-82be4522de07
-        name: e2e-slcli-migration-source-other
-      - default: false
-        enabled: false
-        id: 9d6f2367-decf-4ac3-8025-ba335a29ff32
-        name: e2e-slcli-migration-disabled-source
-      - default: false
-        enabled: true
-        id: 15b5af89-fbdb-4547-a623-a6173cac181c
-        name: e2e-slcli-migration-files-source
-- request: POST /nitestmonitor/v2/query-results
-  body:
-    filter: workspace == @0
-    substitutions:
-    - 2cbf3420-7454-4158-82fd-ea9690c094e1
+    - b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
     take: 1000
     descending: false
   response:
@@ -1699,291 +1784,168 @@ exchanges:
     body:
       results:
       - status:
-          statusType: TERMINATED
-          statusName: Terminated
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.590042Z'
-        programName: migration-e2e-states TERMINATED
-        id: 41c6dcb7-dc95-4ebd-a8fe-2e4380accbc5
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
+          statusType: FAILED
+          statusName: null
+        startedAt: '2026-09-03T18:24:38.736Z'
+        updatedAt: '2026-09-03T18:25:40.22513Z'
+        programName: Mobile Device Test.seq
+        id: 0cfda668-029c-45f9-b218-ded24c3f6f1c
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: dut
+        totalTimeInSeconds: 3.6912789
         keywords: []
         properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:24:38.7360000Z'
+        fileIds:
+        - 6a99bb6b4b069ed30a8c7b1f
+        - 6a99bb6d4b069ed30a8c7b20
+        - 6a99bb6d4b069ed30a8c7b21
         statusTypeSummary:
           LOOPING: 0
           SKIPPED: 0
           CUSTOM: 0
-          DONE: 0
+          DONE: 3
           PASSED: 0
-          FAILED: 0
+          FAILED: 3
           RUNNING: 0
           WAITING: 0
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: PASSED
-          statusName: Passed
-        startedAt: '2026-12-09T00:46:45.423042Z'
-        updatedAt: '2026-12-09T00:46:45.425041Z'
-        programName: migration-e2e-spanning PASSED
-        id: 45c7ff65-de63-44ce-a1e6-6949aac3430f
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-spanning
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: SKIPPED
-          statusName: Skipped
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.576041Z'
-        programName: migration-e2e-states SKIPPED
-        id: 75d1573f-954e-4968-9a0b-f36224faca62
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: PASSED
-          statusName: Passed
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.574047Z'
-        programName: migration-e2e-states PASSED
-        id: 793218d6-71e4-4a6e-a09f-569d6edf5386
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: ERRORED
-          statusName: Errored
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.591042Z'
-        programName: migration-e2e-states ERRORED
-        id: 8de7bda8-ac3e-413d-b4f2-e0296f9f15ba
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: RUNNING
-          statusName: Running
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.593043Z'
-        programName: migration-e2e-states RUNNING
-        id: a92b6a2b-4bb9-42e3-97d4-3b901d700622
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: TIMED_OUT
-          statusName: Timedout
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.592042Z'
-        programName: migration-e2e-states TIMEDOUT
-        id: bac2c1f4-0ff6-4c9b-aa7a-d2a3f50db947
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: DONE
-          statusName: Done
-        startedAt: '2026-12-09T00:46:40.868043Z'
-        updatedAt: '2026-12-09T00:46:41.445042Z'
-        programName: migration-e2e-states DONE
-        id: d73cb6ed-9fb3-4ddf-b3a5-511bc0ba6d88
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
       - status:
           statusType: FAILED
-          statusName: Failed
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.575041Z'
-        programName: migration-e2e-states FAILED
-        id: ec4e67c5-ff80-40c2-9971-94d4db708091
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
+          statusName: null
+        startedAt: '2026-09-02T20:47:36.266Z'
+        updatedAt: '2026-09-03T18:22:37.708098Z'
+        programName: Mobile Device Test.seq
+        id: 1168a439-9022-4ae8-a23c-9a9e08f22027
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: abcdefg
+        totalTimeInSeconds: 4.626629
         keywords: []
         properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-02T20:47:36.2660000Z'
+        fileIds:
+        - 6a988b704b069ed30a8c7b0a
+        - 6a99bab34b069ed30a8c7b16
+        - 6a99bab34b069ed30a8c7b19
         statusTypeSummary:
           LOOPING: 0
           SKIPPED: 0
           CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
+          DONE: 3
+          PASSED: 11
+          FAILED: 1
           RUNNING: 0
           WAITING: 0
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
       - status:
-          statusType: CUSTOM
-          statusName: Custom
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.593043Z'
-        programName: migration-e2e-states CUSTOM
-        id: f32750c6-60fe-4ded-be8d-c45bc4a8a07c
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
+          statusType: PASSED
+          statusName: null
+        startedAt: '2026-09-03T18:21:26.926Z'
+        updatedAt: '2026-09-03T18:22:37.708098Z'
+        programName: ''
+        id: 1405fcbe-3cdb-4277-b69b-884fc57e1379
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: RRRRRRR
+        totalTimeInSeconds: 0.0450633
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:21:26.9260000Z'
+        fileIds:
+        - 6a99baa74b069ed30a8c7b15
+        - 6a99bab34b069ed30a8c7b17
+        - 6a99bab34b069ed30a8c7b18
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 1
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: FAILED
+          statusName: null
+        startedAt: '2026-09-03T18:58:51.668Z'
+        updatedAt: '2026-09-03T18:59:55.26397Z'
+        programName: Mobile Device Test.seq
+        id: 26154337-4f3f-46be-ac2a-725dece40fd0
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: ''
+        totalTimeInSeconds: 7.1664881
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:58:51.6680000Z'
+        fileIds:
+        - 6a99c3734b069ed30a8c7b25
+        - 6a99c38b4b069ed30a8c7b29
+        - 6a99c38b4b069ed30a8c7b2a
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 9
+          FAILED: 3
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: TIMED_OUT
+          statusName: Timed Out
+        startedAt: '2026-09-04T21:23:01.893Z'
+        updatedAt: '2026-09-06T20:42:50.728492Z'
+        programName: Mobile Device Test.seq
+        id: 2913b698-e997-4fc9-95cc-5ed448013f52
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: ''
         totalTimeInSeconds: 0.0
         keywords: []
         properties:
-          slcli.e2e.owner: migration-e2e-discovery
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-04T21:23:01.8930000Z'
         fileIds: []
         statusTypeSummary:
           LOOPING: 0
@@ -1997,8 +1959,548 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      continuationToken: ZjMyNzUwYzYtNjBmZS00ZGVkLWJlOGQtYzQ1YmM0YThhMDdj
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: FAILED
+          statusName: null
+        startedAt: '2026-09-03T18:24:02.859Z'
+        updatedAt: '2026-09-03T18:25:40.22513Z'
+        programName: Mobile Device Test.seq
+        id: 3d3253c0-8764-4f41-8f15-8d606a58cbe4
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: '12345'
+        totalTimeInSeconds: 4.4399791
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:24:02.8590000Z'
+        fileIds:
+        - 6a99bb484b069ed30a8c7b1a
+        - 6a99bb6d4b069ed30a8c7b20
+        - 6a99bb6d4b069ed30a8c7b21
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 11
+          FAILED: 1
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: FAILED
+          statusName: null
+        startedAt: '2026-09-03T18:59:38.735Z'
+        updatedAt: '2026-09-03T19:00:56.145936Z'
+        programName: Mobile Device Test.seq
+        id: 46e6b912-4a4a-4c07-9908-f4e6f7055f25
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: '222222'
+        totalTimeInSeconds: 4.9102808
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:59:38.7350000Z'
+        fileIds:
+        - 6a99c3a04b069ed30a8c7b2b
+        - 6a99c3a84b069ed30a8c7b2e
+        - 6a99c3a84b069ed30a8c7b2d
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 11
+          FAILED: 1
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: PASSED
+          statusName: null
+        startedAt: '2026-09-03T18:58:33.339Z'
+        updatedAt: '2026-09-03T18:59:55.26397Z'
+        programName: Mobile Device Test.seq
+        id: 4d258c46-935e-49f6-bf3e-1cc9ad43a408
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: oooo
+        totalTimeInSeconds: 4.1761439
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:58:33.3390000Z'
+        fileIds:
+        - 6a99c35e4b069ed30a8c7b22
+        - 6a99c38b4b069ed30a8c7b29
+        - 6a99c38b4b069ed30a8c7b2a
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 12
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: PASSED
+          statusName: null
+        startedAt: '2026-09-03T18:58:41.404Z'
+        updatedAt: '2026-09-03T18:59:55.26397Z'
+        programName: Mobile Device Test.seq
+        id: 5bc13677-8ff1-4014-a3e6-696e25b3cba2
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: '1111'
+        totalTimeInSeconds: 3.2739802
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:58:41.4040000Z'
+        fileIds:
+        - 6a99c3654b069ed30a8c7b23
+        - 6a99c38b4b069ed30a8c7b29
+        - 6a99c38b4b069ed30a8c7b2a
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 12
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: PASSED
+          statusName: null
+        startedAt: '2026-09-03T18:24:32.169Z'
+        updatedAt: '2026-09-03T18:25:40.22513Z'
+        programName: Mobile Device Test.seq
+        id: 624306ff-ad1c-46d4-8e2a-b0bd32a8be7b
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: ''
+        totalTimeInSeconds: 3.1711194
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:24:32.1690000Z'
+        fileIds:
+        - 6a99bb644b069ed30a8c7b1e
+        - 6a99bb6d4b069ed30a8c7b20
+        - 6a99bb6d4b069ed30a8c7b21
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 12
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: PASSED
+          statusName: null
+        startedAt: '2026-09-03T18:59:07.124Z'
+        updatedAt: '2026-09-03T18:59:55.26397Z'
+        programName: Mobile Device Test.seq
+        id: 7174282d-055b-4557-b62e-635f01c833ae
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: ''
+        totalTimeInSeconds: 3.488495
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:59:07.1240000Z'
+        fileIds:
+        - 6a99c37f4b069ed30a8c7b27
+        - 6a99c38b4b069ed30a8c7b29
+        - 6a99c38b4b069ed30a8c7b2a
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 12
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: PASSED
+          statusName: null
+        startedAt: '2026-09-03T18:58:46.542Z'
+        updatedAt: '2026-09-03T18:59:55.26397Z'
+        programName: Mobile Device Test.seq
+        id: 720f6856-650e-48d9-b16f-f67bb4daa44a
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: ''
+        totalTimeInSeconds: 3.1088271
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:58:46.5420000Z'
+        fileIds:
+        - 6a99c36a4b069ed30a8c7b24
+        - 6a99c38b4b069ed30a8c7b29
+        - 6a99c38b4b069ed30a8c7b2a
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 12
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: PASSED
+          statusName: null
+        startedAt: '2026-09-03T18:24:27.074Z'
+        updatedAt: '2026-09-03T18:25:40.22513Z'
+        programName: Mobile Device Test.seq
+        id: 7a5aa27f-b846-4718-a161-1dd429625f87
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: ''
+        totalTimeInSeconds: 3.2723129
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:24:27.0740000Z'
+        fileIds:
+        - 6a99bb5f4b069ed30a8c7b1d
+        - 6a99bb6d4b069ed30a8c7b20
+        - 6a99bb6d4b069ed30a8c7b21
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 12
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: PASSED
+          statusName: null
+        startedAt: '2026-09-02T20:47:49.951Z'
+        updatedAt: '2026-09-03T18:22:37.708098Z'
+        programName: Mobile Device Test.seq
+        id: 7a953a07-8d18-4aee-b287-5a7a415526c1
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: abcdefg
+        totalTimeInSeconds: 3.688655
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-02T20:47:49.9510000Z'
+        fileIds:
+        - 6a988b7a4b069ed30a8c7b0b
+        - 6a99bab34b069ed30a8c7b16
+        - 6a99bab34b069ed30a8c7b19
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 12
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: PASSED
+          statusName: null
+        startedAt: '2026-09-03T18:59:12.754Z'
+        updatedAt: '2026-09-03T18:59:55.26397Z'
+        programName: Mobile Device Test.seq
+        id: b8074f89-582e-4fd2-89a4-3d6edd8d5596
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: ''
+        totalTimeInSeconds: 5.4024111
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:59:12.7540000Z'
+        fileIds:
+        - 6a99c3894b069ed30a8c7b28
+        - 6a99c38b4b069ed30a8c7b29
+        - 6a99c38b4b069ed30a8c7b2a
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 12
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: FAILED
+          statusName: null
+        startedAt: '2026-09-03T18:24:20.322Z'
+        updatedAt: '2026-09-03T18:25:40.22513Z'
+        programName: Mobile Device Test.seq
+        id: c3d7ef29-a335-4c0d-80f0-d6f109d32aad
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: HHHHHHH
+        totalTimeInSeconds: 4.1186049
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:24:20.3220000Z'
+        fileIds:
+        - 6a99bb594b069ed30a8c7b1c
+        - 6a99bb6d4b069ed30a8c7b20
+        - 6a99bb6d4b069ed30a8c7b21
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 10
+          FAILED: 2
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: PASSED
+          statusName: null
+        startedAt: '2026-09-03T18:21:22.558Z'
+        updatedAt: '2026-09-03T18:22:37.708098Z'
+        programName: ''
+        id: deffe05f-6b82-4b85-a680-475d75a8c409
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: GGGGGG
+        totalTimeInSeconds: 0.0247167
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:21:22.5580000Z'
+        fileIds:
+        - 6a99baa34b069ed30a8c7b14
+        - 6a99bab34b069ed30a8c7b17
+        - 6a99bab34b069ed30a8c7b18
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 1
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: PASSED
+          statusName: null
+        startedAt: '2026-09-03T18:59:01.451Z'
+        updatedAt: '2026-09-03T18:59:55.26397Z'
+        programName: Mobile Device Test.seq
+        id: e7ccd1cc-2d53-4ffe-b1fe-673d5f2d4875
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: ''
+        totalTimeInSeconds: 3.3259814
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:59:01.4510000Z'
+        fileIds:
+        - 6a99c37a4b069ed30a8c7b26
+        - 6a99c38b4b069ed30a8c7b29
+        - 6a99c38b4b069ed30a8c7b2a
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 12
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: FAILED
+          statusName: null
+        startedAt: '2026-09-03T18:24:12.14Z'
+        updatedAt: '2026-09-03T18:25:40.22513Z'
+        programName: Mobile Device Test.seq
+        id: ed1c68a7-8541-4c17-9833-f97685722a4d
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: '765432'
+        totalTimeInSeconds: 3.0744407
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:24:12.1400000Z'
+        fileIds:
+        - 6a99bb504b069ed30a8c7b1b
+        - 6a99bb6d4b069ed30a8c7b20
+        - 6a99bb6d4b069ed30a8c7b21
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 0
+          FAILED: 3
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - status:
+          statusType: PASSED
+          statusName: null
+        startedAt: '2026-09-03T18:59:46.345Z'
+        updatedAt: '2026-09-03T19:00:56.145936Z'
+        programName: Mobile Device Test.seq
+        id: fdc5280d-aef2-424e-b071-3d90bbca4b95
+        systemId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+        hostName: WINDEV2407EVAL
+        operator: administrator
+        partNumber: null
+        serialNumber: ''
+        totalTimeInSeconds: 3.0501022
+        keywords: []
+        properties:
+          nitmSource: niteststand
+          nitmProcessModel: Sequential
+          nitmTestSocketCount: '1'
+          nitmTestStandStartTime: '2026-09-03T18:59:46.3450000Z'
+        fileIds:
+        - 6a99c3a64b069ed30a8c7b2c
+        - 6a99c3a84b069ed30a8c7b2e
+        - 6a99c3a84b069ed30a8c7b2d
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 3
+          PASSED: 12
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      continuationToken: ZmRjNTI4MGQtYWVmMi00MjRlLWIwNzEtM2Q5MGJiY2E0Yjk1
 - request: POST /nitestmonitor/v2/query-products
   body:
     take: 1000
@@ -2008,34 +2510,427 @@ exchanges:
     contentType: application/json
     body:
       products:
-      - id: 15ad94ce-c664-487e-bd37-0d38590aa025
-        partNumber: migration-e2e-spanning
-        name: migration-e2e-spanning
+      - id: 438e63bd-682f-4d0e-8224-397ea46a5372
+        partNumber: probe
+        name: null
         family: null
-        updatedAt: '2026-12-09T00:46:35.954047Z'
+        updatedAt: '2026-10-28T20:01:54.195931Z'
         keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
+        properties: {}
         fileIds: []
-      - id: ca4b1536-a45f-4569-bf81-a633876f26bc
+      - id: 66c6d7db-5ad9-4a26-ab19-d2b04dbd322e
         partNumber: migration-e2e-states
         name: migration-e2e-states
         family: null
-        updatedAt: '2026-12-09T00:46:35.954047Z'
+        updatedAt: '2026-12-15T19:19:41.987843Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-discovery
         fileIds: []
-      - id: d3d273a5-f2ff-40ad-8cb4-8fb45d58dc4c
+      - id: 8c842a67-ae68-47e2-a515-5b327639b70c
         partNumber: migration-e2e-orphan
         name: migration-e2e-orphan
         family: null
-        updatedAt: '2026-12-09T00:46:35.954047Z'
+        updatedAt: '2026-12-15T19:19:41.987843Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-discovery
         fileIds: []
-      continuationToken: ZDNkMjczYTUtZjJmZi00MGFkLThjYjQtOGZiNDVkNThkYzRj
+      - id: cd2cb406-60d1-4dbf-aade-5e10dc5269f1
+        partNumber: migration-e2e-spanning
+        name: migration-e2e-spanning
+        family: null
+        updatedAt: '2026-12-15T19:19:41.987843Z'
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+      continuationToken: Y2QyY2I0MDYtNjBkMS00ZGJmLWFhZGUtNWUxMGRjNTI2OWYx
+- request: GET /niuser/v1/workspaces?take=100&skip=0
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    filter: workspace == @0
+    substitutions:
+    - 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+    take: 1000
+    descending: false
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results:
+      - status:
+          statusType: SKIPPED
+          statusName: Skipped
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states SKIPPED
+        id: 2c13073f-b781-4363-9708-6a020c1e3edb
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: PASSED
+          statusName: Passed
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states PASSED
+        id: 3dd7f020-c1e8-423c-ae24-80245b636493
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: DONE
+          statusName: Done
+        startedAt: '2026-12-15T19:19:42.255827Z'
+        updatedAt: '2026-12-15T19:19:42.29883Z'
+        programName: migration-e2e-states DONE
+        id: 3e6dfa34-a4da-4c53-bbc0-1b5e20b07597
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: PASSED
+          statusName: Passed
+        startedAt: '2026-12-15T19:19:42.488846Z'
+        updatedAt: '2026-12-15T19:19:42.490851Z'
+        programName: migration-e2e-spanning PASSED
+        id: 872876b7-abb6-4db5-949f-3635b76a482a
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-spanning
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: ERRORED
+          statusName: Errored
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states ERRORED
+        id: 9e15ccb2-5fa1-4f8a-ba1c-486fe733f4d6
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: CUSTOM
+          statusName: Custom
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states CUSTOM
+        id: a3eb2e54-5c97-4014-a3c9-14784f598fff
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: TIMED_OUT
+          statusName: Timedout
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states TIMEDOUT
+        id: a621ed8a-f003-4726-b2b0-3b8a555078d9
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: FAILED
+          statusName: Failed
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states FAILED
+        id: aae1281d-b193-4571-9515-77c401f12b0b
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: TERMINATED
+          statusName: Terminated
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states TERMINATED
+        id: c48098c6-b1c5-4a56-9a41-d13125f936f2
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: RUNNING
+          statusName: Running
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states RUNNING
+        id: f95ffc8e-0e05-45c2-b906-63dacacf0465
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      continuationToken: Zjk1ZmZjOGUtMGUwNS00NWMyLWI5MDYtNjNkYWNhY2YwNDY1
+- request: POST /nitestmonitor/v2/query-products
+  body:
+    take: 1000
+    descending: false
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      products:
+      - id: 438e63bd-682f-4d0e-8224-397ea46a5372
+        partNumber: probe
+        name: null
+        family: null
+        updatedAt: '2026-10-28T20:01:54.195931Z'
+        keywords: []
+        properties: {}
+        fileIds: []
+      - id: 66c6d7db-5ad9-4a26-ab19-d2b04dbd322e
+        partNumber: migration-e2e-states
+        name: migration-e2e-states
+        family: null
+        updatedAt: '2026-12-15T19:19:41.987843Z'
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+      - id: 8c842a67-ae68-47e2-a515-5b327639b70c
+        partNumber: migration-e2e-orphan
+        name: migration-e2e-orphan
+        family: null
+        updatedAt: '2026-12-15T19:19:41.987843Z'
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+      - id: cd2cb406-60d1-4dbf-aade-5e10dc5269f1
+        partNumber: migration-e2e-spanning
+        name: migration-e2e-spanning
+        family: null
+        updatedAt: '2026-12-15T19:19:41.987843Z'
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+      continuationToken: Y2QyY2I0MDYtNjBkMS00ZGJmLWFhZGUtNWUxMGRjNTI2OWYx
 - request: POST /nitestmonitor/v2/query-products
   body:
     filter: properties["slcli.e2e.owner"] == "migration-e2e-discovery"
@@ -2047,40 +2942,40 @@ exchanges:
     contentType: application/json
     body:
       products:
-      - id: 15ad94ce-c664-487e-bd37-0d38590aa025
-        partNumber: migration-e2e-spanning
-        name: migration-e2e-spanning
-        family: null
-        updatedAt: '2026-12-09T00:46:35.954047Z'
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-      - id: ca4b1536-a45f-4569-bf81-a633876f26bc
+      - id: 66c6d7db-5ad9-4a26-ab19-d2b04dbd322e
         partNumber: migration-e2e-states
         name: migration-e2e-states
         family: null
-        updatedAt: '2026-12-09T00:46:35.954047Z'
+        updatedAt: '2026-12-15T19:19:41.987843Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-discovery
         fileIds: []
-      - id: d3d273a5-f2ff-40ad-8cb4-8fb45d58dc4c
+      - id: 8c842a67-ae68-47e2-a515-5b327639b70c
         partNumber: migration-e2e-orphan
         name: migration-e2e-orphan
         family: null
-        updatedAt: '2026-12-09T00:46:35.954047Z'
+        updatedAt: '2026-12-15T19:19:41.987843Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-discovery
         fileIds: []
-      continuationToken: ZDNkMjczYTUtZjJmZi00MGFkLThjYjQtOGZiNDVkNThkYzRj
+      - id: cd2cb406-60d1-4dbf-aade-5e10dc5269f1
+        partNumber: migration-e2e-spanning
+        name: migration-e2e-spanning
+        family: null
+        updatedAt: '2026-12-15T19:19:41.987843Z'
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+      continuationToken: Y2QyY2I0MDYtNjBkMS00ZGJmLWFhZGUtNWUxMGRjNTI2OWYx
 - request: POST /nitestmonitor/v2/query-results
   body:
     filter: properties["slcli.e2e.owner"] == @0 && workspace == @1
     substitutions:
     - migration-e2e-discovery
-    - 2cbf3420-7454-4158-82fd-ea9690c094e1
+    - 3aeed209-8f57-446c-9fb6-1b2b66866ca3
     take: 1000
     descending: false
   response:
@@ -2088,73 +2983,13 @@ exchanges:
     contentType: application/json
     body:
       results:
-      - status:
-          statusType: TERMINATED
-          statusName: Terminated
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.590042Z'
-        programName: migration-e2e-states TERMINATED
-        id: 41c6dcb7-dc95-4ebd-a8fe-2e4380accbc5
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: PASSED
-          statusName: Passed
-        startedAt: '2026-12-09T00:46:45.423042Z'
-        updatedAt: '2026-12-09T00:46:45.425041Z'
-        programName: migration-e2e-spanning PASSED
-        id: 45c7ff65-de63-44ce-a1e6-6949aac3430f
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-spanning
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
       - status:
           statusType: SKIPPED
           statusName: Skipped
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.576041Z'
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
         programName: migration-e2e-states SKIPPED
-        id: 75d1573f-954e-4968-9a0b-f36224faca62
+        id: 2c13073f-b781-4363-9708-6a020c1e3edb
         systemId: null
         hostName: null
         operator: null
@@ -2177,14 +3012,14 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.574047Z'
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
         programName: migration-e2e-states PASSED
-        id: 793218d6-71e4-4a6e-a09f-569d6edf5386
+        id: 3dd7f020-c1e8-423c-ae24-80245b636493
         systemId: null
         hostName: null
         operator: null
@@ -2207,104 +3042,14 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: ERRORED
-          statusName: Errored
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.591042Z'
-        programName: migration-e2e-states ERRORED
-        id: 8de7bda8-ac3e-413d-b4f2-e0296f9f15ba
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: RUNNING
-          statusName: Running
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.593043Z'
-        programName: migration-e2e-states RUNNING
-        id: a92b6a2b-4bb9-42e3-97d4-3b901d700622
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: TIMED_OUT
-          statusName: Timedout
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.592042Z'
-        programName: migration-e2e-states TIMEDOUT
-        id: bac2c1f4-0ff6-4c9b-aa7a-d2a3f50db947
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - status:
           statusType: DONE
           statusName: Done
-        startedAt: '2026-12-09T00:46:40.868043Z'
-        updatedAt: '2026-12-09T00:46:41.445042Z'
+        startedAt: '2026-12-15T19:19:42.255827Z'
+        updatedAt: '2026-12-15T19:19:42.29883Z'
         programName: migration-e2e-states DONE
-        id: d73cb6ed-9fb3-4ddf-b3a5-511bc0ba6d88
+        id: 3e6dfa34-a4da-4c53-bbc0-1b5e20b07597
         systemId: null
         hostName: null
         operator: null
@@ -2327,88 +3072,14 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - status:
-          statusType: FAILED
-          statusName: Failed
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.575041Z'
-        programName: migration-e2e-states FAILED
-        id: ec4e67c5-ff80-40c2-9971-94d4db708091
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      - status:
-          statusType: CUSTOM
-          statusName: Custom
-        startedAt: '2026-12-09T00:46:40.888042Z'
-        updatedAt: '2026-12-09T00:46:42.593043Z'
-        programName: migration-e2e-states CUSTOM
-        id: f32750c6-60fe-4ded-be8d-c45bc4a8a07c
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-states
-        serialNumber: null
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-discovery
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 2cbf3420-7454-4158-82fd-ea9690c094e1
-      continuationToken: ZjMyNzUwYzYtNjBmZS00ZGVkLWJlOGQtYzQ1YmM0YThhMDdj
-- request: POST /nitestmonitor/v2/query-results
-  body:
-    filter: properties["slcli.e2e.owner"] == @0 && workspace == @1
-    substitutions:
-    - migration-e2e-discovery
-    - 218aac13-a1ba-493f-aa47-82be4522de07
-    take: 1000
-    descending: false
-  response:
-    status: 200
-    contentType: application/json
-    body:
-      results:
-      - status:
-          statusType: FAILED
-          statusName: Failed
-        startedAt: '2026-12-09T00:46:45.605042Z'
-        updatedAt: '2026-12-09T00:46:45.627043Z'
-        programName: migration-e2e-spanning FAILED
-        id: a46a2bb9-3c1b-43da-9ab8-fa5f393d0d3c
+          statusType: PASSED
+          statusName: Passed
+        startedAt: '2026-12-15T19:19:42.488846Z'
+        updatedAt: '2026-12-15T19:19:42.490851Z'
+        programName: migration-e2e-spanning PASSED
+        id: 872876b7-abb6-4db5-949f-3635b76a482a
         systemId: null
         hostName: null
         operator: null
@@ -2431,30 +3102,254 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 218aac13-a1ba-493f-aa47-82be4522de07
-      continuationToken: YTQ2YTJiYjktM2MxYi00M2RhLTlhYjgtZmE1ZjM5M2QwZDNj
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: ERRORED
+          statusName: Errored
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states ERRORED
+        id: 9e15ccb2-5fa1-4f8a-ba1c-486fe733f4d6
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: CUSTOM
+          statusName: Custom
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states CUSTOM
+        id: a3eb2e54-5c97-4014-a3c9-14784f598fff
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: TIMED_OUT
+          statusName: Timedout
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states TIMEDOUT
+        id: a621ed8a-f003-4726-b2b0-3b8a555078d9
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: FAILED
+          statusName: Failed
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states FAILED
+        id: aae1281d-b193-4571-9515-77c401f12b0b
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: TERMINATED
+          statusName: Terminated
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states TERMINATED
+        id: c48098c6-b1c5-4a56-9a41-d13125f936f2
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      - status:
+          statusType: RUNNING
+          statusName: Running
+        startedAt: '2026-12-15T19:19:42.256848Z'
+        updatedAt: '2026-12-15T19:19:42.343858Z'
+        programName: migration-e2e-states RUNNING
+        id: f95ffc8e-0e05-45c2-b906-63dacacf0465
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-states
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+      continuationToken: Zjk1ZmZjOGUtMGUwNS00NWMyLWI5MDYtNjNkYWNhY2YwNDY1
+- request: POST /nitestmonitor/v2/query-results
+  body:
+    filter: properties["slcli.e2e.owner"] == @0 && workspace == @1
+    substitutions:
+    - migration-e2e-discovery
+    - 72e26583-0b36-4f77-99fb-50a6df279dda
+    take: 1000
+    descending: false
+  response:
+    status: 200
+    contentType: application/json
+    body:
+      results:
+      - status:
+          statusType: FAILED
+          statusName: Failed
+        startedAt: '2026-12-15T19:19:42.510855Z'
+        updatedAt: '2026-12-15T19:19:42.512821Z'
+        programName: migration-e2e-spanning FAILED
+        id: 6b72b1ad-c40a-4551-a9b3-1fa4bd3d427f
+        systemId: null
+        hostName: null
+        operator: null
+        partNumber: migration-e2e-spanning
+        serialNumber: null
+        totalTimeInSeconds: 0.0
+        keywords: []
+        properties:
+          slcli.e2e.owner: migration-e2e-discovery
+        fileIds: []
+        statusTypeSummary:
+          LOOPING: 0
+          SKIPPED: 0
+          CUSTOM: 0
+          DONE: 0
+          PASSED: 0
+          FAILED: 0
+          RUNNING: 0
+          WAITING: 0
+          TERMINATED: 0
+          ERRORED: 0
+          TIMED_OUT: 0
+        workspace: 72e26583-0b36-4f77-99fb-50a6df279dda
+      continuationToken: NmI3MmIxYWQtYzQwYS00NTUxLWE5YjMtMWZhNGJkM2Q0Mjdm
 - request: POST /nitestmonitor/v2/delete-results
   body:
     ids:
-    - 41c6dcb7-dc95-4ebd-a8fe-2e4380accbc5
-    - 45c7ff65-de63-44ce-a1e6-6949aac3430f
-    - 75d1573f-954e-4968-9a0b-f36224faca62
-    - 793218d6-71e4-4a6e-a09f-569d6edf5386
-    - 8de7bda8-ac3e-413d-b4f2-e0296f9f15ba
-    - a92b6a2b-4bb9-42e3-97d4-3b901d700622
-    - bac2c1f4-0ff6-4c9b-aa7a-d2a3f50db947
-    - d73cb6ed-9fb3-4ddf-b3a5-511bc0ba6d88
-    - ec4e67c5-ff80-40c2-9971-94d4db708091
-    - f32750c6-60fe-4ded-be8d-c45bc4a8a07c
-    - a46a2bb9-3c1b-43da-9ab8-fa5f393d0d3c
+    - 2c13073f-b781-4363-9708-6a020c1e3edb
+    - 3dd7f020-c1e8-423c-ae24-80245b636493
+    - 3e6dfa34-a4da-4c53-bbc0-1b5e20b07597
+    - 872876b7-abb6-4db5-949f-3635b76a482a
+    - 9e15ccb2-5fa1-4f8a-ba1c-486fe733f4d6
+    - a3eb2e54-5c97-4014-a3c9-14784f598fff
+    - a621ed8a-f003-4726-b2b0-3b8a555078d9
+    - aae1281d-b193-4571-9515-77c401f12b0b
+    - c48098c6-b1c5-4a56-9a41-d13125f936f2
+    - f95ffc8e-0e05-45c2-b906-63dacacf0465
+    - 6b72b1ad-c40a-4551-a9b3-1fa4bd3d427f
     deleteSteps: true
   response:
     status: 204
 - request: POST /nitestmonitor/v2/delete-products
   body:
     ids:
-    - 15ad94ce-c664-487e-bd37-0d38590aa025
-    - ca4b1536-a45f-4569-bf81-a633876f26bc
-    - d3d273a5-f2ff-40ad-8cb4-8fb45d58dc4c
+    - 66c6d7db-5ad9-4a26-ab19-d2b04dbd322e
+    - 8c842a67-ae68-47e2-a515-5b327639b70c
+    - cd2cb406-60d1-4dbf-aade-5e10dc5269f1
   response:
     status: 204

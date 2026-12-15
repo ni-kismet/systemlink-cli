@@ -1,48 +1,4 @@
 exchanges:
-- request: GET /niauth/v1/auth
-  note: Sanitized authorization response from the E2E source profile.
-  response:
-    status: 200
-    contentType: application/json
-    body:
-      policies:
-      - statements:
-        - actions: ['*']
-          resource: ['*']
-          workspace: '*'
-- request: GET /niauth/v1/auth
-  note: Duplicate authorization response for the plan preflight.
-  response:
-    status: 200
-    contentType: application/json
-    body:
-      policies:
-      - statements:
-        - actions: ['*']
-          resource: ['*']
-          workspace: '*'
-- request: GET /niauth/v1/auth
-  note: Duplicate authorization response for the resumed discovery preflight.
-  response:
-    status: 200
-    contentType: application/json
-    body:
-      policies:
-      - statements:
-        - actions: ['*']
-          resource: ['*']
-          workspace: '*'
-- request: GET /niauth/v1/auth
-  note: Duplicate authorization response for the resumed plan preflight.
-  response:
-    status: 200
-    contentType: application/json
-    body:
-      policies:
-      - statements:
-        - actions: ['*']
-          resource: ['*']
-          workspace: '*'
 - request: GET /niuser/v1/workspaces?name=e2e-slcli-migration-source
   response:
     status: 200
@@ -111,20 +67,20 @@ exchanges:
     contentType: application/json
     body:
       products:
-      - id: 59113207-84b1-442f-8c11-e6f246e7ebef
+      - id: aaa1c446-eb1c-4b4e-99b5-2b93f6594f97
         partNumber: migration-e2e-fresh
         name: migration-e2e-fresh
         family: null
-        updatedAt: '2026-12-09T20:35:36.9888023Z'
+        updatedAt: '2026-12-15T19:27:50.1130628Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-testmonitor
         fileIds: []
-      - id: 08ca3faf-0ea1-475e-9344-e3ee5add5a91
+      - id: 2972ecd1-6387-411e-b9a2-34fec31b1097
         partNumber: migration-e2e-conflicting
         name: migration-e2e-conflicting
         family: null
-        updatedAt: '2026-12-09T20:35:36.9898032Z'
+        updatedAt: '2026-12-15T19:27:50.1130628Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-testmonitor
@@ -158,10 +114,10 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-09T20:35:37.7208216Z'
-        updatedAt: '2026-12-09T20:35:37.7598256Z'
+        startedAt: '2026-12-15T19:27:50.2331114Z'
+        updatedAt: '2026-12-15T19:27:50.2411078Z'
         programName: migration-e2e-fresh program
-        id: d851f8b8-40bd-4104-b6d9-24d82406425b
+        id: 098d1add-48b1-45fd-8418-c256a1894a12
         systemId: null
         hostName: null
         operator: null
@@ -188,10 +144,10 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-09T20:35:37.7218248Z'
-        updatedAt: '2026-12-09T20:35:37.8008151Z'
+        startedAt: '2026-12-15T19:27:50.2331114Z'
+        updatedAt: '2026-12-15T19:27:50.2411078Z'
         programName: migration-e2e-conflicting program
-        id: e76f7b4e-cfff-4da0-ac1d-5b8046ec1226
+        id: 7e34a866-d531-4966-9967-87e9d1461a07
         systemId: null
         hostName: null
         operator: null
@@ -218,7 +174,7 @@ exchanges:
 - request: POST /nitestmonitor/v2/steps
   body:
     steps:
-    - resultId: d851f8b8-40bd-4104-b6d9-24d82406425b
+    - resultId: 098d1add-48b1-45fd-8418-c256a1894a12
       parentId: root
       name: parent
       stepType: NumericLimitTest
@@ -235,19 +191,19 @@ exchanges:
       steps:
       - name: parent
         stepType: NumericLimitTest
-        stepId: fb9f138d-a136-41ac-aa74-ee91b010f992
+        stepId: c19e38b0-2a49-475b-9647-cc56702ed2c9
         parentId: root
-        resultId: d851f8b8-40bd-4104-b6d9-24d82406425b
+        resultId: 098d1add-48b1-45fd-8418-c256a1894a12
         path: parent
         pathIds:
         - root
-        - fb9f138d-a136-41ac-aa74-ee91b010f992
+        - c19e38b0-2a49-475b-9647-cc56702ed2c9
         status:
           statusType: PASSED
           statusName: Passed
         totalTimeInSeconds: 1.5
-        startedAt: '2026-12-09T20:35:38.1049302Z'
-        updatedAt: '2026-12-09T20:35:38.1049302Z'
+        startedAt: '2026-12-15T19:27:50.364103Z'
+        updatedAt: '2026-12-15T19:27:50.364103Z'
         inputs: []
         outputs: []
         dataModel: null
@@ -259,8 +215,8 @@ exchanges:
 - request: POST /nitestmonitor/v2/steps
   body:
     steps:
-    - resultId: d851f8b8-40bd-4104-b6d9-24d82406425b
-      parentId: fb9f138d-a136-41ac-aa74-ee91b010f992
+    - resultId: 098d1add-48b1-45fd-8418-c256a1894a12
+      parentId: c19e38b0-2a49-475b-9647-cc56702ed2c9
       name: child
       stepType: NumericLimitTest
       status:
@@ -276,22 +232,22 @@ exchanges:
       steps:
       - name: child
         stepType: NumericLimitTest
-        stepId: 452b990f-7df2-4941-9995-37454bee3b17
-        parentId: fb9f138d-a136-41ac-aa74-ee91b010f992
-        resultId: d851f8b8-40bd-4104-b6d9-24d82406425b
+        stepId: d73ccbb0-496f-4d38-8b59-ab174e34ad87
+        parentId: c19e38b0-2a49-475b-9647-cc56702ed2c9
+        resultId: 098d1add-48b1-45fd-8418-c256a1894a12
         path: |-
           parent
           child
         pathIds:
         - root
-        - fb9f138d-a136-41ac-aa74-ee91b010f992
-        - 452b990f-7df2-4941-9995-37454bee3b17
+        - c19e38b0-2a49-475b-9647-cc56702ed2c9
+        - d73ccbb0-496f-4d38-8b59-ab174e34ad87
         status:
           statusType: PASSED
           statusName: Passed
         totalTimeInSeconds: 1.5
-        startedAt: '2026-12-09T20:35:38.3268294Z'
-        updatedAt: '2026-12-09T20:35:38.3268294Z'
+        startedAt: '2026-12-15T19:27:52.5894489Z'
+        updatedAt: '2026-12-15T19:27:52.5894489Z'
         inputs: []
         outputs: []
         dataModel: null
@@ -303,8 +259,8 @@ exchanges:
 - request: POST /nitestmonitor/v2/steps
   body:
     steps:
-    - resultId: d851f8b8-40bd-4104-b6d9-24d82406425b
-      parentId: 452b990f-7df2-4941-9995-37454bee3b17
+    - resultId: 098d1add-48b1-45fd-8418-c256a1894a12
+      parentId: d73ccbb0-496f-4d38-8b59-ab174e34ad87
       name: grandchild
       stepType: NumericLimitTest
       status:
@@ -320,24 +276,24 @@ exchanges:
       steps:
       - name: grandchild
         stepType: NumericLimitTest
-        stepId: 3f589307-5a5a-4061-8846-45a32ed1271e
-        parentId: 452b990f-7df2-4941-9995-37454bee3b17
-        resultId: d851f8b8-40bd-4104-b6d9-24d82406425b
+        stepId: 7cca2ce9-f147-4f66-afa9-20d683aee31a
+        parentId: d73ccbb0-496f-4d38-8b59-ab174e34ad87
+        resultId: 098d1add-48b1-45fd-8418-c256a1894a12
         path: |-
           parent
           child
           grandchild
         pathIds:
         - root
-        - fb9f138d-a136-41ac-aa74-ee91b010f992
-        - 452b990f-7df2-4941-9995-37454bee3b17
-        - 3f589307-5a5a-4061-8846-45a32ed1271e
+        - c19e38b0-2a49-475b-9647-cc56702ed2c9
+        - d73ccbb0-496f-4d38-8b59-ab174e34ad87
+        - 7cca2ce9-f147-4f66-afa9-20d683aee31a
         status:
           statusType: PASSED
           statusName: Passed
         totalTimeInSeconds: 1.5
-        startedAt: '2026-12-09T20:35:38.3828293Z'
-        updatedAt: '2026-12-09T20:35:38.3828293Z'
+        startedAt: '2026-12-15T19:27:52.6414692Z'
+        updatedAt: '2026-12-15T19:27:52.6414692Z'
         inputs: []
         outputs: []
         dataModel: null
@@ -352,6 +308,68 @@ exchanges:
     contentType: application/json; charset=utf-8
     body:
       totalCount: 5
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: GET /niauth/v1/auth
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      org:
+        id: 8ef9d741-74fe-4dc6-b343-0c4ba4c5807f
+        name: SystemLink Server
+        ownerId: 9875d36a-5fac-4422-b333-023a6a2beddc
+      policies:
+      - statements:
+        - actions:
+          - '*'
+          resource:
+          - '*'
+          workspace: '*'
+      properties: null
+      user:
+        acceptedToS: true
+        created: '2026-09-02T20:37:19.115Z'
+        email: '-'
+        entitlements:
+          entitled: 'no'
+          entitlements: []
+          evaluation:
+            expiresOn: null
+            used: false
+          expiresOn: null
+        firstName: Admin
+        id: 9875d36a-5fac-4422-b333-023a6a2beddc
+        keywords: []
+        lastName: User
+        login: admin
+        niuaId: admin
+        orgId: 8ef9d741-74fe-4dc6-b343-0c4ba4c5807f
+        phone: null
+        policies:
+        - add94bfd-0c0f-4ffe-a959-c6848c32956b
+        properties: {}
+        status: active
+        updated: '2026-12-07T23:07:19.312Z'
       workspaces:
       - default: true
         enabled: true
@@ -407,10 +425,10 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-09T20:35:37.720821Z'
-        updatedAt: '2026-12-09T20:35:38.396833Z'
+        startedAt: '2026-12-15T19:27:50.233111Z'
+        updatedAt: '2026-12-15T19:27:52.64847Z'
         programName: migration-e2e-fresh program
-        id: d851f8b8-40bd-4104-b6d9-24d82406425b
+        id: 098d1add-48b1-45fd-8418-c256a1894a12
         systemId: null
         hostName: null
         operator: null
@@ -437,10 +455,10 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-09T20:35:37.721824Z'
-        updatedAt: '2026-12-09T20:35:37.800815Z'
+        startedAt: '2026-12-15T19:27:50.233111Z'
+        updatedAt: '2026-12-15T19:27:50.241107Z'
         programName: migration-e2e-conflicting program
-        id: e76f7b4e-cfff-4da0-ac1d-5b8046ec1226
+        id: 7e34a866-d531-4966-9967-87e9d1461a07
         systemId: null
         hostName: null
         operator: null
@@ -464,7 +482,7 @@ exchanges:
           ERRORED: 0
           TIMED_OUT: 0
         workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
-      continuationToken: ZTc2ZjdiNGUtY2ZmZi00ZGEwLWFjMWQtNWI4MDQ2ZWMxMjI2
+      continuationToken: N2UzNGE4NjYtZDUzMS00OTY2LTk5NjctODdlOWQxNDYxYTA3
 - request: POST /nitestmonitor/v2/query-products
   body:
     take: 1000
@@ -474,11 +492,11 @@ exchanges:
     contentType: application/json
     body:
       products:
-      - id: 08ca3faf-0ea1-475e-9344-e3ee5add5a91
+      - id: 2972ecd1-6387-411e-b9a2-34fec31b1097
         partNumber: migration-e2e-conflicting
         name: migration-e2e-conflicting
         family: null
-        updatedAt: '2026-12-09T20:35:36.989803Z'
+        updatedAt: '2026-12-15T19:27:50.113062Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-testmonitor
@@ -491,16 +509,16 @@ exchanges:
         keywords: []
         properties: {}
         fileIds: []
-      - id: 59113207-84b1-442f-8c11-e6f246e7ebef
+      - id: aaa1c446-eb1c-4b4e-99b5-2b93f6594f97
         partNumber: migration-e2e-fresh
         name: migration-e2e-fresh
         family: null
-        updatedAt: '2026-12-09T20:35:36.988802Z'
+        updatedAt: '2026-12-15T19:27:50.113062Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-testmonitor
         fileIds: []
-      continuationToken: NTkxMTMyMDctODRiMS00NDJmLThjMTEtZTZmMjQ2ZTdlYmVm
+      continuationToken: YWFhMWM0NDYtZWIxYy00YjRlLTk5YjUtMmI5M2Y2NTk0Zjk3
 - request: POST /niapm/v1/query-assets
   body:
     skip: 0
@@ -552,25 +570,72 @@ exchanges:
     status: 200
     contentType: application/json; charset=utf-8
     body:
-      feeds:
-      - id: 6b0eea7ac95a486199820ece
-        feedName: e2e-slcli-migration-feeds
-        name: e2e-slcli-migration-feeds
-        directoryUri: /nirepo/v1/files/feeds/dfbab249-2ff7-44ef-aa78-c838ccdcce4b
-        platform: ni-linux-rt
-        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
-        packageSources: []
-        lastUpdated: '2026-12-01T15:40:42.874Z'
-        ready: true
-- request: GET /nirepo/v1/feeds/6b0eea7ac95a486199820ece/packages?omitFeedReferences=true
+      feeds: []
+- request: GET /niauth/v1/auth
   response:
     status: 200
     contentType: application/json; charset=utf-8
     body:
-      packages: []
+      org:
+        id: 8ef9d741-74fe-4dc6-b343-0c4ba4c5807f
+        name: SystemLink Server
+        ownerId: 9875d36a-5fac-4422-b333-023a6a2beddc
+      policies:
+      - statements:
+        - actions:
+          - '*'
+          resource:
+          - '*'
+          workspace: '*'
+      properties: null
+      user:
+        acceptedToS: true
+        created: '2026-09-02T20:37:19.115Z'
+        email: '-'
+        entitlements:
+          entitled: 'no'
+          entitlements: []
+          evaluation:
+            expiresOn: null
+            used: false
+          expiresOn: null
+        firstName: Admin
+        id: 9875d36a-5fac-4422-b333-023a6a2beddc
+        keywords: []
+        lastName: User
+        login: admin
+        niuaId: admin
+        orgId: 8ef9d741-74fe-4dc6-b343-0c4ba4c5807f
+        phone: null
+        policies:
+        - add94bfd-0c0f-4ffe-a959-c6848c32956b
+        properties: {}
+        status: active
+        updated: '2026-12-07T23:07:19.312Z'
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
 - request: POST /nitestmonitor/v2/query-products
   body:
-    filter: id == "08ca3faf-0ea1-475e-9344-e3ee5add5a91" || id == "59113207-84b1-442f-8c11-e6f246e7ebef"
+    filter: id == "2972ecd1-6387-411e-b9a2-34fec31b1097" || id == "aaa1c446-eb1c-4b4e-99b5-2b93f6594f97"
     substitutions: []
     take: 1000
     descending: false
@@ -579,28 +644,28 @@ exchanges:
     contentType: application/json
     body:
       products:
-      - id: 08ca3faf-0ea1-475e-9344-e3ee5add5a91
+      - id: 2972ecd1-6387-411e-b9a2-34fec31b1097
         partNumber: migration-e2e-conflicting
         name: migration-e2e-conflicting
         family: null
-        updatedAt: '2026-12-09T20:35:36.989803Z'
+        updatedAt: '2026-12-15T19:27:50.113062Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-testmonitor
         fileIds: []
-      - id: 59113207-84b1-442f-8c11-e6f246e7ebef
+      - id: aaa1c446-eb1c-4b4e-99b5-2b93f6594f97
         partNumber: migration-e2e-fresh
         name: migration-e2e-fresh
         family: null
-        updatedAt: '2026-12-09T20:35:36.988802Z'
+        updatedAt: '2026-12-15T19:27:50.113062Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-testmonitor
         fileIds: []
-      continuationToken: NTkxMTMyMDctODRiMS00NDJmLThjMTEtZTZmMjQ2ZTdlYmVm
+      continuationToken: YWFhMWM0NDYtZWIxYy00YjRlLTk5YjUtMmI5M2Y2NTk0Zjk3
 - request: POST /nitestmonitor/v2/query-results
   body:
-    filter: id == "d851f8b8-40bd-4104-b6d9-24d82406425b" || id == "e76f7b4e-cfff-4da0-ac1d-5b8046ec1226"
+    filter: id == "098d1add-48b1-45fd-8418-c256a1894a12" || id == "7e34a866-d531-4966-9967-87e9d1461a07"
     substitutions: []
     take: 1000
     descending: false
@@ -612,10 +677,10 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-09T20:35:37.720821Z'
-        updatedAt: '2026-12-09T20:35:38.396833Z'
+        startedAt: '2026-12-15T19:27:50.233111Z'
+        updatedAt: '2026-12-15T19:27:52.64847Z'
         programName: migration-e2e-fresh program
-        id: d851f8b8-40bd-4104-b6d9-24d82406425b
+        id: 098d1add-48b1-45fd-8418-c256a1894a12
         systemId: null
         hostName: null
         operator: null
@@ -642,10 +707,10 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-09T20:35:37.721824Z'
-        updatedAt: '2026-12-09T20:35:37.800815Z'
+        startedAt: '2026-12-15T19:27:50.233111Z'
+        updatedAt: '2026-12-15T19:27:50.241107Z'
         programName: migration-e2e-conflicting program
-        id: e76f7b4e-cfff-4da0-ac1d-5b8046ec1226
+        id: 7e34a866-d531-4966-9967-87e9d1461a07
         systemId: null
         hostName: null
         operator: null
@@ -669,12 +734,12 @@ exchanges:
           ERRORED: 0
           TIMED_OUT: 0
         workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
-      continuationToken: ZTc2ZjdiNGUtY2ZmZi00ZGEwLWFjMWQtNWI4MDQ2ZWMxMjI2
+      continuationToken: N2UzNGE4NjYtZDUzMS00OTY2LTk5NjctODdlOWQxNDYxYTA3
 - request: POST /nitestmonitor/v2/query-steps
   body:
     filter: resultId == @0
     substitutions:
-    - d851f8b8-40bd-4104-b6d9-24d82406425b
+    - 098d1add-48b1-45fd-8418-c256a1894a12
     take: 1000
     descending: false
   response:
@@ -682,26 +747,52 @@ exchanges:
     contentType: application/json
     body:
       steps:
+      - name: child
+        stepType: NumericLimitTest
+        stepId: d73ccbb0-496f-4d38-8b59-ab174e34ad87
+        parentId: c19e38b0-2a49-475b-9647-cc56702ed2c9
+        resultId: 098d1add-48b1-45fd-8418-c256a1894a12
+        path: |-
+          parent
+          child
+        pathIds:
+        - root
+        - c19e38b0-2a49-475b-9647-cc56702ed2c9
+        - d73ccbb0-496f-4d38-8b59-ab174e34ad87
+        status:
+          statusType: PASSED
+          statusName: Passed
+        totalTimeInSeconds: 1.5
+        startedAt: '2026-12-15T19:27:52.589448Z'
+        updatedAt: '2026-12-15T19:27:52.645476Z'
+        inputs: []
+        outputs: []
+        dataModel: null
+        data:
+          text: ''
+          parameters: []
+        hasChildren: true
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - name: grandchild
         stepType: NumericLimitTest
-        stepId: 3f589307-5a5a-4061-8846-45a32ed1271e
-        parentId: 452b990f-7df2-4941-9995-37454bee3b17
-        resultId: d851f8b8-40bd-4104-b6d9-24d82406425b
+        stepId: 7cca2ce9-f147-4f66-afa9-20d683aee31a
+        parentId: d73ccbb0-496f-4d38-8b59-ab174e34ad87
+        resultId: 098d1add-48b1-45fd-8418-c256a1894a12
         path: |-
           parent
           child
           grandchild
         pathIds:
         - root
-        - fb9f138d-a136-41ac-aa74-ee91b010f992
-        - 452b990f-7df2-4941-9995-37454bee3b17
-        - 3f589307-5a5a-4061-8846-45a32ed1271e
+        - c19e38b0-2a49-475b-9647-cc56702ed2c9
+        - d73ccbb0-496f-4d38-8b59-ab174e34ad87
+        - 7cca2ce9-f147-4f66-afa9-20d683aee31a
         status:
           statusType: PASSED
           statusName: Passed
         totalTimeInSeconds: 1.5
-        startedAt: '2026-12-09T20:35:38.382829Z'
-        updatedAt: '2026-12-09T20:35:38.382829Z'
+        startedAt: '2026-12-15T19:27:52.641469Z'
+        updatedAt: '2026-12-15T19:27:52.641469Z'
         inputs: []
         outputs: []
         dataModel: null
@@ -710,47 +801,21 @@ exchanges:
           parameters: []
         hasChildren: false
         workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
-      - name: child
-        stepType: NumericLimitTest
-        stepId: 452b990f-7df2-4941-9995-37454bee3b17
-        parentId: fb9f138d-a136-41ac-aa74-ee91b010f992
-        resultId: d851f8b8-40bd-4104-b6d9-24d82406425b
-        path: |-
-          parent
-          child
-        pathIds:
-        - root
-        - fb9f138d-a136-41ac-aa74-ee91b010f992
-        - 452b990f-7df2-4941-9995-37454bee3b17
-        status:
-          statusType: PASSED
-          statusName: Passed
-        totalTimeInSeconds: 1.5
-        startedAt: '2026-12-09T20:35:38.326829Z'
-        updatedAt: '2026-12-09T20:35:38.391837Z'
-        inputs: []
-        outputs: []
-        dataModel: null
-        data:
-          text: ''
-          parameters: []
-        hasChildren: true
-        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
       - name: parent
         stepType: NumericLimitTest
-        stepId: fb9f138d-a136-41ac-aa74-ee91b010f992
+        stepId: c19e38b0-2a49-475b-9647-cc56702ed2c9
         parentId: root
-        resultId: d851f8b8-40bd-4104-b6d9-24d82406425b
+        resultId: 098d1add-48b1-45fd-8418-c256a1894a12
         path: parent
         pathIds:
         - root
-        - fb9f138d-a136-41ac-aa74-ee91b010f992
+        - c19e38b0-2a49-475b-9647-cc56702ed2c9
         status:
           statusType: PASSED
           statusName: Passed
         totalTimeInSeconds: 1.5
-        startedAt: '2026-12-09T20:35:38.10493Z'
-        updatedAt: '2026-12-09T20:35:38.349834Z'
+        startedAt: '2026-12-15T19:27:50.364103Z'
+        updatedAt: '2026-12-15T19:27:52.61044Z'
         inputs: []
         outputs: []
         dataModel: null
@@ -759,12 +824,12 @@ exchanges:
           parameters: []
         hasChildren: true
         workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
-      continuationToken: ZGRjYzQ3ZjItZDhkOC00ZmI4LTg1OTctYjRhMTAwNjJkNmJh
+      continuationToken: ZmZmYjhmNjAtODk0OS00MDIyLTg1ZTctNGJkZjhhYWM0OTlj
 - request: POST /nitestmonitor/v2/query-steps
   body:
     filter: resultId == @0
     substitutions:
-    - e76f7b4e-cfff-4da0-ac1d-5b8046ec1226
+    - 7e34a866-d531-4966-9967-87e9d1461a07
     take: 1000
     descending: false
   response:
@@ -773,12 +838,47 @@ exchanges:
     body:
       steps: []
       continuationToken: null
-- request: GET /niuser/v1/workspaces?take=100&skip=0
+- request: GET /niauth/v1/auth
   response:
     status: 200
     contentType: application/json; charset=utf-8
     body:
-      totalCount: 5
+      org:
+        id: 8ef9d741-74fe-4dc6-b343-0c4ba4c5807f
+        name: SystemLink Server
+        ownerId: 9875d36a-5fac-4422-b333-023a6a2beddc
+      policies:
+      - statements:
+        - actions:
+          - '*'
+          resource:
+          - '*'
+          workspace: '*'
+      properties: null
+      user:
+        acceptedToS: true
+        created: '2026-09-02T20:37:19.115Z'
+        email: '-'
+        entitlements:
+          entitled: 'no'
+          entitlements: []
+          evaluation:
+            expiresOn: null
+            used: false
+          expiresOn: null
+        firstName: Admin
+        id: 9875d36a-5fac-4422-b333-023a6a2beddc
+        keywords: []
+        lastName: User
+        login: admin
+        niuaId: admin
+        orgId: 8ef9d741-74fe-4dc6-b343-0c4ba4c5807f
+        phone: null
+        policies:
+        - add94bfd-0c0f-4ffe-a959-c6848c32956b
+        properties: {}
+        status: active
+        updated: '2026-12-07T23:07:19.312Z'
       workspaces:
       - default: true
         enabled: true
@@ -800,100 +900,72 @@ exchanges:
         enabled: true
         id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
         name: e2e-slcli-migration-files-source
-- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=3aeed209-8f57-446c-9fb6-1b2b66866ca3
-  body: {}
+- request: GET /niauth/v1/auth
   response:
     status: 200
-    contentType: application/json
+    contentType: application/json; charset=utf-8
     body:
-      _links:
-        self:
-          href: /nifile/v1/service-groups/Default/query-files
-        search:
-          href: /nifile/v1/service-groups/Default/files
-        query:
-          href: /nifile/v1/service-groups/Default/query-files
-        upload:
-          href: /nifile/v1/service-groups/Default/upload-files
-        deleteFiles:
-          href: /nifile/v1/service-groups/Default/delete-files
-      availableFiles: []
-      totalCount: 0
-- request: POST /nitestmonitor/v2/query-results
-  body:
-    filter: workspace == @0
-    substitutions:
-    - 3aeed209-8f57-446c-9fb6-1b2b66866ca3
-    take: 1000
-    descending: false
-  response:
-    status: 200
-    contentType: application/json
-    body:
-      results:
-      - status:
-          statusType: PASSED
-          statusName: Passed
-        startedAt: '2026-12-09T20:35:37.720821Z'
-        updatedAt: '2026-12-09T20:35:38.396833Z'
-        programName: migration-e2e-fresh program
-        id: d851f8b8-40bd-4104-b6d9-24d82406425b
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-fresh
-        serialNumber: SN-1
-        totalTimeInSeconds: 0.0
+      org:
+        id: 8ef9d741-74fe-4dc6-b343-0c4ba4c5807f
+        name: SystemLink Server
+        ownerId: 9875d36a-5fac-4422-b333-023a6a2beddc
+      policies:
+      - statements:
+        - actions:
+          - '*'
+          resource:
+          - '*'
+          workspace: '*'
+      properties: null
+      user:
+        acceptedToS: true
+        created: '2026-09-02T20:37:19.115Z'
+        email: '-'
+        entitlements:
+          entitled: 'no'
+          entitlements: []
+          evaluation:
+            expiresOn: null
+            used: false
+          expiresOn: null
+        firstName: Admin
+        id: 9875d36a-5fac-4422-b333-023a6a2beddc
         keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-testmonitor
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 1
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
-      - status:
-          statusType: PASSED
-          statusName: Passed
-        startedAt: '2026-12-09T20:35:37.721824Z'
-        updatedAt: '2026-12-09T20:35:37.800815Z'
-        programName: migration-e2e-conflicting program
-        id: e76f7b4e-cfff-4da0-ac1d-5b8046ec1226
-        systemId: null
-        hostName: null
-        operator: null
-        partNumber: migration-e2e-conflicting
-        serialNumber: SN-1
-        totalTimeInSeconds: 0.0
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-testmonitor
-        fileIds: []
-        statusTypeSummary:
-          LOOPING: 0
-          SKIPPED: 0
-          CUSTOM: 0
-          DONE: 0
-          PASSED: 0
-          FAILED: 0
-          RUNNING: 0
-          WAITING: 0
-          TERMINATED: 0
-          ERRORED: 0
-          TIMED_OUT: 0
-        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
-      continuationToken: ZTc2ZjdiNGUtY2ZmZi00ZGEwLWFjMWQtNWI4MDQ2ZWMxMjI2
+        lastName: User
+        login: admin
+        niuaId: admin
+        orgId: 8ef9d741-74fe-4dc6-b343-0c4ba4c5807f
+        phone: null
+        policies:
+        - add94bfd-0c0f-4ffe-a959-c6848c32956b
+        properties: {}
+        status: active
+        updated: '2026-12-07T23:07:19.312Z'
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
 - request: POST /nitestmonitor/v2/query-products
   body:
+    filter: id == "2972ecd1-6387-411e-b9a2-34fec31b1097"
+    substitutions: []
     take: 1000
     descending: false
   response:
@@ -901,100 +973,16 @@ exchanges:
     contentType: application/json
     body:
       products:
-      - id: 08ca3faf-0ea1-475e-9344-e3ee5add5a91
+      - id: 2972ecd1-6387-411e-b9a2-34fec31b1097
         partNumber: migration-e2e-conflicting
         name: migration-e2e-conflicting
         family: null
-        updatedAt: '2026-12-09T20:35:36.989803Z'
+        updatedAt: '2026-12-15T19:27:50.113062Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-testmonitor
         fileIds: []
-      - id: 438e63bd-682f-4d0e-8224-397ea46a5372
-        partNumber: probe
-        name: null
-        family: null
-        updatedAt: '2026-10-28T20:01:54.195931Z'
-        keywords: []
-        properties: {}
-        fileIds: []
-      - id: 59113207-84b1-442f-8c11-e6f246e7ebef
-        partNumber: migration-e2e-fresh
-        name: migration-e2e-fresh
-        family: null
-        updatedAt: '2026-12-09T20:35:36.988802Z'
-        keywords: []
-        properties:
-          slcli.e2e.owner: migration-e2e-testmonitor
-        fileIds: []
-      continuationToken: NTkxMTMyMDctODRiMS00NDJmLThjMTEtZTZmMjQ2ZTdlYmVm
-- request: POST /niapm/v1/query-assets
-  body:
-    skip: 0
-    take: 1000
-    descending: false
-  response:
-    status: 200
-    contentType: application/json; charset=utf-8
-    body:
-      assets:
-      - modelName: Virtual Machine
-        modelNumber: 0
-        serialNumber: 9044-8930-5670-1006-2434-9954-92
-        vendorName: Microsoft Corporation
-        vendorNumber: 0
-        busType: BUILT_IN_SYSTEM
-        name: WinDev2407Eval
-        assetType: SYSTEM
-        discoveryType: AUTOMATIC
-        firmwareVersion: Hyper-V UEFI Release v4.1
-        hardwareVersion: Hyper-V UEFI Release v4.1
-        visaResourceName: ''
-        temperatureSensors: []
-        supportsSelfCalibration: false
-        supportsExternalCalibration: false
-        isNIAsset: false
-        id: 4efb9e10-437d-4d8a-ba4d-a27d85509ac2
-        location:
-          minionId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
-          parent: ''
-          resourceUri: system
-          slotNumber: -1
-          systemName: WinDev2407Eval
-          state:
-            assetPresence: PRESENT
-            systemConnection: DISCONNECTED
-        calibrationStatus: OK
-        isSystemController: true
-        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
-        properties: {}
-        keywords: []
-        lastUpdatedTimestamp: '2026-09-04T21:24:14.780Z'
-        fileIds: []
-        supportsSelfTest: false
-        supportsReset: false
-      totalCount: 1
-- request: GET /nirepo/v1/feeds?omitPackageReferences=true
-  response:
-    status: 200
-    contentType: application/json; charset=utf-8
-    body:
-      feeds:
-      - id: 6b0eea7ac95a486199820ece
-        feedName: e2e-slcli-migration-feeds
-        name: e2e-slcli-migration-feeds
-        directoryUri: /nirepo/v1/files/feeds/dfbab249-2ff7-44ef-aa78-c838ccdcce4b
-        platform: ni-linux-rt
-        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
-        packageSources: []
-        lastUpdated: '2026-12-01T15:40:42.874Z'
-        ready: true
-- request: GET /nirepo/v1/feeds/6b0eea7ac95a486199820ece/packages?omitFeedReferences=true
-  response:
-    status: 200
-    contentType: application/json; charset=utf-8
-    body:
-      packages: []
+      continuationToken: Mjk3MmVjZDEtNjM4Ny00MTFlLWI5YTItMzRmZWMzMWIxMDk3
 - request: POST /nitestmonitor/v2/query-products
   body:
     filter: properties["slcli.e2e.owner"] == "migration-e2e-testmonitor"
@@ -1006,25 +994,25 @@ exchanges:
     contentType: application/json
     body:
       products:
-      - id: 08ca3faf-0ea1-475e-9344-e3ee5add5a91
+      - id: 2972ecd1-6387-411e-b9a2-34fec31b1097
         partNumber: migration-e2e-conflicting
         name: migration-e2e-conflicting
         family: null
-        updatedAt: '2026-12-09T20:35:36.989803Z'
+        updatedAt: '2026-12-15T19:27:50.113062Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-testmonitor
         fileIds: []
-      - id: 59113207-84b1-442f-8c11-e6f246e7ebef
+      - id: aaa1c446-eb1c-4b4e-99b5-2b93f6594f97
         partNumber: migration-e2e-fresh
         name: migration-e2e-fresh
         family: null
-        updatedAt: '2026-12-09T20:35:36.988802Z'
+        updatedAt: '2026-12-15T19:27:50.113062Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-e2e-testmonitor
         fileIds: []
-      continuationToken: NTkxMTMyMDctODRiMS00NDJmLThjMTEtZTZmMjQ2ZTdlYmVm
+      continuationToken: YWFhMWM0NDYtZWIxYy00YjRlLTk5YjUtMmI5M2Y2NTk0Zjk3
 - request: POST /nitestmonitor/v2/query-results
   body:
     filter: properties["slcli.e2e.owner"] == @0 && workspace == @1
@@ -1041,10 +1029,10 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-09T20:35:37.720821Z'
-        updatedAt: '2026-12-09T20:35:38.396833Z'
+        startedAt: '2026-12-15T19:27:50.233111Z'
+        updatedAt: '2026-12-15T19:27:52.64847Z'
         programName: migration-e2e-fresh program
-        id: d851f8b8-40bd-4104-b6d9-24d82406425b
+        id: 098d1add-48b1-45fd-8418-c256a1894a12
         systemId: null
         hostName: null
         operator: null
@@ -1071,10 +1059,10 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-09T20:35:37.721824Z'
-        updatedAt: '2026-12-09T20:35:37.800815Z'
+        startedAt: '2026-12-15T19:27:50.233111Z'
+        updatedAt: '2026-12-15T19:27:50.241107Z'
         programName: migration-e2e-conflicting program
-        id: e76f7b4e-cfff-4da0-ac1d-5b8046ec1226
+        id: 7e34a866-d531-4966-9967-87e9d1461a07
         systemId: null
         hostName: null
         operator: null
@@ -1098,19 +1086,19 @@ exchanges:
           ERRORED: 0
           TIMED_OUT: 0
         workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
-      continuationToken: ZTc2ZjdiNGUtY2ZmZi00ZGEwLWFjMWQtNWI4MDQ2ZWMxMjI2
+      continuationToken: N2UzNGE4NjYtZDUzMS00OTY2LTk5NjctODdlOWQxNDYxYTA3
 - request: POST /nitestmonitor/v2/delete-results
   body:
     ids:
-    - d851f8b8-40bd-4104-b6d9-24d82406425b
-    - e76f7b4e-cfff-4da0-ac1d-5b8046ec1226
+    - 098d1add-48b1-45fd-8418-c256a1894a12
+    - 7e34a866-d531-4966-9967-87e9d1461a07
     deleteSteps: true
   response:
     status: 204
 - request: POST /nitestmonitor/v2/delete-products
   body:
     ids:
-    - 08ca3faf-0ea1-475e-9344-e3ee5add5a91
-    - 59113207-84b1-442f-8c11-e6f246e7ebef
+    - 2972ecd1-6387-411e-b9a2-34fec31b1097
+    - aaa1c446-eb1c-4b4e-99b5-2b93f6594f97
   response:
     status: 204
