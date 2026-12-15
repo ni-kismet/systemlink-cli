@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.18.2 (2026-12-15)
+
+### Bug Fixes
+
+- Update Python runtime dependencies. (deps-renovate-python-runtime-dependencies)
+
+
 ## v3.18.1 (2026-12-14)
 
 ### Other Changes
