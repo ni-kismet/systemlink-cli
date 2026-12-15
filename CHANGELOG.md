@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.19.0 (2026-12-15)
+
+### Features
+
+- Migration planning leaves out files, products, and completed results that earlier migrations from the same source already created on the destination. (global-reconciliation)
+
+
 ## v3.18.2 (2026-12-15)
 
 ### Bug Fixes
