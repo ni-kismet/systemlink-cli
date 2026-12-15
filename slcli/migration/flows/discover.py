@@ -115,5 +115,7 @@ def _join(future: PrefectFuture[_T]) -> _T:
     while True:
         raise_if_interrupted()
         if future.state.is_final():
-            return future.result()
+            result = future.result()
+            raise_if_interrupted()
+            return result
         future.wait(timeout=0.1)

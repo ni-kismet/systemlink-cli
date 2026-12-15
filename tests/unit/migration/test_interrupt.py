@@ -144,6 +144,55 @@ def test_join_preserves_task_failure() -> None:
     assert exc.value is error
 
 
+@pytest.mark.parametrize("interrupted_resource", ["assets", "feeds"])
+def test_discovery_does_not_plan_after_interrupt_during_result_loading(
+    monkeypatch: pytest.MonkeyPatch,
+    interrupted_resource: str,
+) -> None:
+    """Cancellation while loading discovery results prevents dependent planning."""
+    event = threading.Event()
+    token = interrupt._cancellation_event_context.set(event)
+    discovered_assets = AssetDiscovery()
+    discovered_feeds = FeedDiscovery()
+
+    def load_result() -> object:
+        event.set()
+        return discovered_assets if interrupted_resource == "assets" else discovered_feeds
+
+    def completed_task(value: object) -> MagicMock:
+        task = MagicMock()
+        task.submit.return_value.state.is_final.return_value = True
+        task.submit.return_value.result.return_value = value
+        return task
+
+    files = completed_task(FileDiscovery())
+    test_monitor = completed_task(TestMonitorDiscovery())
+    assets = completed_task(discovered_assets)
+    feeds = completed_task(discovered_feeds)
+    (
+        assets if interrupted_resource == "assets" else feeds
+    ).submit.return_value.result.side_effect = load_result
+    asset_plan = completed_task(discovered_assets)
+    feed_plan = completed_task(discovered_feeds)
+    monkeypatch.setattr(discover, "discover_workspaces_task", lambda *_args: DiscoveredWorkspaces())
+    monkeypatch.setattr(
+        discover, "report_missing_permissions_and_prompt_to_continue", lambda _: None
+    )
+    monkeypatch.setattr(discover, "discover_files_task", files)
+    monkeypatch.setattr(discover, "discover_test_monitor_task", test_monitor)
+    monkeypatch.setattr(discover, "discover_assets_task", assets)
+    monkeypatch.setattr(discover, "discover_feeds_task", feeds)
+    monkeypatch.setattr(discover, "plan_assets_task", asset_plan)
+    monkeypatch.setattr(discover, "plan_feeds_task", feed_plan)
+    try:
+        with pytest.raises(interrupt.MigrationInterruptedError):
+            discover.discover_flow.fn("migration", "source", "destination", None)
+    finally:
+        interrupt._cancellation_event_context.reset(token)
+
+    (asset_plan if interrupted_resource == "assets" else feed_plan).submit.assert_not_called()
+
+
 @pytest.mark.parametrize("stage", ["plan", "apply"])
 def test_cancelled_orchestration_does_not_save_or_apply(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stage: str
