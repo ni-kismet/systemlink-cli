@@ -16,7 +16,6 @@ from slcli.migration.files.client import FileContent, SourceFile
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
 from slcli.migration.files.reconciliation import FileReconciliation, reconcile_files
 from slcli.migration.files.transfer import (
-    MIGRATED_SOURCE_ID,
     split_into_batches,
     transfer_batch,
 )
@@ -145,7 +144,6 @@ def test_batch_uploads_files_under_intended_ids() -> None:
             "filename": "a.txt",
             "properties": {
                 "Name": "a.txt",
-                MIGRATED_SOURCE_ID: "f1",
                 SOURCE_ID: "f1",
                 SOURCE_HOSTNAME: SOURCE,
                 MIGRATION_ID: MIGRATION,
@@ -164,7 +162,6 @@ def test_reconciliation_splits_batch_by_what_holds_each_destination_id() -> None
         existing={
             "new-uploaded": {
                 SOURCE_ID: "uploaded",
-                SOURCE_HOSTNAME: SOURCE,
                 MIGRATION_ID: MIGRATION,
             },
             "new-taken": {SOURCE_ID: "taken", SOURCE_HOSTNAME: SOURCE, MIGRATION_ID: "other"},
@@ -172,7 +169,7 @@ def test_reconciliation_splits_batch_by_what_holds_each_destination_id() -> None
     )
     id_map = {file.id: f"new-{file.id}" for file in (free, uploaded, taken)}
 
-    reconciliation = reconcile_files(files, [free, uploaded, taken], id_map, MIGRATION, SOURCE)
+    reconciliation = reconcile_files(files, [free, uploaded, taken], id_map, MIGRATION)
 
     assert reconciliation == FileReconciliation(
         to_migrate=(free,),
