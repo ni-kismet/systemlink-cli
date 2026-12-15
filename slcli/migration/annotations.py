@@ -14,6 +14,8 @@ Each check should use only the annotations its question needs:
   server, so they are always paired with ``MIGRATION_ID`` or ``SOURCE_HOSTNAME``.
 """
 
+from datetime import datetime, timezone
+
 SOURCE_ID = "Migration.SourceId"
 """ID of the source resource that a destination resource was copied from."""
 SOURCE_HOSTNAME = "Migration.SourceHostname"
@@ -22,7 +24,13 @@ MIGRATION_ID = "Migration.Id"
 """ID of the migration run that wrote the destination resource."""
 STATUS = "Migration.Status"
 STARTED_AT = "Migration.StartedAt"
+"""When the migration wrote the resource; the earliest per migration is when it started."""
 COMPLETED_AT = "Migration.CompletedAt"
 UNRESOLVED_FILE_IDS = "Migration.UnresolvedFileIds"
 INCOMPLETE = "INCOMPLETE"
 COMPLETE = "COMPLETE"
+
+
+def annotation_time() -> str:
+    """Return the current UTC time as written to ``STARTED_AT`` and ``COMPLETED_AT``."""
+    return datetime.now(timezone.utc).isoformat()

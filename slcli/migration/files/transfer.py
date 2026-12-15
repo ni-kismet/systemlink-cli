@@ -4,7 +4,13 @@ import logging
 from contextlib import AbstractContextManager
 from typing import Any, List, Mapping, Protocol, Sequence
 
-from slcli.migration.annotations import MIGRATION_ID, SOURCE_HOSTNAME, SOURCE_ID
+from slcli.migration.annotations import (
+    MIGRATION_ID,
+    SOURCE_HOSTNAME,
+    SOURCE_ID,
+    STARTED_AT,
+    annotation_time,
+)
 from slcli.migration.files.client import FileContent
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
 from slcli.migration.flows.batching import partition_by_weight
@@ -87,6 +93,7 @@ def transfer_batch(
             SOURCE_ID: file.id,
             SOURCE_HOSTNAME: source_hostname,
             MIGRATION_ID: migration_id,
+            STARTED_AT: annotation_time(),
         }
         try:
             actual_id = _upload_with_retry(
