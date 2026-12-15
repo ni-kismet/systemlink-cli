@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 from unittest.mock import MagicMock
 
 import click
@@ -96,10 +96,37 @@ def _named(names: Iterable[str]) -> List[Workspace]:
 
 
 def _stub_asset_and_feed_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(discovery_flow, "discover_assets_task", lambda *_args: AssetDiscovery())
-    monkeypatch.setattr(discovery_flow, "plan_assets_task", lambda *_args: AssetDiscovery())
-    monkeypatch.setattr(discovery_flow, "discover_feeds_task", lambda *_args: FeedDiscovery())
-    monkeypatch.setattr(discovery_flow, "plan_feeds_task", lambda *_args: FeedDiscovery())
+    monkeypatch.setattr(
+        discovery_flow, "discover_assets_task", _submitted_task(lambda *_args: AssetDiscovery())
+    )
+    monkeypatch.setattr(
+        discovery_flow, "plan_assets_task", _submitted_task(lambda *_args: AssetDiscovery())
+    )
+    monkeypatch.setattr(
+        discovery_flow, "discover_feeds_task", _submitted_task(lambda *_args: FeedDiscovery())
+    )
+    monkeypatch.setattr(
+        discovery_flow, "plan_feeds_task", _submitted_task(lambda *_args: FeedDiscovery())
+    )
+
+
+class _CompletedFuture:
+    def __init__(self, value: Any) -> None:
+        self.value = value
+        self.state = self
+
+    def is_final(self) -> bool:
+        return True
+
+    def result(self) -> Any:
+        return self.value
+
+
+def _submitted_task(function: Callable[..., Any]) -> MagicMock:
+    """Wrap a synchronous fake as a completed Prefect task future."""
+    task = MagicMock()
+    task.submit.side_effect = lambda *args: _CompletedFuture(function(*args))
+    return task
 
 
 @dataclass
@@ -345,13 +372,18 @@ def test_discovery_checks_permissions_after_workspaces_before_resources(
         "resolve_migration_connection",
         lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
     )
-    monkeypatch.setattr(discovery_flow, "discover_files_task", discover_files)
-    monkeypatch.setattr(discovery_flow, "discover_test_monitor_task", discover_test_monitor)
+    monkeypatch.setattr(discovery_flow, "discover_files_task", _submitted_task(discover_files))
+    monkeypatch.setattr(
+        discovery_flow,
+        "discover_test_monitor_task",
+        _submitted_task(discover_test_monitor),
+    )
     _stub_asset_and_feed_discovery(monkeypatch)
 
     discovery_flow.discover_flow.fn("migration", "source", "destination", {"Lab": "Lab"})
 
-    assert events == ["workspaces", "permissions", "files", "test monitor"]
+    assert events[:2] == ["workspaces", "permissions"]
+    assert set(events[2:]) == {"files", "test monitor"}
 
 
 @pytest.mark.parametrize("stage", ["discovery", "plan", "user"])
@@ -378,14 +410,14 @@ def test_preflight_continues_when_interactive_user_accepts(
         monkeypatch.setattr(discovery_flow, "resolve_migration_connection", connection)
         monkeypatch.setattr(discovery_flow, "check_permissions_needed_for_discovery", check)
         monkeypatch.setattr(discovery_flow, "discover_workspaces_task", lambda *_args: workspaces)
-        files = MagicMock(return_value=FileDiscovery())
-        test_monitor = MagicMock(return_value=TestMonitorDiscovery())
+        files = _submitted_task(lambda *_args: FileDiscovery())
+        test_monitor = _submitted_task(lambda *_args: TestMonitorDiscovery())
         monkeypatch.setattr(discovery_flow, "discover_files_task", files)
         monkeypatch.setattr(discovery_flow, "discover_test_monitor_task", test_monitor)
         _stub_asset_and_feed_discovery(monkeypatch)
         discovery_flow.discover_flow.fn("migration", "source", "destination", None)
-        files.assert_called_once()
-        test_monitor.assert_called_once()
+        files.submit.assert_called_once()
+        test_monitor.submit.assert_called_once()
     elif stage == "plan":
         monkeypatch.setattr(orchestration, "resolve_migration_connection", connection)
         monkeypatch.setattr(orchestration, "check_permissions_needed_for_resource_migration", check)
