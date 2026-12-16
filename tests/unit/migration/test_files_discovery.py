@@ -132,7 +132,7 @@ def test_mid_pagination_failure_contributes_no_partial_files(
 
     reported: List[Dict[str, int]] = []
     monkeypatch.setattr(
-        discovery_module, "discovery_found", lambda **counts: reported.append(counts)
+        discovery_module, "progress_counts", lambda **counts: reported.append(counts)
     )
     discovery = discover_files(PartialThenFail({}), _discovered_workspaces(["Lab"]))
 

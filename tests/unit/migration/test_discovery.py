@@ -283,7 +283,7 @@ def test_failed_workspace_contributes_no_partial_pages(monkeypatch: pytest.Monke
 
     reported: List[Dict[str, int]] = []
     monkeypatch.setattr(
-        discovery_module, "discovery_found", lambda **counts: reported.append(counts)
+        discovery_module, "progress_counts", lambda **counts: reported.append(counts)
     )
     discovery = discover_test_monitor(PartiallyFailing([], {}), _workspaces("Alpha"))
 

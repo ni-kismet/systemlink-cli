@@ -6,7 +6,7 @@ from typing import Iterable, List, Protocol
 
 from slcli.migration.files.client import SourceFile
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery
-from slcli.migration.progress import discovery_activity, discovery_found
+from slcli.migration.progress import progress_activity, progress_counts
 from slcli.migration.testmonitor.models import WorkspaceFailure
 from slcli.migration.workspaces import DiscoveredWorkspaces
 
@@ -32,7 +32,7 @@ def discover_files(client: FilesQuery, workspaces: DiscoveredWorkspaces) -> File
     """
     sorted_selected = tuple(sorted(workspaces.selected))
 
-    discovery_activity("Scanning source files...")
+    progress_activity("Scanning source files...")
     files: List[DiscoveredFile] = []
     failures: List[WorkspaceFailure] = []
     for workspace_name in sorted_selected:
@@ -59,10 +59,10 @@ def discover_files(client: FilesQuery, workspaces: DiscoveredWorkspaces) -> File
                 WorkspaceFailure(workspace=workspace_name, error_type=type(exc).__name__)
             )
             continue
-        discovery_found(files=len(files))
+        progress_counts(files=len(files))
 
     _throw_if_duplicate_ids(files)
-    discovery_activity("Planning destination file IDs...")
+    progress_activity("Planning destination file IDs...")
     return FileDiscovery(
         workspaces=sorted_selected,
         files=tuple(sorted(files, key=lambda item: (item.workspace, item.id))),

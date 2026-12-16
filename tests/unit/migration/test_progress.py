@@ -1,4 +1,4 @@
-"""Discovery display behavior and coexistence with terminal output."""
+"""Migration progress display behavior and coexistence with terminal output."""
 
 import logging
 import re
@@ -102,8 +102,8 @@ def test_redirected_stream_disables_animation_even_with_forced_color(
     redirected = StringIO()
     monkeypatch.setattr(rich_output.sys, stream, redirected)
     monkeypatch.setenv("SLCLI_COLOR", "always")
-    with progress.discovery_progress():
-        progress.discovery_found(files=3)
+    with progress.migration_progress(counts_label="Found so far"):
+        progress.progress_counts(files=3)
         rich_output._rich_echo("Discovering resources...")
 
     stdout = redirected if stream == "stdout" else streams[0]
@@ -119,7 +119,7 @@ def test_accessible_or_dumb_terminal_uses_plain_output(
     """Disabling color or using a dumb terminal also disables animation."""
     streams = terminal()
     monkeypatch.setenv(setting, {"NO_COLOR": "", "SLCLI_COLOR": "never", "TERM": "dumb"}[setting])
-    with progress.discovery_progress():
+    with progress.migration_progress(counts_label="Found so far"):
         rich_output._rich_echo("Discovering resources...")
 
     assert streams[0].getvalue() == "Discovering resources...\n"
@@ -131,12 +131,12 @@ def test_counts_have_no_percentage_or_unknown_zeroes(
 ) -> None:
     """Known absolute counts replace earlier counts and never imply a fixed total."""
     streams = terminal()
-    with progress.discovery_progress():
+    with progress.migration_progress(counts_label="Found so far"):
         initial = _frame(streams[1])
-        progress.discovery_activity("Discovering files...")
-        progress.discovery_found(workspaces=2, files=5)
+        progress.progress_activity("Discovering files...")
+        progress.progress_counts(workspaces=2, files=5)
         discovered = _frame(streams[1])
-        progress.discovery_found(files=5, products=0)
+        progress.progress_counts(files=5, products=0)
         reused = _frame(streams[1])
 
     assert "Found so far" not in initial
@@ -145,6 +145,20 @@ def test_counts_have_no_percentage_or_unknown_zeroes(
     assert "Found so far: 5 files, 0 products, 2 workspaces" in reused
     assert "10 files" not in reused
     assert "%" not in initial + discovered + reused
+
+
+def test_count_label_is_specific_to_each_stage(terminal: TerminalFactory) -> None:
+    """A later stage can report counts without discovery wording or state."""
+    streams = terminal()
+    with progress.migration_progress(counts_label="Found so far"):
+        progress.progress_counts(workspaces=2)
+    with progress.migration_progress(counts_label="Processed"):
+        progress.progress_counts(files=3)
+        frame = _frame(streams[1])
+
+    assert "Processed: 3 files" in frame
+    assert "Found so far" not in frame
+    assert "workspaces" not in frame
 
 
 def test_click_and_prefect_logs_keep_their_streams(
@@ -158,7 +172,7 @@ def test_click_and_prefect_logs_keep_their_streams(
     logger.addHandler(handler)
     logger.propagate = False
     try:
-        with progress.discovery_progress():
+        with progress.migration_progress(counts_label="Found so far"):
             rich_output._rich_echo("stdout milestone")
             rich_output._rich_echo("stderr warning", err=True)
             logger.warning("Prefect warning")
@@ -193,7 +207,7 @@ def test_prompt_pauses_animation_and_restores_it(
         return True
 
     monkeypatch.setattr(click, "confirm", confirm)
-    with progress.discovery_progress():
+    with progress.migration_progress(counts_label="Found so far"):
         assert report._confirm_continue()
         assert "\x1b[?25l" in streams[1].getvalue()
 
@@ -207,13 +221,13 @@ def test_failure_restores_terminal_and_allows_next_display(
     """Failures and interrupts clear animation without poisoning the next invocation."""
     streams = terminal()
     with pytest.raises(error):
-        with progress.discovery_progress():
+        with progress.migration_progress(counts_label="Found so far"):
             raise error("stopped")
 
     output = streams[1].getvalue()
     assert output.rfind("\x1b[?25h") > output.rfind("\x1b[?25l")
-    with progress.discovery_progress():
-        progress.discovery_found(files=0)
+    with progress.migration_progress(counts_label="Found so far"):
+        progress.progress_counts(files=0)
         assert "0 files" in _frame(streams[1])
 
 
@@ -222,7 +236,7 @@ def test_cancellation_stays_stopped_while_a_prompt_is_open(
 ) -> None:
     """Stopping from another thread never waits for a prompt or restarts its display."""
     streams = terminal()
-    with progress.discovery_progress():
+    with progress.migration_progress(counts_label="Found so far"):
         with rich_output.suspend_live_output():
             with ThreadPoolExecutor(max_workers=1) as executor:
                 executor.submit(rich_output.stop_live_output).result(timeout=3)
@@ -237,7 +251,7 @@ def test_parallel_output_does_not_deadlock_or_lose_lines(
 ) -> None:
     """Output from workers is preserved without holding the live lock during writes."""
     streams = terminal()
-    with progress.discovery_progress():
+    with progress.migration_progress(counts_label="Found so far"):
         with ThreadPoolExecutor(max_workers=4) as executor:
             futures = [
                 executor.submit(rich_output._rich_echo, f"worker {index}") for index in range(12)
@@ -257,9 +271,9 @@ def test_display_stays_bounded_in_narrow_terminals(
     """Long activity and count summaries never grow into an unbounded activity list."""
     streams = terminal()
     monkeypatch.setenv("COLUMNS", str(width))
-    with progress.discovery_progress():
-        progress.discovery_activity("Discovering feeds and packages...")
-        progress.discovery_found(workspaces=10, files=1000, products=20, results=300)
+    with progress.migration_progress(counts_label="Found so far"):
+        progress.progress_activity("Discovering feeds and packages...")
+        progress.progress_counts(workspaces=10, files=1000, products=20, results=300)
         frame = _frame(streams[1])
 
     lines = [line for line in frame.splitlines() if line]
@@ -274,8 +288,8 @@ def test_durable_output_remains_visible_after_repeated_pauses(
     """A two-row display cannot erase warnings or milestones when it resumes."""
     streams = terminal()
     monkeypatch.setattr(rich_output.sys, "stdout", streams[1])
-    with progress.discovery_progress():
-        progress.discovery_found(files=3)
+    with progress.migration_progress(counts_label="Found so far"):
+        progress.progress_counts(files=3)
         _frame(streams[1])
         rich_output._rich_echo("Discovery milestone")
         rich_output._rich_echo("Permission warning", err=True)
@@ -296,11 +310,11 @@ def test_current_counts_remain_visible_before_historical_counts(
     """New feed/package counts take precedence over already-discovered resource totals."""
     streams = terminal()
     monkeypatch.setenv("COLUMNS", str(width))
-    with progress.discovery_progress():
-        progress.discovery_found(workspaces=2, files=1240, results=386, products=12)
-        progress.discovery_found(assets=45)
-        progress.discovery_activity("Discovering feeds and packages...")
-        progress.discovery_found(feeds=8, packages=90)
+    with progress.migration_progress(counts_label="Found so far"):
+        progress.progress_counts(workspaces=2, files=1240, results=386, products=12)
+        progress.progress_counts(assets=45)
+        progress.progress_activity("Discovering feeds and packages...")
+        progress.progress_counts(feeds=8, packages=90)
         frame = _frame(streams[1])
 
     assert "8 feeds" in frame
@@ -315,8 +329,8 @@ def test_elapsed_time_survives_activity_changes_and_pauses(
     """Elapsed discovery time keeps advancing across stages and prompt pauses."""
     streams = terminal()
     monkeypatch.setattr(progress, "monotonic", lambda: 100.0)
-    with progress.discovery_progress():
-        progress.discovery_activity("Discovering files...")
+    with progress.migration_progress(counts_label="Found so far"):
+        progress.progress_activity("Discovering files...")
         with rich_output.suspend_live_output():
             monkeypatch.setattr(progress, "monotonic", lambda: 100.0 + seconds)
         frame = _frame(streams[1])
@@ -335,8 +349,8 @@ def test_parallel_prefect_tasks_have_independent_bounded_slots(
 
     def make_discover(name: str) -> Callable[[], str]:
         def discover() -> str:
-            progress.discovery_activity(f"Scanning {name}")
-            progress.discovery_found(**{name: 7})
+            progress.progress_activity(f"Scanning {name}")
+            progress.progress_counts(**{name: 7})
             ready.wait(timeout=20)
             if not release.wait(timeout=20):
                 raise TimeoutError("Test tasks were not released")
@@ -346,7 +360,7 @@ def test_parallel_prefect_tasks_have_independent_bounded_slots(
 
     @flow
     def run() -> Tuple[list[str], str]:
-        with progress.discovery_progress():
+        with progress.migration_progress(counts_label="Processed"):
             futures = [
                 _slot_task(name, make_discover(name)).submit()
                 for name in ("Files", "Results", "Assets", "Feeds", "Extra")
@@ -378,7 +392,9 @@ def test_parallel_prefect_tasks_have_independent_bounded_slots(
     assert "+3 more active" in active[0]
     assert "+1 more active" in active[1]
     assert "more active" not in active[2]
-    slot_frame = active[1].split("Found so far:")[0]
+    assert "Processed:" in active[1]
+    assert "Found so far" not in active[1]
+    slot_frame = active[1].split("Processed:")[0]
     for name in re.findall(r"Scanning (Files|Results|Assets|Feeds|Extra)", slot_frame):
         assert f"7 {name}" in slot_frame
     assert "more active" not in finished
@@ -409,7 +425,7 @@ def test_running_tasks_keep_slots_when_other_tasks_finish(
 
     @flow
     def run() -> Tuple[str, str, str]:
-        with progress.discovery_progress():
+        with progress.migration_progress(counts_label="Found so far"):
             futures = []
             try:
                 for name in names:
@@ -472,7 +488,7 @@ def test_tracking_does_not_invalidate_prefect_cache(
 
     @flow
     def run() -> str:
-        with progress.discovery_progress():
+        with progress.migration_progress(counts_label="Found so far"):
             return discover.submit("source").result()
 
     with (
@@ -495,7 +511,7 @@ def test_failed_task_clears_slot_and_preserves_terminal_output(
     finished = Event()
 
     def failing() -> None:
-        progress.discovery_activity("Scanning files")
+        progress.progress_activity("Scanning files")
         ready.set()
         if not release.wait(timeout=20):
             raise TimeoutError("Test task was not released")
@@ -503,7 +519,7 @@ def test_failed_task_clears_slot_and_preserves_terminal_output(
 
     @flow
     def run() -> None:
-        with progress.discovery_progress():
+        with progress.migration_progress(counts_label="Found so far"):
             future = _slot_task("Files", failing).submit()
             future.add_done_callback(lambda _: finished.set())
             try:
@@ -522,37 +538,6 @@ def test_failed_task_clears_slot_and_preserves_terminal_output(
         temporary_settings(updates={"results.local_storage_path": str(tmp_path / "results")}),
     ):
         run()
-
-
-def test_slot_hook_logs_are_only_suppressed_on_console(tmp_path: Path) -> None:
-    """Routine hook messages stay in the log without crowding the terminal."""
-    logger = logging.getLogger("prefect.task_runs")
-    output = StringIO()
-    console = logging.StreamHandler(output)
-    log_path = tmp_path / "migration.log"
-    file_handler = logging.FileHandler(log_path, encoding="utf-8")
-    previous_level = logger.level
-    previous_handlers = logger.handlers[:]
-    previous_propagate = logger.propagate
-    logger.setLevel(logging.INFO)
-    logger.handlers = [console, file_handler]
-    logger.propagate = False
-    try:
-        with progress._coordinate_console_logs():
-            logger.info("Hook 'show_discovery_slot' finished running successfully")
-            logger.warning("Task warning")
-    finally:
-        logger.handlers = previous_handlers
-        logger.propagate = previous_propagate
-        logger.setLevel(previous_level)
-        console.close()
-        file_handler.close()
-
-    assert output.getvalue().splitlines() == ["Task warning"]
-    assert log_path.read_text(encoding="utf-8").splitlines() == [
-        "Hook 'show_discovery_slot' finished running successfully",
-        "Task warning",
-    ]
 
 
 def test_each_slot_shows_its_own_running_time(
@@ -574,7 +559,7 @@ def test_each_slot_shows_its_own_running_time(
 
     @flow
     def run() -> str:
-        with progress.discovery_progress():
+        with progress.migration_progress(counts_label="Found so far"):
             first = _slot_task("Files", make_discover("Files")).submit()
             try:
                 assert ready["Files"].wait(timeout=20)

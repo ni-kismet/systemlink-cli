@@ -290,56 +290,46 @@ def _rich_echo(
 ) -> None:
     """Rich-backed replacement for click.echo."""
     with suspend_live_output():
-        _echo(message, file, nl, err, color)
+        del color
 
-
-def _echo(
-    message: Any,
-    file: Optional[Any],
-    nl: bool,
-    err: bool,
-    color: Optional[bool],
-) -> None:
-    del color
-
-    stream = sys.stderr if err else sys.stdout
-    if file is not None and file is not stream:
-        _ORIGINAL_CLICK_ECHO(message=message, file=file, nl=nl, err=err)
-        return
-
-    console = _get_console(err=err)
-    end = "\n" if nl else ""
-
-    if message is None:
-        console.print(end=end)
-        return
-
-    if isinstance(message, bytes):
-        _ORIGINAL_CLICK_ECHO(message=message, file=file, nl=nl, err=err)
-        return
-
-    if not isinstance(message, str):
-        console.print(message, end=end)
-        return
-
-    json_data = _try_parse_json(message)
-    if json_data is not None:
-        if _should_use_rich_json(err=err):
-            console.print(_encoding_safe_json(json_data, console.encoding), end=end)
-        else:
-            try:
-                message.encode(console.encoding)
-            except UnicodeEncodeError:
-                message = json.dumps(json_data, indent=2, ensure_ascii=True)
+        stream = sys.stderr if err else sys.stdout
+        if file is not None and file is not stream:
             _ORIGINAL_CLICK_ECHO(message=message, file=file, nl=nl, err=err)
-        return
+            return
 
-    message = _encoding_safe_message(message, console.encoding)
-    if "\x1b[" in message:
-        console.print(Text.from_ansi(message), end=end)
-        return
+        console = _get_console(err=err)
+        end = "\n" if nl else ""
 
-    console.print(_style_plain_message(message, err=err), end=end, soft_wrap=True)
+        if message is None:
+            console.print(end=end)
+            return
+
+        if isinstance(message, bytes):
+            _ORIGINAL_CLICK_ECHO(message=message, file=file, nl=nl, err=err)
+            return
+
+        if not isinstance(message, str):
+            console.print(message, end=end)
+            return
+
+        json_data = _try_parse_json(message)
+        if json_data is not None:
+            if _should_use_rich_json(err=err):
+                console.print(_encoding_safe_json(json_data, console.encoding), end=end)
+            else:
+                try:
+                    message.encode(console.encoding)
+                except UnicodeEncodeError:
+                    message = json.dumps(json_data, indent=2, ensure_ascii=True)
+                _ORIGINAL_CLICK_ECHO(message=message, file=file, nl=nl, err=err)
+            return
+
+        message = _encoding_safe_message(message, console.encoding)
+        if "\x1b[" in message:
+            console.print(Text.from_ansi(message), end=end)
+            return
+
+        console.print(_style_plain_message(message, err=err), end=end, soft_wrap=True)
 
 
 def _rich_secho(

@@ -121,7 +121,7 @@ def test_discover_flow_submits_discovery_tasks_concurrently(
     _mock_functions(
         monkeypatch,
         discover,
-        discovery_found=lambda **counts: known.update(counts),
+        progress_counts=lambda **counts: known.update(counts),
         discover_workspaces_task=lambda *args: WORKSPACES,
         report_missing_permissions_and_prompt_to_continue=check_permissions,
         find_destination_workspaces_task=find_destination_workspaces,

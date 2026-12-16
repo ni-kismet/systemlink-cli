@@ -1,4 +1,4 @@
-"""Transient discovery activity, elapsed time, and known resource counts."""
+"""Transient migration activity, elapsed time, and resource counts."""
 
 import logging
 import threading
@@ -26,7 +26,7 @@ _T = TypeVar("_T")
 
 
 @dataclass
-class _DiscoveryTask:
+class _ProgressTask:
     label: str
     started_at: float
     activity: str = "..."
@@ -38,14 +38,15 @@ def _elapsed(started_at: float) -> str:
     return f"{seconds // 60:02d}:{seconds % 60:02d}"
 
 
-class _DiscoveryProgress:
-    def __init__(self) -> None:
+class _Progress:
+    def __init__(self, counts_label: str) -> None:
         self.lock = threading.RLock()
         self.activity = "..."
         self.counts: Dict[str, int] = {}
+        self.counts_label = counts_label
         self.spinner = Spinner("line")
         self.started_at = monotonic()
-        self.tasks: Dict[UUID, _DiscoveryTask] = {}
+        self.tasks: Dict[UUID, _ProgressTask] = {}
         self.slots: list[Optional[UUID]] = []
         self.columns = 0
 
@@ -70,11 +71,11 @@ class _DiscoveryProgress:
             for task_id in self.tasks:
                 if task_id not in assigned and None in self.slots:
                     self.slots[self.slots.index(None)] = task_id
-            visible: list[Optional[_DiscoveryTask]] = []
+            visible: list[Optional[_ProgressTask]] = []
             for slot_id in self.slots:
                 task = self.tasks.get(slot_id) if slot_id is not None else None
                 visible.append(
-                    _DiscoveryTask(task.label, task.started_at, task.activity, dict(task.counts))
+                    _ProgressTask(task.label, task.started_at, task.activity, dict(task.counts))
                     if task is not None
                     else None
                 )
@@ -106,21 +107,19 @@ class _DiscoveryProgress:
         if overflow:
             table.add_row(f"+{overflow} more active")
         if counts:
-            table.add_row(Text(f"Found so far: {counts}", overflow="crop", no_wrap=True))
+            table.add_row(Text(f"{self.counts_label}: {counts}", overflow="crop", no_wrap=True))
         yield table
 
 
-_discovery_progress: ContextVar[Optional[_DiscoveryProgress]] = ContextVar(
-    "migration_discovery_progress", default=None
-)
+_progress: ContextVar[Optional[_Progress]] = ContextVar("migration_progress", default=None)
 
 
-def _register_running_task(progress: _DiscoveryProgress, task_run_id: UUID, label: str) -> None:
+def _register_running_task(progress: _Progress, task_run_id: UUID, label: str) -> None:
     with progress.lock:
-        progress.tasks[task_run_id] = _DiscoveryTask(label, monotonic())
+        progress.tasks[task_run_id] = _ProgressTask(label, monotonic())
 
 
-def _unregister_completed_task(progress: _DiscoveryProgress, task_run_id: UUID) -> None:
+def _unregister_completed_task(progress: _Progress, task_run_id: UUID) -> None:
     with progress.lock:
         progress.tasks.pop(task_run_id, None)
 
@@ -162,27 +161,30 @@ def _coordinate_console_logs() -> Generator[None, None, None]:
 
 
 @contextmanager
-def discovery_progress() -> Generator[None, None, None]:
-    """Show discovery activity only when both output streams are interactive.
+def migration_progress(*, counts_label: str) -> Generator[None, None, None]:
+    """Show migration activity only when both output streams are interactive.
 
     Task contexts share display state, not task inputs or persisted results. The
-    flow also reports returned counts so cached tasks require no replayed events.
+    caller supplies the label for the stage's resource counts.
+
+    Args:
+        counts_label: Label displayed before the reported resource counts.
     """
     if not can_render_live():
         yield
         return
-    progress = _DiscoveryProgress()
-    token = _discovery_progress.set(progress)
+    progress = _Progress(counts_label)
+    token = _progress.set(progress)
     try:
         with _coordinate_console_logs(), live_output(lambda: progress):
             yield
     finally:
-        _discovery_progress.reset(token)
+        _progress.reset(token)
 
 
-def discovery_activity(activity: str) -> None:
-    """Set the current discovery or planning operation without implying completion."""
-    progress = _discovery_progress.get()
+def progress_activity(activity: str) -> None:
+    """Set the current operation without implying completion."""
+    progress = _progress.get()
     if progress is not None:
         with progress.lock:
             context = TaskRunContext.get()
@@ -193,9 +195,9 @@ def discovery_activity(activity: str) -> None:
                 running.activity = activity
 
 
-def discovery_found(**counts: int) -> None:
-    """Report absolute counts, placing the latest scan before historical totals."""
-    progress = _discovery_progress.get()
+def progress_counts(**counts: int) -> None:
+    """Report absolute counts, placing the latest updates before earlier counts."""
+    progress = _progress.get()
     if progress is not None:
         with progress.lock:
             progress.counts = counts | {
@@ -213,7 +215,7 @@ def display_progress(label: str) -> Callable[[Callable[_P, _T]], Callable[_P, _T
     def decorate(func: Callable[_P, _T]) -> Callable[_P, _T]:
         @wraps(func)
         def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _T:
-            progress = _discovery_progress.get()
+            progress = _progress.get()
             if progress is None:
                 return func(*args, **kwargs)
 
