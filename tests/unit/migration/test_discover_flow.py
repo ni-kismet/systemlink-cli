@@ -75,10 +75,25 @@ def test_discover_flow_submits_discovery_tasks_concurrently(
         return FileDiscovery()
 
     @task
+    def plan_files(*args: Any) -> FileDiscovery:
+        record_call(("plan-files", *args))
+        return FileDiscovery()
+
+    @task
     def discover_test_monitor(*args: Any) -> TestMonitorDiscovery:
         await_discovery_peers()
         record_call(("test-monitor", *args))
         return TestMonitorDiscovery()
+
+    @task
+    def plan_test_monitor(*args: Any) -> TestMonitorDiscovery:
+        record_call(("plan-test-monitor", *args))
+        return TestMonitorDiscovery()
+
+    @task
+    def find_destination_workspaces(*args: Any) -> Dict[str, str]:
+        record_call(("destination-workspaces", *args))
+        return {}
 
     @task
     def discover_assets(*args: Any) -> AssetDiscovery:
@@ -107,8 +122,11 @@ def test_discover_flow_submits_discovery_tasks_concurrently(
         discover,
         discover_workspaces_task=lambda *args: WORKSPACES,
         report_missing_permissions_and_prompt_to_continue=check_permissions,
+        find_destination_workspaces_task=find_destination_workspaces,
         discover_files_task=discover_files,
+        plan_files_task=plan_files,
         discover_test_monitor_task=discover_test_monitor,
+        plan_test_monitor_task=plan_test_monitor,
         discover_assets_task=discover_assets,
         discover_feeds_task=discover_feeds,
         plan_assets_task=plan_assets,
@@ -122,17 +140,36 @@ def test_discover_flow_submits_discovery_tasks_concurrently(
         result = discover.discover_flow("m", "source", "destination", {"Lab": "Dest"})
 
     assert result.feeds == PLANNED
+    assert result.files == FileDiscovery()
+    assert result.test_monitor == TestMonitorDiscovery()
     assert {call[0] for call in calls} == {
         "files",
+        "plan-files",
         "test-monitor",
+        "plan-test-monitor",
         "assets",
         "feeds",
+        "destination-workspaces",
         "plan-assets",
         "plan-feeds",
     }
     calls_by_name = {call[0]: call[1:] for call in calls}
-    assert calls_by_name["files"] == ("m", "source", "destination", WORKSPACES)
+    assert calls_by_name["files"] == ("m", "source", WORKSPACES)
+    assert calls_by_name["plan-files"] == ("m", "source", "destination", FileDiscovery(), {})
     assert calls_by_name["test-monitor"] == ("m", "source", WORKSPACES)
+    assert calls_by_name["plan-test-monitor"] == (
+        "m",
+        "source",
+        "destination",
+        TestMonitorDiscovery(),
+        {},
+    )
+    assert calls_by_name["destination-workspaces"] == (
+        "m",
+        "destination",
+        WORKSPACES,
+        {"Lab": "Dest"},
+    )
     assert calls_by_name["assets"] == ("m", "source", WORKSPACES)
     assert calls_by_name["feeds"] == ("m", "source", WORKSPACES, {"Lab": "Dest"})
     assert calls_by_name["plan-feeds"] == ("m", DISCOVERED)

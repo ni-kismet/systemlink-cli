@@ -162,6 +162,9 @@ def test_discovery_does_not_plan_after_interrupt_during_result_loading(
 
     files = submitted_task(lambda *_args: FileDiscovery())
     test_monitor = submitted_task(lambda *_args: TestMonitorDiscovery())
+    destination_workspaces = submitted_task(lambda *_args: {})
+    file_plan = submitted_task(lambda *_args: FileDiscovery())
+    test_monitor_plan = submitted_task(lambda *_args: TestMonitorDiscovery())
     assets = submitted_task(lambda *_args: discovered_assets)
     feeds = submitted_task(lambda *_args: discovered_feeds)
     (
@@ -173,8 +176,11 @@ def test_discovery_does_not_plan_after_interrupt_during_result_loading(
     monkeypatch.setattr(
         discover, "report_missing_permissions_and_prompt_to_continue", lambda _: None
     )
+    monkeypatch.setattr(discover, "find_destination_workspaces_task", destination_workspaces)
     monkeypatch.setattr(discover, "discover_files_task", files)
+    monkeypatch.setattr(discover, "plan_files_task", file_plan)
     monkeypatch.setattr(discover, "discover_test_monitor_task", test_monitor)
+    monkeypatch.setattr(discover, "plan_test_monitor_task", test_monitor_plan)
     monkeypatch.setattr(discover, "discover_assets_task", assets)
     monkeypatch.setattr(discover, "discover_feeds_task", feeds)
     monkeypatch.setattr(discover, "plan_assets_task", asset_plan)

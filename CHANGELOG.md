@@ -2,6 +2,27 @@
 
 <!-- towncrier release notes start -->
 
+## v3.19.2 (2026-12-16)
+
+### Bug Fixes
+
+- Update Python packages. (deps-renovate-python)
+
+
+## v3.19.1 (2026-12-15)
+
+### Other Changes
+
+- Reconcile planned assets with the destination during migration apply and report the results. (asset-reconciliation-apply)
+
+
+## v3.19.0 (2026-12-15)
+
+### Features
+
+- Migration planning leaves out files, products, and completed results that earlier migrations from the same source already created on the destination. (global-reconciliation)
+
+
 ## v3.18.2 (2026-12-15)
 
 ### Bug Fixes

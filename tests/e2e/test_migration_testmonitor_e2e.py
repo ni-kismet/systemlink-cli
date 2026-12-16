@@ -25,7 +25,8 @@ from click.testing import CliRunner, Result
 
 from slcli.main import cli
 from slcli.migration.annotations import COMPLETE, MIGRATION_ID, SOURCE_ID, STATUS
-from slcli.migration.state import STATE_DIR_ENV
+from slcli.migration.flows import discover as discovery_flow
+from slcli.migration.state import STATE_DIR_ENV, open_migration_run
 from slcli.migration.testmonitor.client import TestMonitorClient
 from slcli.migration.users.models import UserMigrationSelections
 from tests.e2e.migration_endpoints import (
@@ -164,22 +165,27 @@ def planned_run(
             "slcli.migration.flows.migrate.select_users_task",
             lambda *_args: UserMigrationSelections(users=[]),
         )
-        plan = _invoke(
-            [
-                "plan",
-                "--source-profile",
-                seeded.endpoints.source.profile_name,
-                "--destination-profile",
-                seeded.endpoints.destination.profile_name,
-                "--workspace-mappings",
-                f"{SOURCE_WORKSPACE}:{seeded.endpoints.destination_workspace}",
-            ],
-            test_prefect_server,
-        )
-        assert plan.exit_code == 0, plan.output
+        plan = _plan(seeded, test_prefect_server)
         results_after_plan = len(_destination_results(seeded))
         apply = _invoke(["apply", "--migration-id", _migration_id(plan)], test_prefect_server)
         yield PlannedRun(state, plan, results_after_plan, apply)
+
+
+def _plan(seeded: Seeded, prefect_api_url: str) -> Result:
+    plan = _invoke(
+        [
+            "plan",
+            "--source-profile",
+            seeded.endpoints.source.profile_name,
+            "--destination-profile",
+            seeded.endpoints.destination.profile_name,
+            "--workspace-mappings",
+            f"{SOURCE_WORKSPACE}:{seeded.endpoints.destination_workspace}",
+        ],
+        prefect_api_url,
+    )
+    assert plan.exit_code == 0, plan.output
+    return plan
 
 
 @pytest.fixture(scope="module")
@@ -271,3 +277,40 @@ def test_resume_does_not_duplicate(
     assert rerun.exit_code == 0, rerun.output
     assert "Results migrated: 2" in rerun.output
     assert len(_destination_results(seeded)) == before
+
+
+def test_new_plan_leaves_out_what_earlier_migrations_created(
+    seeded: Seeded, planned_run: PlannedRun, test_prefect_server: str
+) -> None:
+    """A second migration from the same source plans only what is not yet migrated."""
+    before = _destination_results(seeded)
+    discovery = (
+        open_migration_run(_migration_id(planned_run.plan), planned_run.state).read_plan().discovery
+    )
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv(STATE_DIR_ENV, str(planned_run.state))
+        patch.setattr(
+            discovery_flow, "report_missing_permissions_and_prompt_to_continue", lambda *_args: None
+        )
+        patch.setattr(
+            discovery_flow, "discover_workspaces_task", lambda *_args: discovery.workspaces
+        )
+        patch.setattr(discovery_flow, "discover_files_task", lambda *_args: discovery.files)
+        patch.setattr(
+            discovery_flow, "discover_test_monitor_task", lambda *_args: discovery.test_monitor
+        )
+        patch.setattr(discovery_flow, "discover_assets_task", lambda *_args: discovery.assets)
+        patch.setattr(discovery_flow, "discover_feeds_task", lambda *_args: discovery.feeds)
+        patch.setattr(
+            "slcli.migration.flows.migrate.select_users_task",
+            lambda *_args: UserMigrationSelections(users=[]),
+        )
+        replan = _plan(seeded, test_prefect_server)
+        apply = _invoke(["apply", "--migration-id", _migration_id(replan)], test_prefect_server)
+
+    assert apply.exit_code == 0, apply.output
+    assert (
+        "Products: 1\n  Previously migrated products: 1\n"
+        "  Terminal results: 0\n  Previously migrated results: 2"
+    ) in replan.output
+    assert _destination_results(seeded) == before

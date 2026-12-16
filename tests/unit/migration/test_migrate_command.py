@@ -18,7 +18,13 @@ from click.testing import CliRunner, Result
 from slcli import migrate_click
 from slcli.migrate_click import register_migrate_command
 from slcli.migration import command, orchestration, trust
-from slcli.migration.assets.models import AssetDiscovery
+from slcli.migration.assets.models import (
+    AssetBatchFailure,
+    AssetBatchReconciliation,
+    AssetDiscovery,
+    AssetMigration,
+    MigratedAsset,
+)
 from slcli.migration.auth import report as authorization_report
 from slcli.migration.auth.requirements import (
     MigrationPermissionReport,
@@ -124,6 +130,7 @@ class FakeDiscovery:
     created_destination_workspaces: List[str] = field(default_factory=list)
     migration: TestMonitorMigration = TestMonitorMigration()
     file_transfer: FileTransfer = FileTransfer()
+    assets: AssetMigration = AssetMigration()
     inputs: List[RunInputs] = field(default_factory=list)
     destination_error: Optional[Exception] = None
     certificates: Dict[str, str] = field(default_factory=dict)
@@ -201,6 +208,7 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
             discovery=migration_discovery,
             test_monitor=fake.migration,
             files=fake.file_transfer,
+            assets=fake.assets,
         )
 
     monkeypatch.setattr(
@@ -348,6 +356,11 @@ def test_discovery_checks_permissions_after_workspaces_before_resources(
         return TestMonitorDiscovery()
 
     monkeypatch.setattr(discovery_flow, "discover_workspaces_task", discover_workspaces_first)
+    monkeypatch.setattr(
+        discovery_flow,
+        "find_destination_workspaces_task",
+        submitted_task(lambda *_args: {}),
+    )
     monkeypatch.setattr(discovery_flow, "check_permissions_needed_for_discovery", check_permissions)
     monkeypatch.setattr(
         discovery_flow,
@@ -359,6 +372,14 @@ def test_discovery_checks_permissions_after_workspaces_before_resources(
         discovery_flow,
         "discover_test_monitor_task",
         submitted_task(discover_test_monitor),
+    )
+    monkeypatch.setattr(
+        discovery_flow, "plan_files_task", submitted_task(lambda *_args: FileDiscovery())
+    )
+    monkeypatch.setattr(
+        discovery_flow,
+        "plan_test_monitor_task",
+        submitted_task(lambda *_args: TestMonitorDiscovery()),
     )
     _stub_asset_and_feed_discovery(monkeypatch)
 
@@ -396,8 +417,21 @@ def test_preflight_continues_when_interactive_user_accepts(
         monkeypatch.setattr(discovery_flow, "discover_workspaces_task", lambda *_args: workspaces)
         files = submitted_task(lambda *_args: FileDiscovery())
         test_monitor = submitted_task(lambda *_args: TestMonitorDiscovery())
+        monkeypatch.setattr(
+            discovery_flow,
+            "find_destination_workspaces_task",
+            submitted_task(lambda *_args: {}),
+        )
         monkeypatch.setattr(discovery_flow, "discover_files_task", files)
+        monkeypatch.setattr(
+            discovery_flow, "plan_files_task", submitted_task(lambda *_args: FileDiscovery())
+        )
         monkeypatch.setattr(discovery_flow, "discover_test_monitor_task", test_monitor)
+        monkeypatch.setattr(
+            discovery_flow,
+            "plan_test_monitor_task",
+            submitted_task(lambda *_args: TestMonitorDiscovery()),
+        )
         _stub_asset_and_feed_discovery(monkeypatch)
         discovery_flow.discover_flow.fn("migration", "source", "destination", None)
         files.submit.assert_called_once()
@@ -1017,6 +1051,38 @@ def test_conflicts_alone_succeed(fake_discovery: FakeDiscovery) -> None:
 
     assert result.exit_code == 0, result.output
     assert "Product conflicts: 1" in result.output
+
+
+def test_incomplete_assets_are_reported_without_failing(fake_discovery: FakeDiscovery) -> None:
+    """Assets left incomplete by an earlier attempt are reported and do not fail the run."""
+    fake_discovery.assets = AssetMigration(
+        batches=(
+            AssetBatchReconciliation(
+                batch=0,
+                to_migrate=("a1", "a2"),
+                incomplete=(MigratedAsset(source_id="a2", destination_id="d2"),),
+            ),
+        )
+    )
+
+    result = _migrate("run", "--source-profile", "source", "--destination-profile", "destination")
+
+    assert result.exit_code == 0, result.output
+    assert "  To migrate: 2" in result.output
+    assert "    a2: destination d2" in result.output
+
+
+def test_failed_asset_batches_exit_non_zero_after_summary(fake_discovery: FakeDiscovery) -> None:
+    """Each asset of a failed reconciliation batch counts as a failed item."""
+    fake_discovery.assets = AssetMigration(
+        failures=(AssetBatchFailure(batch=0, source_ids=("a1", "a2"), error_type="HTTPError"),)
+    )
+
+    result = _migrate("run", "--source-profile", "source", "--destination-profile", "destination")
+
+    assert result.exit_code == 1
+    assert "batch 0 (2 assets): HTTPError" in result.output
+    assert "2 items failed to migrate." in result.output
 
 
 def test_batch_sizes_are_persisted(fake_discovery: FakeDiscovery) -> None:

@@ -1,79 +1,122 @@
 exchanges:
 - request: GET /niuser/v1/workspaces?take=100&skip=0
-  note: Recorded from SLS; workspace identifiers and names are sanitized.
   response:
     status: 200
-    contentType: application/json
+    contentType: application/json; charset=utf-8
     body:
-      totalCount: 1
+      totalCount: 5
       workspaces:
-      - id: source-workspace
-        name: Source
+      - default: true
         enabled: true
-        default: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
 - request: POST /niuser/v1/users/query
-  note: >-
-    Recorded SLS user shape with identifying fields removed. Missing account types
-    are preserved. Two sanitized copies of the built-in Super User exercise
-    multiple eligible administrators alongside the excluded special account.
   body:
     take: 100
     filter: status = "active"
   response:
     status: 200
-    contentType: application/json
+    contentType: application/json; charset=utf-8
     body:
       continuationToken: null
       users:
-      - id: workspace-user
-        firstName: Workspace
+      - acceptedToS: true
+        created: '2026-09-02T20:37:19.115Z'
+        email: '-'
+        entitlements:
+          entitled: 'no'
+          entitlements: []
+          evaluation:
+            expiresOn: null
+            used: false
+          expiresOn: null
+        firstName: Admin
+        id: 9875d36a-5fac-4422-b333-023a6a2beddc
+        keywords: []
         lastName: User
-        email: workspace-user@example.invalid
+        login: admin
+        niuaId: admin
+        orgId: 8ef9d741-74fe-4dc6-b343-0c4ba4c5807f
+        phone: null
         policies:
-        - workspace-policy
-      - id: special-super-user
-        firstName: Super
-        lastName: User
-        email: "-"
-        policies:
-        - super-user-policy
-      - id: first-super-user
-        firstName: First
-        lastName: Administrator
-        email: first-admin@example.invalid
-        policies:
-        - super-user-policy
-      - id: second-super-user
-        firstName: Second
-        lastName: Administrator
-        email: second-admin@example.invalid
-        policies:
-        - super-user-policy
+        - add94bfd-0c0f-4ffe-a959-c6848c32956b
+        properties: {}
+        status: active
+        updated: '2026-12-07T23:07:19.312Z'
 - request: GET /niauth/v1/policies?take=100&skip=0
-  note: Recorded SLS policies with unrelated metadata removed and identifiers sanitized.
   response:
     status: 200
-    contentType: application/json
+    contentType: application/json; charset=utf-8
     body:
-      totalCount: 2
       policies:
-      - id: super-user-policy
+      - builtIn: false
+        created: '2026-09-02T20:48:58.795Z'
+        deleted: false
+        id: c21cae83-260c-4513-ac4e-f140b9204e5b
+        name: astarche cli
+        properties: {}
+        statements:
+        - actions:
+          - '*'
+          description: Admin access for windev
+          resource:
+          - '*'
+          workspace: '*'
+        type: default
+        updated: '2026-09-02T20:48:58.795Z'
+        userId: 9875d36a-5fac-4422-b333-023a6a2beddc
+      - builtIn: false
+        created: '2026-09-02T20:44:04.343Z'
+        deleted: false
+        id: aa8b5ed5-3666-404c-8409-ac7810dcb6c8
+        name: http_Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F.slsb3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        properties: {}
+        templateId: 309b213b-3d7b-4b38-b6ef-6e34508fcda8
+        type: role
+        updated: '2026-09-02T20:44:04.343Z'
+        userId: 9875d36a-5fac-4422-b333-023a6a2beddc
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      - builtIn: true
+        created: '2026-09-02T20:37:19.114Z'
+        deleted: false
+        id: add94bfd-0c0f-4ffe-a959-c6848c32956b
         name: Super User
-        builtIn: true
-      - id: workspace-policy
-        name: Workspace Access
-        builtIn: false
-        templateId: workspace-template
-        workspace: source-workspace
-- request: GET /niuser/v1/auth-mappings?type=user-id&take=100&skip=0
-  note: Recorded SLS user-ID mapping with identifying fields removed and identifiers sanitized.
-  response:
-    status: 200
-    contentType: application/json
-    body:
-      authMappings:
-      - type: user-id
-        selector:
-          key: user-id
-          value: workspace-user
-        workspace: source-workspace
+        properties: {}
+        statements:
+        - actions:
+          - '*'
+          description: ''
+          resource:
+          - '*'
+          workspace: '*'
+        type: role
+        updated: '2026-09-02T20:37:19.114Z'
+        userId: 9875d36a-5fac-4422-b333-023a6a2beddc
+      - builtIn: false
+        created: '2026-09-02T20:41:31.835Z'
+        deleted: false
+        id: aae1980f-6e0c-4aca-8a90-e39e20be9d6c
+        name: systemlink_localhostb3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        properties: {}
+        templateId: 309b213b-3d7b-4b38-b6ef-6e34508fcda8
+        type: role
+        updated: '2026-09-02T20:41:31.835Z'
+        userId: 9875d36a-5fac-4422-b333-023a6a2beddc
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+      totalCount: 4
