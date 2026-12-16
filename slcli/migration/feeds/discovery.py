@@ -104,7 +104,7 @@ def discover_feeds(
                     }
                 )
             )
-            discovery_found(**{"feeds (plan only)": len(feeds), "packages": package_count})
+            discovery_found(feeds=len(feeds), packages=package_count)
             continue
 
         try:
@@ -135,7 +135,7 @@ def discover_feeds(
         )
         feeds.append(discovered)
         package_count += discovered.package_count
-        discovery_found(**{"feeds (plan only)": len(feeds), "packages": package_count})
+        discovery_found(feeds=len(feeds), packages=package_count)
 
     discovery = FeedDiscovery(feeds=tuple(feeds), out_of_scope_count=out_of_scope_count)
     _logger.info(

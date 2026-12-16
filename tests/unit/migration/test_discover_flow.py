@@ -187,8 +187,8 @@ def test_discover_flow_submits_discovery_tasks_concurrently(
         "files": 0,
         "products": 0,
         "results": 0,
-        "assets (plan only)": 0,
-        "feeds (plan only)": 1,
+        "assets": 0,
+        "feeds": 1,
         "packages": 0,
     }
 

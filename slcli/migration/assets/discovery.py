@@ -142,7 +142,7 @@ def discover_assets(
                 properties=_properties(record.properties),
             )
         )
-        discovery_found(**{"assets (plan only)": len(assets)})
+        discovery_found(assets=len(assets))
     return AssetDiscovery(
         assets=tuple(sorted(assets, key=_newest_first)),
         out_of_scope_count=out_of_scope_count,

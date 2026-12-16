@@ -253,7 +253,7 @@ def test_display_stays_bounded_in_narrow_terminals(
     streams = terminal()
     monkeypatch.setenv("COLUMNS", str(width))
     with progress.discovery_progress():
-        progress.discovery_activity("Discovering feeds and packages (plan only)...")
+        progress.discovery_activity("Discovering feeds and packages...")
         progress.discovery_found(workspaces=10, files=1000, products=20, results=300)
         frame = _frame(streams[1])
 
@@ -293,12 +293,12 @@ def test_current_counts_remain_visible_before_historical_counts(
     monkeypatch.setenv("COLUMNS", str(width))
     with progress.discovery_progress():
         progress.discovery_found(workspaces=2, files=1240, results=386, products=12)
-        progress.discovery_found(**{"assets (plan only)": 45})
-        progress.discovery_activity("Discovering feeds and packages (plan only)...")
-        progress.discovery_found(**{"feeds (plan only)": 8, "packages": 90})
+        progress.discovery_found(assets=45)
+        progress.discovery_activity("Discovering feeds and packages...")
+        progress.discovery_found(feeds=8, packages=90)
         frame = _frame(streams[1])
 
-    assert "8 feeds (plan only)" in frame
+    assert "8 feeds" in frame
     if width == 80:
         assert "90 packages" in frame
 

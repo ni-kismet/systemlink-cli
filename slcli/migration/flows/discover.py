@@ -101,11 +101,11 @@ def discover_flow(
             discover_test_monitor_task, "Test Monitor", migration_id, source_profile, workspaces
         )
         discovered_assets_future = submit_discovery_task(
-            discover_assets_task, "Assets (plan only)", migration_id, source_profile, workspaces
+            discover_assets_task, "Assets", migration_id, source_profile, workspaces
         )
         feeds_future = submit_discovery_task(
             discover_feeds_task,
-            "Feeds (plan only)",
+            "Feeds",
             migration_id,
             source_profile,
             workspaces,
@@ -134,7 +134,7 @@ def discover_flow(
         files = _join(files_future)
         raise_if_interrupted()
         discovered_assets = _join(discovered_assets_future)
-        discovery_found(**{"assets (plan only)": len(discovered_assets.assets)})
+        discovery_found(assets=len(discovered_assets.assets))
         assets_future = submit_discovery_task(
             plan_assets_task,
             "Planning assets",
@@ -162,7 +162,7 @@ def discover_flow(
         )
         raise_if_interrupted()
         feeds = _join(feeds_future)
-        discovery_found(**{"feeds (plan only)": len(feeds.feeds), "packages": feeds.package_count})
+        discovery_found(feeds=len(feeds.feeds), packages=feeds.package_count)
         raise_if_interrupted()
         planned_feeds_future = submit_discovery_task(
             plan_feeds_task, "Planning feeds", migration_id, feeds
