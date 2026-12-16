@@ -16,7 +16,7 @@ from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.files.models import FileTransfer
 from slcli.migration.files.transfer_task import transfer_files_task
 from slcli.migration.flows.service import migration_task_runner
-from slcli.migration.interrupt import raise_if_interrupted
+from slcli.migration.interrupt import raise_if_interrupted, wait_for_task
 from slcli.migration.schema import VersionedModel
 from slcli.migration.state import MigrationDiscovery
 from slcli.migration.summary import MAX_LISTED_ITEMS
@@ -165,11 +165,7 @@ def join(label: str, future: PrefectFuture[_T]) -> _T:
         The future's result.
 
     """
-    while True:
-        raise_if_interrupted()
-        if future.state.is_final():
-            break
-        future.wait(timeout=0.1)
+    wait_for_task(future)
     if not future.state.is_completed():
         _logger.error("%s migration failed: %s", label, future.state.message)
     return future.result()
