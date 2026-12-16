@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.20.0 (2026-12-16)
+
+### Features
+
+- Discover files, Test Monitor results, assets, and feeds concurrently during migration discovery. (migration-discovery-parallelization)
+
+
 ## v3.19.2 (2026-12-16)
 
 ### Bug Fixes
