@@ -31,7 +31,8 @@ from slcli.migration.feeds.models import (
 )
 
 _logger = logging.getLogger(__name__)
-FEED_LIMIT = 1000
+# Destination per-org feed cap (FEEDS_LIMIT_PER_ORG), counted across all workspaces.
+MAX_DESTINATION_FEEDS = 1000
 
 
 class FeedQueries(Protocol):
@@ -200,12 +201,12 @@ def reconcile_feeds(
     if create_count:
         with raise_authorization_failure("destination feeds"):
             destination_feed_count = len(destination.list_feeds(None))
-        if destination_feed_count + create_count > FEED_LIMIT:
+        if destination_feed_count + create_count > MAX_DESTINATION_FEEDS:
             _logger.warning(
                 "Destination feed limit may be exceeded: visible_count=%d creates=%d limit=%d",
                 destination_feed_count,
                 create_count,
-                FEED_LIMIT,
+                MAX_DESTINATION_FEEDS,
             )
 
     result = discovery.model_copy(
