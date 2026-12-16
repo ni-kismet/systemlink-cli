@@ -131,15 +131,13 @@ def format_feed_summary(feeds: FeedDiscovery) -> str:
                         )
                         details.append(
                             f'Conflict: "{feed.destination_workspace}/{feed.destination_name}": '
-                            f"destination feed {destination_id} has a different "
-                            f"{conflict.value} (rechecked when applied)"
+                            f"destination feed {destination_id} has a different {conflict.value}"
                         )
                 else:
                     details.append(
                         f'Conflict: "{feed.destination_workspace}/{feed.destination_name}": '
                         "multiple destination feeds "
-                        f"{', '.join(reconciliation.matching_feed_ids)} "
-                        "(rechecked when applied)"
+                        f"{', '.join(reconciliation.matching_feed_ids)}"
                     )
             for package, package_result in zip(feed.packages, reconciliation.packages):
                 if package_result.action == "content_conflict":

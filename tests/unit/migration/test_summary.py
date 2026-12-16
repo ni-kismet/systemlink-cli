@@ -334,7 +334,7 @@ def test_feed_summary_reports_reconciliation_and_feed_limit() -> None:
     ) in summary
     assert (
         'Conflict: "Mapped/Skipped": destination feed destination-skip has a different '
-        "description (rechecked when applied)"
+        "description"
     ) in summary
     assert (
         'Package conflict: "Lab/Reuse" conflict.nipkg: md5_mismatch '

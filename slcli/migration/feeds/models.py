@@ -141,7 +141,7 @@ class DiscoveredFeed(_Persisted):
     destination_description: Optional[str] = None
     destination_platform: Optional[str] = None
     reconciliation: Optional[FeedReconciliation] = None
-    """Plan-time preview for included feeds; apply rechecks before writing."""
+    """Plan-time reconciliation for included feeds; apply follows it as planned."""
     """HTTP 401/403 when destination authorization prevented reconciliation."""
     duplicate_name_feed_ids: Tuple[str, ...] = ()
     detail: Optional[str] = None
