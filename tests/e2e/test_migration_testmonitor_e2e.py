@@ -333,6 +333,7 @@ def test_diff_finds_only_the_product_that_conflicted(
         f"    {seeded.conflicting_part} ({SOURCE_WORKSPACE}): only in source",
     } <= set(lines), diff.output
     assert any(
-        line.startswith("Compared ") and "2 products, 2 results) from 127.0.0.1." in line
+        line.startswith("Compared ")
+        and f"2 products, 2 results) from {seeded.endpoints.source.hostname}." in line
         for line in lines
     ), diff.output

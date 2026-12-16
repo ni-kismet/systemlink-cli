@@ -102,7 +102,7 @@ def test_differences_are_counted_then_listed_by_name() -> None:
         "Compared 4 resources (2 files, 0 products, 2 results) from source.example.",
         "Only in source: 2 resources (2 files, 0 products, 0 results)",
         "Migrated more than once: 1 resource (0 files, 0 products, 1 result)",
-        "Differs from source: 2 resources (0 files, 0 products, 2 results)",
+        "Differs from source: 1 resource (0 files, 0 products, 1 result)",
         "Destination copies come from 2 migrations:",
         "  2026-03-04 05:06 UTC (first): 2 resources (0 files, 0 products, 2 results)",
         "  Unknown time (second): 1 resource (0 files, 0 products, 1 result)",

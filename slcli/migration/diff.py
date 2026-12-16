@@ -83,7 +83,7 @@ class ItemDiff(_Persisted):
     migrated_copies: Tuple[MigratedCopy, ...] = ()
 
 
-Check = Literal["steps", "linked-files-missing", "source-files-unlinked"]
+Check = Literal["steps", "linked-files-missing", "linked-files-removed", "source-files-unlinked"]
 
 
 class Inconsistency(_Persisted):
@@ -117,6 +117,8 @@ class ResourceDiff(_Persisted):
     differences: Tuple[ItemDiff, ...] = ()
     """Items that are not complete."""
     inconsistency_count: int = 0
+    inconsistent_count: int = 0
+    """Distinct complete items with at least one inconsistency."""
     inconsistencies: Tuple[Inconsistency, ...] = ()
     migrations: Dict[str, MigrationCopies] = {}
     """Copies of the compared items by the migration that created them."""
@@ -283,6 +285,7 @@ def resource_diff(
         state_counts=dict(Counter(item.state for item in items)),
         differences=tuple(islice(differences, MAX_SAVED_DIFFERENCES)),
         inconsistency_count=len(inconsistencies),
+        inconsistent_count=len({issue.source_id for issue in inconsistencies}),
         inconsistencies=tuple(inconsistencies[:MAX_SAVED_DIFFERENCES]),
         migrations=_migrations(items),
         destination_origins=dict(scan.origins),

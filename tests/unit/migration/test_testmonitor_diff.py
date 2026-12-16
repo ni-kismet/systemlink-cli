@@ -61,7 +61,7 @@ class FakeDestination(FakeSteps):
         return set(self.files.intersection(ids))
 
 
-def _discovered(*source_ids: str) -> TestMonitorDiscovery:
+def _discovered(*source_ids: str, file_ids: Sequence[str] = ()) -> TestMonitorDiscovery:
     return TestMonitorDiscovery(
         results=tuple(
             DiscoveredResult(
@@ -73,6 +73,7 @@ def _discovered(*source_ids: str) -> TestMonitorDiscovery:
                 started_at=STARTED,
                 program_name="Functional",
                 part_number="PN-1",
+                file_ids=tuple(file_ids),
             )
             for source_id in source_ids
         )
@@ -172,3 +173,20 @@ def test_file_links_missing_from_the_destination_or_unresolved_are_inconsistent(
             file_ids=("s1", "s2"),
         ),
     )
+
+
+def test_links_removed_from_a_complete_copy_are_inconsistent() -> None:
+    """Linkable source files the copy no longer links are reported, even if the files exist."""
+    destination = FakeDestination(
+        [_migrated("r", file_ids=["dest-a"], **{UNRESOLVED_FILE_IDS: "c"})],
+        {},
+        files=frozenset({"dest-a", "dest-b"}),
+    )
+
+    diff = _diff(destination, FakeSteps({}), _discovered("r", file_ids=["a", "b", "c"]))
+
+    assert [(issue.check, issue.detail) for issue in diff.results.inconsistencies] == [
+        ("linked-files-removed", "2 in source, 1 in destination"),
+        ("source-files-unlinked", ""),
+    ]
+    assert diff.results.inconsistent_count == 1
