@@ -2,8 +2,20 @@
 
 import logging
 from collections import defaultdict
-from typing import Callable, Dict, List, Mapping, Optional, Protocol, Sequence, Tuple
+from contextlib import contextmanager
+from typing import (
+    Callable,
+    Dict,
+    Iterator,
+    List,
+    Mapping,
+    Optional,
+    Protocol,
+    Sequence,
+    Tuple,
+)
 
+import click
 import requests
 
 from slcli.migration.feeds.destination_client import DestinationFeed, DestinationPackage
@@ -140,13 +152,11 @@ def reconcile_feeds(
 ) -> FeedDiscovery:
     """Reconcile included feeds while preserving exclusions and original order.
 
-    A 401/403 from a workspace feed list leaves its feeds unchecked. A
-    package-list 401/403 leaves only that feed unchecked. Other errors fail the
-    task and are not converted into partial results.
+    Any destination read failure fails reconciliation rather than producing a
+    partial result. A 401/403 is reported as an authorization failure.
     """
     grouped: Dict[str, List[Tuple[int, DiscoveredFeed]]] = defaultdict(list)
     results: Dict[int, FeedReconciliation] = {}
-    error_statuses: Dict[int, int] = {}
     for index, feed in enumerate(discovery.feeds):
         if feed.decision != "include":
             continue
@@ -162,44 +172,20 @@ def reconcile_feeds(
             grouped[workspace_id].append((index, feed))
 
     for workspace_id, indexed_feeds in grouped.items():
-        try:
+        workspace = indexed_feeds[0][1].destination_workspace or ""
+        with raise_authorization_failure(f'destination workspace "{workspace}"'):
             workspace_feeds = destination.list_feeds(workspace_id)
-        except requests.HTTPError as exc:
-            if not is_authorization_error(exc):
-                raise
-            _log_not_checked(
-                indexed_feeds[0][1].destination_workspace or "",
-                exc,
-            )
-            for index, _ in indexed_feeds:
-                status = _error_status(exc)
-                if status is not None:
-                    error_statuses[index] = status
-            continue
-        for index, feed in indexed_feeds:
-            try:
+            for index, feed in indexed_feeds:
                 results[index] = reconcile_feed(
                     feed,
                     workspace_id,
                     workspace_feeds,
                     destination.list_packages,
                 )
-            except requests.HTTPError as exc:
-                if not is_authorization_error(exc):
-                    raise
-                _log_not_checked(feed.destination_workspace or "", exc, feed.id)
-                status = _error_status(exc)
-                if status is not None:
-                    error_statuses[index] = status
 
     feeds = tuple(
         (
-            feed.model_copy(
-                update={
-                    "reconciliation": results.get(index),
-                    "reconciliation_error_status": error_statuses.get(index),
-                }
-            )
+            feed.model_copy(update={"reconciliation": results.get(index)})
             if feed.decision == "include"
             else feed
         )
@@ -212,20 +198,9 @@ def reconcile_feeds(
     )
     destination_feed_count: Optional[int] = None
     if create_count:
-        try:
+        with raise_authorization_failure("destination feeds"):
             destination_feed_count = len(destination.list_feeds(None))
-        except requests.HTTPError as exc:
-            if not is_authorization_error(exc):
-                raise
-            _logger.warning(
-                "Destination feed limit not checked: status=%d request_id=%s",
-                _error_status(exc),
-                _request_id(exc),
-            )
-        if (
-            destination_feed_count is not None
-            and destination_feed_count + create_count > FEED_LIMIT
-        ):
+        if destination_feed_count + create_count > FEED_LIMIT:
             _logger.warning(
                 "Destination feed limit may be exceeded: visible_count=%d creates=%d limit=%d",
                 destination_feed_count,
@@ -243,42 +218,23 @@ def reconcile_feeds(
     return result
 
 
-def mark_feeds_unchecked(discovery: FeedDiscovery, exc: requests.HTTPError) -> FeedDiscovery:
-    """Leave every included feed unchecked after a destination workspace lookup is denied.
+@contextmanager
+def raise_authorization_failure(scope: str) -> Iterator[None]:
+    """Convert a destination 401/403 into a reconciliation failure naming ``scope``.
 
     Args:
-        discovery: Planned feed discovery result.
-        exc: The 401/403 from the destination workspace lookup.
+        scope: Human-readable description of what was being read.
     """
-    _logger.warning(
-        "Feed reconciliation not checked: destination workspaces not readable: "
-        "status=%s request_id=%s",
-        _error_status(exc),
-        _request_id(exc),
-    )
-    status = _error_status(exc)
-    result = discovery.model_copy(
-        update={
-            "feeds": tuple(
-                (
-                    feed.model_copy(
-                        update={"reconciliation": None, "reconciliation_error_status": status}
-                    )
-                    if feed.decision == "include"
-                    else feed
-                )
-                for feed in discovery.feeds
-            ),
-            "destination_feed_count": None,
-        }
-    )
-    _log_summary(result)
-    return result
-
-
-def is_authorization_error(exc: requests.HTTPError) -> bool:
-    """Return whether a destination read failed with 401 or 403."""
-    return _error_status(exc) in (401, 403)
+    try:
+        yield
+    except requests.HTTPError as exc:
+        status = exc.response.status_code if exc.response is not None else None
+        if status not in (401, 403):
+            raise
+        raise click.ClickException(
+            f"Feed reconciliation failed: authorization error ({status}) reading {scope} "
+            f"(request_id={_request_id(exc)}). Check the destination profile's permissions."
+        ) from exc
 
 
 def _reconcile_package(
@@ -322,10 +278,6 @@ def _reconcile_package(
     )
 
 
-def _error_status(exc: requests.HTTPError) -> Optional[int]:
-    return exc.response.status_code if exc.response is not None else None
-
-
 def _request_id(exc: requests.HTTPError) -> str:
     if exc.response is None:
         return "unknown"
@@ -333,18 +285,6 @@ def _request_id(exc: requests.HTTPError) -> str:
     if request is None:
         return exc.response.headers.get("X-Request-Id", "unknown")
     return request.headers.get("X-Request-Id", "unknown")
-
-
-def _log_not_checked(
-    workspace: str, exc: requests.HTTPError, feed_id: Optional[str] = None
-) -> None:
-    _logger.warning(
-        "Feed reconciliation not checked: workspace=%s feed=%s status=%s request_id=%s",
-        workspace,
-        feed_id or "all",
-        _error_status(exc),
-        _request_id(exc),
-    )
 
 
 def _truncate(description: Optional[str]) -> str:

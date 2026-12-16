@@ -100,12 +100,7 @@ def format_feed_summary(feeds: FeedDiscovery) -> str:
             f"{truncated}"
         )
     reconciled = [feed for feed in included if feed.reconciliation is not None]
-    not_checked = [
-        feed
-        for feed in included
-        if feed.reconciliation is None and feed.reconciliation_error_status is not None
-    ]
-    if reconciled or not_checked:
+    if reconciled:
         reconciliation_pairs = [
             (feed, feed.reconciliation) for feed in included if feed.reconciliation is not None
         ]
@@ -122,7 +117,7 @@ def format_feed_summary(feeds: FeedDiscovery) -> str:
             f"  Destination: create {creates}, reuse {action_counts['reuse']} "
             f"({uploads} packages to upload, {accepted} accepted), "
             f"already migrated {action_counts['accept_existing']}, "
-            f"conflicts {action_counts['skip']}, not checked {len(not_checked)}"
+            f"conflicts {action_counts['skip']}"
         )
         details: List[str] = []
         for feed, reconciliation in reconciliation_pairs:
@@ -154,15 +149,6 @@ def format_feed_summary(feeds: FeedDiscovery) -> str:
                         f"{package_result.conflict.value if package_result.conflict else 'unknown'} "
                         f"(destination package {package_result.destination_package_id or 'unknown'})"
                     )
-        unchecked_workspaces = Counter(
-            (feed.destination_workspace or feed.source_workspace, feed.reconciliation_error_status)
-            for feed in not_checked
-        )
-        for (workspace, status), count in unchecked_workspaces.items():
-            details.append(
-                f'Not checked: "{workspace}": no permission to read the destination workspace '
-                f"or its feeds ({status}, {count} feed{'s' if count != 1 else ''})"
-            )
         lines.extend(f"    {detail}" for detail in details[:MAX_LISTED_ITEMS])
         if len(details) > MAX_LISTED_ITEMS:
             lines.append(f"    +{len(details) - MAX_LISTED_ITEMS} more (see log)")

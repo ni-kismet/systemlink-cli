@@ -142,7 +142,6 @@ class DiscoveredFeed(_Persisted):
     destination_platform: Optional[str] = None
     reconciliation: Optional[FeedReconciliation] = None
     """Plan-time preview for included feeds; apply rechecks before writing."""
-    reconciliation_error_status: Optional[int] = None
     """HTTP 401/403 when destination authorization prevented reconciliation."""
     duplicate_name_feed_ids: Tuple[str, ...] = ()
     detail: Optional[str] = None

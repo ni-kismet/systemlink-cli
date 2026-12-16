@@ -5,6 +5,7 @@ import logging
 import uuid
 from typing import Any, Dict, List, Literal, Optional, Sequence
 
+import click
 import pytest
 import requests
 
@@ -384,72 +385,43 @@ def test_reconcile_feeds_lists_each_workspace_once_and_preserves_exclusions() ->
     assert result.destination_feed_count is None
 
 
-def test_reconcile_feeds_records_authorization_failures_and_continues(
-    caplog: pytest.LogCaptureFixture,
+@pytest.mark.parametrize(
+    ("error_key", "status", "scope"),
+    [
+        ("feeds:destination-id", 403, 'destination workspace "Dest"'),
+        ("packages:destination-feed", 401, 'destination workspace "Dest"'),
+        ("feeds:None", 403, "destination feeds"),
+    ],
+)
+def test_reconcile_feeds_fails_on_authorization_errors(
+    error_key: str, status: int, scope: str
 ) -> None:
-    """A workspace-level 403 affects only that workspace's feeds."""
-    denied = _planned_feed("denied-1", "Denied", workspace="Denied").model_copy(
-        update={"destination_workspace": "Denied"}
-    )
-    denied_second = _planned_feed("denied-2", "Also denied", workspace="Denied").model_copy(
-        update={"destination_workspace": "Denied"}
-    )
-    allowed = _planned_feed("allowed", "Allowed", workspace="Allowed").model_copy(
-        update={"destination_workspace": "Allowed"}
-    )
+    """Any destination 401/403 fails reconciliation instead of returning partial results."""
+    reused = _planned_feed()
+    created = _planned_feed("missing", "Missing").model_copy(update={"destination_workspace": None})
     destination = FakeDestination(
-        feeds={"allowed-id": [_destination_feed(name="Allowed")]},
+        feeds={"destination-id": [_destination_feed()]},
         packages={"destination-feed": []},
-        errors={"feeds:denied-id": _http_error(403)},
+        errors={error_key: _http_error(status)},
     )
 
-    with caplog.at_level(logging.WARNING, logger="slcli.migration.feeds.reconciliation"):
-        result = reconcile_feeds(
+    with pytest.raises(click.ClickException) as raised:
+        reconcile_feeds(
             destination,
-            FeedDiscovery(feeds=(denied, denied_second, allowed)),
-            {"Denied": "denied-id", "Allowed": "allowed-id"},
+            FeedDiscovery(feeds=(reused, created)),
+            {"Dest": "destination-id"},
         )
 
-    assert destination.feed_calls == ["denied-id", "allowed-id"]
-    assert result.feeds[0].reconciliation is None
-    assert result.feeds[0].reconciliation_error_status == 403
-    assert result.feeds[1].reconciliation_error_status == 403
-    assert result.feeds[2].reconciliation is not None
-    assert result.feeds[2].reconciliation.action == "accept_existing"
-    assert "status=403" in caplog.text
-    assert "request-id" in caplog.text
-
-
-def test_reconcile_feeds_keeps_package_authorization_failure_feed_unchecked() -> None:
-    """A package-list 401 leaves the matching feed unchecked without failing its peers."""
-    inaccessible = _planned_feed("one", "One")
-    accessible = _planned_feed("two", "Two")
-    destination = FakeDestination(
-        feeds={
-            "destination-id": [
-                _destination_feed("feed-one", "One"),
-                _destination_feed("feed-two", "Two"),
-            ]
-        },
-        errors={"packages:feed-one": _http_error(401)},
+    assert raised.value.message == (
+        f"Feed reconciliation failed: authorization error ({status}) reading {scope} "
+        "(request_id=request-id). Check the destination profile's permissions."
     )
-
-    result = reconcile_feeds(
-        destination,
-        FeedDiscovery(feeds=(inaccessible, accessible)),
-        {"Dest": "destination-id"},
-    )
-
-    assert result.feeds[0].reconciliation is None
-    assert result.feeds[0].reconciliation_error_status == 401
-    assert result.feeds[1].reconciliation is not None
-    assert result.feeds[1].reconciliation.action == "accept_existing"
 
 
 def test_reconcile_feeds_logs_decisions_with_source_and_destination_ids(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """Each conflict, unchecked feed, decision, and the totals are logged with their IDs."""
+    """Each conflict, decision, and the totals are logged with their IDs."""
     feeds = (
         _planned_feed("conflict", "Conflict", description="source"),
         _planned_feed("multi", "Multi"),
@@ -458,7 +430,6 @@ def test_reconcile_feeds_logs_decisions_with_source_and_destination_ids(
             "Content",
             packages=(DiscoveredPackage(id="p", file_name="a.nipkg", size_bytes=1, md5="abc"),),
         ),
-        _planned_feed("denied", "Denied"),
     )
     destination = FakeDestination(
         feeds={
@@ -467,13 +438,11 @@ def test_reconcile_feeds_logs_decisions_with_source_and_destination_ids(
                 _destination_feed("multi-b", "Multi"),
                 _destination_feed("multi-a", "Multi"),
                 _destination_feed("content-dest", "Content"),
-                _destination_feed("denied-dest", "Denied"),
             ]
         },
         packages={
             "content-dest": [DestinationPackage(id="dp", file_name="a.nipkg", size=1, md5="def")]
         },
-        errors={"packages:denied-dest": _http_error(403)},
     )
 
     with caplog.at_level(logging.INFO, logger="slcli.migration.feeds.reconciliation"):
@@ -488,8 +457,6 @@ def test_reconcile_feeds_logs_decisions_with_source_and_destination_ids(
         "Feed package content conflict: feed=content package=p file_name=a.nipkg "
         "destination_feed=content-dest destination_package=dp reason=md5_mismatch "
         "source_md5=abc source_size=1 destination_md5=def destination_size=1",
-        "Feed reconciliation not checked: workspace=Dest feed=denied status=403 "
-        "request_id=request-id",
         "Feed reconciled: feed=conflict workspace=Lab action=skip "
         "destination_feed=conflict-dest upload=0 accepted=0 content_conflicts=0",
         "Feed reconciled: feed=multi workspace=Lab action=skip "
@@ -538,23 +505,6 @@ def test_reconcile_feeds_does_not_count_when_no_feed_is_created() -> None:
 
     assert destination.feed_calls == ["destination-id"]
     assert result.destination_feed_count is None
-
-
-def test_reconcile_feeds_skips_limit_count_when_global_read_is_forbidden(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    """A global feed-list 403 skips only the advisory limit count."""
-    feed = _planned_feed("missing", "Missing").model_copy(update={"destination_workspace": None})
-    destination = FakeDestination(errors={"feeds:None": _http_error(403)})
-
-    with caplog.at_level(logging.WARNING, logger="slcli.migration.feeds.reconciliation"):
-        result = reconcile_feeds(destination, FeedDiscovery(feeds=(feed,)), {})
-
-    assert destination.feed_calls == [None]
-    assert result.destination_feed_count is None
-    assert result.feeds[0].reconciliation is not None
-    assert result.feeds[0].reconciliation.action == "create"
-    assert "Destination feed limit not checked: status=403" in caplog.text
 
 
 def test_reconcile_feeds_propagates_non_authorization_http_errors() -> None:
@@ -689,28 +639,20 @@ def _fail_workspace_lookup(monkeypatch: pytest.MonkeyPatch, status: int) -> List
     return feed_clients
 
 
-def test_reconciliation_task_leaves_feeds_unchecked_when_workspace_lookup_is_denied(
+def test_reconciliation_task_fails_when_workspace_lookup_is_denied(
     monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
 ) -> None:
-    """A denied destination workspace lookup leaves included feeds unchecked."""
+    """A denied destination workspace lookup fails planning before reading feeds."""
     feed_clients = _fail_workspace_lookup(monkeypatch, 403)
-    excluded = _planned_feed("excluded", "Excluded").model_copy(update={"decision": "exclude"})
-    feeds = FeedDiscovery(feeds=(_planned_feed("one", "One"), excluded))
 
-    with caplog.at_level(logging.WARNING, logger="slcli.migration.feeds.reconciliation"):
-        result = reconcile_feeds_task.fn("migration-id", "destination-profile", feeds)
+    with pytest.raises(
+        click.ClickException, match=r"authorization error \(403\) reading " "destination workspaces"
+    ):
+        reconcile_feeds_task.fn(
+            "migration-id", "destination-profile", FeedDiscovery(feeds=(_planned_feed(),))
+        )
 
-    assert result == feeds.model_copy(
-        update={
-            "feeds": (
-                feeds.feeds[0].model_copy(update={"reconciliation_error_status": 403}),
-                excluded,
-            )
-        }
-    )
     assert feed_clients == []
-    assert "destination workspaces not readable: status=403" in caplog.text
 
 
 def test_reconciliation_task_propagates_other_workspace_lookup_errors(

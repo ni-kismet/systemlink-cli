@@ -1,17 +1,12 @@
 """Persisted Prefect task for read-only destination feed reconciliation."""
 
-import requests
 from prefect import task
 from prefect.cache_policies import INPUTS, TASK_SOURCE
 
 from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.feeds.destination_client import DestinationFeedClient
 from slcli.migration.feeds.models import FeedDiscovery
-from slcli.migration.feeds.reconciliation import (
-    is_authorization_error,
-    mark_feeds_unchecked,
-    reconcile_feeds,
-)
+from slcli.migration.feeds.reconciliation import raise_authorization_failure, reconcile_feeds
 from slcli.migration.flows.task_log import log_task_outcome
 from slcli.migration.workspace_client import WorkspaceClient
 
@@ -31,9 +26,9 @@ def reconcile_feeds_task(
 ) -> FeedDiscovery:
     """Read destination feed state and attach plan-time reconciliation previews.
 
-    The profile is a reference, never a credential. Workspace lookup and feed
-    reconciliation use GET requests only, so readonly profiles are supported. A
-    401/403 from the workspace lookup leaves every included feed unchecked.
+    The profile is a reference, never a credential. Planning must not change
+    the destination, so this task only reads. Any read failure, including a
+    401/403, fails the task rather than caching a partial result.
 
     Args:
         migration_id: Migration that scopes the cache key.
@@ -46,15 +41,11 @@ def reconcile_feeds_task(
         for feed in feeds.included
         if feed.destination_workspace is not None
     }
-    try:
+    with raise_authorization_failure("destination workspaces"):
         workspace_ids = {
             workspace.name: workspace.id
             for workspace in WorkspaceClient(connection).find_workspaces(workspace_names)
         }
-    except requests.HTTPError as exc:
-        if not is_authorization_error(exc):
-            raise
-        return mark_feeds_unchecked(feeds, exc)
     return reconcile_feeds(
         DestinationFeedClient(connection),
         feeds,
