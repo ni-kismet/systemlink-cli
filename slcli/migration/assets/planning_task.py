@@ -6,9 +6,9 @@ from prefect import task
 from prefect.cache_policies import INPUTS, TASK_SOURCE
 
 from slcli.migration.assets.client import AssetClient
-from slcli.migration.assets.discovery import plan_assets, unmapped_file_ids
+from slcli.migration.assets.discovery import map_assets_to_destination, unmapped_file_ids
 from slcli.migration.assets.models import AssetDiscovery
-from slcli.migration.assets.planning import reconcile_planned_assets
+from slcli.migration.assets.planning import reconcile_assets
 from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.files.client import FilesClient
 from slcli.migration.flows.task_log import log_task_outcome
@@ -52,16 +52,16 @@ def plan_assets_task(
         FilesClient(source).query_existing_ids(unmapped) if unmapped else set()
     )
     destination = resolve_migration_connection(destination_profile)
-    plan = plan_assets(
+    mapped = map_assets_to_destination(
         discovery,
         workspace_mappings=workspace_mappings,
         destination_minion_ids={system.id for system in SystemClient(destination).query_systems()},
         destination_file_ids_by_source_id=file_id_map,
         existing_source_file_ids=existing_source_file_ids,
     )
-    return reconcile_planned_assets(
+    return reconcile_assets(
         AssetClient(destination),
-        plan,
+        mapped,
         ReconciliationScope(
             migration_id=migration_id,
             source_hostname=source.hostname,

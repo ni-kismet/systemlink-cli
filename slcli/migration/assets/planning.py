@@ -45,10 +45,10 @@ class _Reconciled:
     identification: AssetIdentification
 
 
-def reconcile_planned_assets(
-    destination: PlanningQueries, plan: AssetDiscovery, scope: ReconciliationScope
+def reconcile_assets(
+    destination: PlanningQueries, mapped: AssetDiscovery, scope: ReconciliationScope
 ) -> AssetDiscovery:
-    """Plan each included asset against the destination asset with its identification.
+    """Reconcile each included asset with the destination asset that has its identification.
 
     An unmatched asset is created, and an unannotated match is adopted. An asset that an
     earlier migration completed from this source moves to ``previously_migrated``. Other
@@ -56,7 +56,7 @@ def reconcile_planned_assets(
     are excluded as conflicts. Destination assets that this migration wrote are left to
     batch-wise reconciliation.
     """
-    included = [asset for asset in plan.assets if asset.decision == "include"]
+    included = [asset for asset in mapped.assets if asset.decision == "include"]
     candidates = _index_by_serial(
         candidate
         for candidate in destination.query_by_serial_numbers(
@@ -76,7 +76,7 @@ def reconcile_planned_assets(
     colliding = _colliding_source_ids(reconciled.values())
     assets: List[DiscoveredAsset] = []
     previously_migrated: List[DiscoveredAsset] = []
-    for asset in plan.assets:
+    for asset in mapped.assets:
         outcome = reconciled.get(asset.id)
         if outcome is None:
             assets.append(asset)
@@ -86,10 +86,10 @@ def reconcile_planned_assets(
             previously_migrated.append(asset)
         else:
             assets.append(outcome.asset)
-    return plan.model_copy(
+    return mapped.model_copy(
         update={
             "assets": tuple(assets),
-            "previously_migrated": plan.previously_migrated + tuple(previously_migrated),
+            "previously_migrated": mapped.previously_migrated + tuple(previously_migrated),
         }
     )
 

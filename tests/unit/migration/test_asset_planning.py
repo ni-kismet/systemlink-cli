@@ -14,7 +14,7 @@ from slcli.migration.annotations import (
 )
 from slcli.migration.assets.client import DestinationAsset
 from slcli.migration.assets.models import AssetDiscovery, DiscoveredAsset
-from slcli.migration.assets.planning import COLLISION, reconcile_planned_assets
+from slcli.migration.assets.planning import COLLISION, reconcile_assets
 from slcli.migration.global_reconciliation import ReconciliationScope
 
 MIGRATION = "migration-1"
@@ -72,7 +72,7 @@ class _Destination:
 
 def _plan(*candidates: DestinationAsset, planned: Sequence[DiscoveredAsset] = ()) -> AssetDiscovery:
     discovery = AssetDiscovery(assets=tuple(planned) or (_planned(),))
-    return reconcile_planned_assets(_Destination(*candidates), discovery, SCOPE)
+    return reconcile_assets(_Destination(*candidates), discovery, SCOPE)
 
 
 def _single(
