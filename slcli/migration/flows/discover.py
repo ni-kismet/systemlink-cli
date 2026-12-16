@@ -2,6 +2,7 @@
 
 from typing import Dict, Optional
 
+import click
 from prefect import flow
 
 from slcli.migration.assets.discovery_task import discover_assets_task
@@ -13,10 +14,15 @@ from slcli.migration.feeds.discovery_task import discover_feeds_task
 from slcli.migration.feeds.planning_task import plan_feeds_task
 from slcli.migration.feeds.reconciliation_task import reconcile_feeds_task
 from slcli.migration.files.discovery_task import discover_files_task
+from slcli.migration.files.planning_task import plan_files_task
 from slcli.migration.interrupt import raise_if_interrupted
 from slcli.migration.state import MigrationDiscovery
 from slcli.migration.testmonitor.discovery_task import discover_test_monitor_task
-from slcli.migration.workspace_task import discover_workspaces_task
+from slcli.migration.testmonitor.planning_task import plan_test_monitor_task
+from slcli.migration.workspace_task import (
+    discover_workspaces_task,
+    find_destination_workspaces_task,
+)
 from slcli.migration.workspaces import destination_names
 
 
@@ -34,14 +40,16 @@ def discover_flow(
 ) -> MigrationDiscovery:
     """Discover source workspaces and each supported resource type within them, then plan them.
 
-    Feeds are planned against destination constraints, then reconciled against
+    Planning reads the destination without changing it. Files and Test Monitor
+    resources are reconciled with earlier migrations from the same source. Feeds
+    are planned against destination constraints, then reconciled against
     destination feed configuration and package metadata.
 
     Args:
         migration_id: Migration that scopes task cache keys.
         source_profile: Name of the source profile.
-        destination_profile: Name of the destination profile, used to plan unused file IDs,
-            asset dependencies, and feed reconciliation.
+        destination_profile: Name of the destination profile, used to reconcile resources,
+            plan unused file IDs, plan asset dependencies, and reconcile feeds.
         workspace_mappings: Source to destination names of the workspaces to discover; all
             workspaces, by name, when None.
 
@@ -57,15 +65,38 @@ def discover_flow(
         source_profile,
         explicit_workspace_selection,
     )
+    raise_if_interrupted()
+    click.echo("Checking discovery permissions...")
     report_missing_permissions_and_prompt_to_continue(
         lambda: check_permissions_needed_for_discovery(
             resolve_migration_connection(source_profile), workspaces, explicit_workspace_selection
         )
     )
     raise_if_interrupted()
-    files = discover_files_task(migration_id, source_profile, destination_profile, workspaces)
+    click.echo("Discovering resources...")
+    destination_workspace_ids = find_destination_workspaces_task(
+        migration_id, destination_profile, workspaces, workspace_mappings
+    )
     raise_if_interrupted()
-    test_monitor = discover_test_monitor_task(migration_id, source_profile, workspaces)
+    discovered_files = discover_files_task(migration_id, source_profile, workspaces)
+    raise_if_interrupted()
+    files = plan_files_task(
+        migration_id,
+        source_profile,
+        destination_profile,
+        discovered_files,
+        destination_workspace_ids,
+    )
+    raise_if_interrupted()
+    discovered_test_monitor = discover_test_monitor_task(migration_id, source_profile, workspaces)
+    raise_if_interrupted()
+    test_monitor = plan_test_monitor_task(
+        migration_id,
+        source_profile,
+        destination_profile,
+        discovered_test_monitor,
+        destination_workspace_ids,
+    )
     raise_if_interrupted()
     discovered_assets = discover_assets_task(migration_id, source_profile, workspaces)
     raise_if_interrupted()

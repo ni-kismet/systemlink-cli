@@ -2,6 +2,66 @@
 
 <!-- towncrier release notes start -->
 
+## v3.19.1 (2026-12-15)
+
+### Other Changes
+
+- Reconcile planned assets with the destination during migration apply and report the results. (asset-reconciliation-apply)
+
+
+## v3.19.0 (2026-12-15)
+
+### Features
+
+- Migration planning leaves out files, products, and completed results that earlier migrations from the same source already created on the destination. (global-reconciliation)
+
+
+## v3.18.2 (2026-12-15)
+
+### Bug Fixes
+
+- Update Python runtime dependencies. (deps-renovate-python-runtime-dependencies)
+
+
+## v3.18.1 (2026-12-14)
+
+### Other Changes
+
+- Decide how planned assets reconcile with existing destination assets. (asset-reconciliation)
+
+
+## v3.18.0 (2026-12-14)
+
+### Features
+
+- Show migration stage messages on standard output while planning and applying migrations. (migration-terminal-lifecycle)
+
+### Other Changes
+
+- Avoid stale system search results when selecting systems for E2E tests. (stale-systems-index)
+
+
+## v3.17.0 (2026-12-14)
+
+### Features
+
+- Add a notebook metadata reference and a `notebook_helper.py` script to the slcli skill for scaffolding and validating SystemLink papermill parameters cells, and fix the documented scalar and data frame result formats. (papermill-support)
+
+
+## v3.16.2 (2026-12-14)
+
+### Bug Fixes
+
+- Update generated Angular 21 and React webapp template dependencies. (webapp-template-dependencies)
+
+
+## v3.16.1 (2026-12-14)
+
+### Bug Fixes
+
+- Update GitHub Actions. (deps-renovate-github-actions)
+
+
 ## v3.16.0 (2026-12-11)
 
 ### Features

@@ -3,7 +3,12 @@
 from collections import Counter
 from typing import List, Optional, Sequence
 
-from slcli.migration.assets.models import AssetDiscovery, DiscoveredAsset, UnmappedFileLinkCause
+from slcli.migration.assets.models import (
+    AssetDiscovery,
+    AssetMigration,
+    DiscoveredAsset,
+    UnmappedFileLinkCause,
+)
 from slcli.migration.feeds.models import FeedDiscovery, FeedWarning
 from slcli.migration.feeds.reconciliation import FEED_LIMIT
 from slcli.migration.feeds.validation import MAX_DESCRIPTION_UTF16_UNITS
@@ -180,7 +185,9 @@ def format_summary(
     lines = [
         "Test Monitor discovery:",
         f"  Products: {len(discovery.products)}",
+        f"  Previously migrated products: {len(discovery.previously_migrated_products)}",
         f"  Terminal results: {len(discovery.results)}",
+        f"  Previously migrated results: {len(discovery.previously_migrated_results)}",
         f"  Failed workspaces: {len(discovery.failures)}",
         *(f"    {failure.workspace}: {failure.error_type}" for failure in discovery.failures),
     ]
@@ -190,6 +197,7 @@ def format_summary(
         [
             "File discovery:",
             f"  Files: {len(files.files)}",
+            f"  Previously migrated files: {len(files.previously_migrated)}",
             f"  Failed workspaces: {len(files.failures)}",
             *(f"    {failure.workspace}: {failure.error_type}" for failure in files.failures),
         ]
@@ -206,10 +214,10 @@ def _cause(cause: Optional[UnmappedFileLinkCause]) -> str:
     return _UNMAPPED_FILE_CAUSES[cause] if cause else "cause unknown"
 
 
-def _limited(items: Sequence[str]) -> List[str]:
+def _limited(items: Sequence[str], where: str = "in the saved plan") -> List[str]:
     lines = [f"    {item}" for item in items[:MAX_LISTED_ITEMS]]
     if len(items) > MAX_LISTED_ITEMS:
-        lines.append(f"    +{len(items) - MAX_LISTED_ITEMS} more in the saved plan")
+        lines.append(f"    +{len(items) - MAX_LISTED_ITEMS} more {where}")
     return lines
 
 
@@ -253,6 +261,32 @@ def format_asset_plan(plan: AssetDiscovery) -> str:
             "select its file's workspace or fix the link on the source, then create a new plan."
         )
     return "\n".join(lines)
+
+
+def format_asset_reconciliation(migration: AssetMigration) -> str:
+    """Return what this migration already wrote for the planned assets, and failed batches."""
+    incomplete = [
+        f"{migrated.source_id}: destination {migrated.destination_id}"
+        for batch in migration.batches
+        for migrated in batch.incomplete
+    ]
+    failures = [
+        f"batch {failure.batch} ({len(failure.source_ids)} assets): {failure.error_type}"
+        for failure in migration.failures
+    ]
+    return "\n".join(
+        [
+            "Asset reconciliation:",
+            "  Assets are not created or changed yet; this shows what this migration already "
+            "wrote.",
+            f"  Already migrated: {sum(len(b.already_migrated) for b in migration.batches)}",
+            f"  To migrate: {sum(len(b.to_migrate) for b in migration.batches)}",
+            f"  Incomplete from an earlier attempt: {len(incomplete)}",
+            *_limited(incomplete, "(see log)"),
+            f"  Failed batches: {len(failures)}",
+            *_limited(failures, "failures (see log)"),
+        ]
+    )
 
 
 def failed_items(batches: Sequence[BatchResult]) -> List[FailedItem]:
