@@ -57,6 +57,7 @@ def test_discover_flow_submits_discovery_tasks_concurrently(
     calls: List[Any] = []
     calls_lock = Lock()
     discovery_barrier = Barrier(4)
+    known: Dict[str, int] = {}
 
     def check_permissions(_check: Any) -> None:
         assert capsys.readouterr().out == "Checking discovery permissions...\n"
@@ -120,6 +121,7 @@ def test_discover_flow_submits_discovery_tasks_concurrently(
     _mock_functions(
         monkeypatch,
         discover,
+        discovery_found=lambda **counts: known.update(counts),
         discover_workspaces_task=lambda *args: WORKSPACES,
         report_missing_permissions_and_prompt_to_continue=check_permissions,
         find_destination_workspaces_task=find_destination_workspaces,
@@ -179,7 +181,16 @@ def test_discover_flow_submits_discovery_tasks_concurrently(
         "destination",
         AssetDiscovery(),
     )
-    assert "Discovering resources...\n" in capsys.readouterr().out
+    assert capsys.readouterr().out == "Discovering resources...\n"
+    assert known == {
+        "workspaces": 1,
+        "files": 0,
+        "products": 0,
+        "results": 0,
+        "assets (plan only)": 0,
+        "feeds (plan only)": 1,
+        "packages": 0,
+    }
 
 
 def test_run_migration_saves_feed_plan_before_migrating(

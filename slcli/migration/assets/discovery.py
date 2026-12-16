@@ -11,6 +11,7 @@ from slcli.migration.assets.models import (
     DiscoveredAsset,
     UnmappedFileLink,
 )
+from slcli.migration.progress import discovery_found
 from slcli.migration.system_client import System
 from slcli.migration.testmonitor.discovery import DEFAULT_WORKSPACE
 
@@ -141,6 +142,7 @@ def discover_assets(
                 properties=_properties(record.properties),
             )
         )
+        discovery_found(**{"assets (plan only)": len(assets)})
     return AssetDiscovery(
         assets=tuple(sorted(assets, key=_newest_first)),
         out_of_scope_count=out_of_scope_count,

@@ -17,6 +17,12 @@ from slcli.migration.feeds.planning_task import plan_feeds_task
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.files.planning_task import plan_files_task
 from slcli.migration.interrupt import raise_if_interrupted, wait_for_task
+from slcli.migration.progress import (
+    discovery_activity,
+    discovery_found,
+    discovery_progress,
+    submit_discovery_task,
+)
 from slcli.migration.state import MigrationDiscovery
 from slcli.migration.testmonitor.discovery_task import discover_test_monitor_task
 from slcli.migration.testmonitor.planning_task import plan_test_monitor_task
@@ -60,78 +66,119 @@ def discover_flow(
     Raises:
         WorkspaceMappingError: If a requested workspace does not exist on the source.
     """
-    raise_if_interrupted()
-    explicit_workspace_selection = (
-        list(workspace_mappings) if workspace_mappings is not None else None
-    )
-    workspaces = discover_workspaces_task(
-        migration_id,
-        source_profile,
-        explicit_workspace_selection,
-    )
-    raise_if_interrupted()
-    click.echo("Checking discovery permissions...")
-    report_missing_permissions_and_prompt_to_continue(
-        lambda: check_permissions_needed_for_discovery(
-            resolve_migration_connection(source_profile), workspaces, explicit_workspace_selection
+    with discovery_progress():
+        raise_if_interrupted()
+        explicit_workspace_selection = (
+            list(workspace_mappings) if workspace_mappings is not None else None
         )
-    )
-    raise_if_interrupted()
-    click.echo("Discovering resources...")
-    discovered_files_future = discover_files_task.submit(migration_id, source_profile, workspaces)
-    discovered_test_monitor_future = discover_test_monitor_task.submit(
-        migration_id, source_profile, workspaces
-    )
-    discovered_assets_future = discover_assets_task.submit(migration_id, source_profile, workspaces)
-    feeds_future = discover_feeds_task.submit(
-        migration_id, source_profile, workspaces, workspace_mappings
-    )
-    destination_workspace_ids_future = find_destination_workspaces_task.submit(
-        migration_id, destination_profile, workspaces, workspace_mappings
-    )
-    discovered_files = _join(discovered_files_future)
-    destination_workspace_ids = _join(destination_workspace_ids_future)
-    files_future = plan_files_task.submit(
-        migration_id,
-        source_profile,
-        destination_profile,
-        discovered_files,
-        destination_workspace_ids,
-    )
-    files = _join(files_future)
-    raise_if_interrupted()
-    discovered_assets = _join(discovered_assets_future)
-    assets_future = plan_assets_task.submit(
-        migration_id,
-        source_profile,
-        destination_profile,
-        discovered_assets,
-        destination_names(workspaces, workspace_mappings),
-        files.source_to_destination_id_map,
-    )
-    raise_if_interrupted()
-    discovered_test_monitor = _join(discovered_test_monitor_future)
-    test_monitor_future = plan_test_monitor_task.submit(
-        migration_id,
-        source_profile,
-        destination_profile,
-        discovered_test_monitor,
-        destination_workspace_ids,
-    )
-    raise_if_interrupted()
-    feeds = _join(feeds_future)
-    planned_feeds_future = plan_feeds_task.submit(migration_id, feeds)
-    assets = _join(assets_future)
-    test_monitor = _join(test_monitor_future)
-    planned_feeds = _join(planned_feeds_future)
-    raise_if_interrupted()
-    return MigrationDiscovery(
-        workspaces=workspaces,
-        files=files,
-        test_monitor=test_monitor,
-        feeds=planned_feeds,
-        assets=assets,
-    )
+        workspaces = discover_workspaces_task(
+            migration_id,
+            source_profile,
+            explicit_workspace_selection,
+        )
+        discovery_found(workspaces=len(workspaces.selected))
+        raise_if_interrupted()
+        discovery_activity("Checking discovery permissions...")
+        click.echo("Checking discovery permissions...")
+        report_missing_permissions_and_prompt_to_continue(
+            lambda: check_permissions_needed_for_discovery(
+                resolve_migration_connection(source_profile),
+                workspaces,
+                explicit_workspace_selection,
+            )
+        )
+        raise_if_interrupted()
+        click.echo("Discovering resources...")
+        discovery_activity("Discovering and planning resources...")
+        discovered_files_future = submit_discovery_task(
+            discover_files_task,
+            "Files",
+            migration_id,
+            source_profile,
+            workspaces,
+        )
+        discovered_test_monitor_future = submit_discovery_task(
+            discover_test_monitor_task, "Test Monitor", migration_id, source_profile, workspaces
+        )
+        discovered_assets_future = submit_discovery_task(
+            discover_assets_task, "Assets (plan only)", migration_id, source_profile, workspaces
+        )
+        feeds_future = submit_discovery_task(
+            discover_feeds_task,
+            "Feeds (plan only)",
+            migration_id,
+            source_profile,
+            workspaces,
+            workspace_mappings,
+        )
+        destination_workspace_ids_future = submit_discovery_task(
+            find_destination_workspaces_task,
+            "Destination workspaces",
+            migration_id,
+            destination_profile,
+            workspaces,
+            workspace_mappings,
+        )
+        discovered_files = _join(discovered_files_future)
+        discovery_found(files=len(discovered_files.files))
+        destination_workspace_ids = _join(destination_workspace_ids_future)
+        files_future = submit_discovery_task(
+            plan_files_task,
+            "Planning files",
+            migration_id,
+            source_profile,
+            destination_profile,
+            discovered_files,
+            destination_workspace_ids,
+        )
+        files = _join(files_future)
+        raise_if_interrupted()
+        discovered_assets = _join(discovered_assets_future)
+        discovery_found(**{"assets (plan only)": len(discovered_assets.assets)})
+        assets_future = submit_discovery_task(
+            plan_assets_task,
+            "Planning assets",
+            migration_id,
+            source_profile,
+            destination_profile,
+            discovered_assets,
+            destination_names(workspaces, workspace_mappings),
+            files.source_to_destination_id_map,
+        )
+        raise_if_interrupted()
+        discovered_test_monitor = _join(discovered_test_monitor_future)
+        discovery_found(
+            products=len(discovered_test_monitor.products),
+            results=len(discovered_test_monitor.results),
+        )
+        test_monitor_future = submit_discovery_task(
+            plan_test_monitor_task,
+            "Planning Test Monitor",
+            migration_id,
+            source_profile,
+            destination_profile,
+            discovered_test_monitor,
+            destination_workspace_ids,
+        )
+        raise_if_interrupted()
+        feeds = _join(feeds_future)
+        discovery_found(**{"feeds (plan only)": len(feeds.feeds), "packages": feeds.package_count})
+        raise_if_interrupted()
+        planned_feeds_future = submit_discovery_task(
+            plan_feeds_task, "Planning feeds", migration_id, feeds
+        )
+        discovery_activity("Planning resources...")
+        assets = _join(assets_future)
+        test_monitor = _join(test_monitor_future)
+        planned_feeds = _join(planned_feeds_future)
+        raise_if_interrupted()
+        return MigrationDiscovery(
+            workspaces=workspaces,
+            files=files,
+            test_monitor=test_monitor,
+            feeds=planned_feeds,
+            assets=assets,
+        )
 
 
 def _join(future: PrefectFuture[_T]) -> _T:

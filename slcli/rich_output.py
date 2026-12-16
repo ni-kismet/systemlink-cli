@@ -10,12 +10,16 @@ import json
 import os
 import re
 import sys
-from typing import Any, Iterable, Literal, Optional, Sequence
+import threading
+from collections.abc import Generator
+from contextlib import contextmanager
+from typing import Any, Callable, Iterable, Literal, Optional, Sequence
 
 import click
 from rich.box import ASCII, ROUNDED
-from rich.console import Console, detect_legacy_windows
+from rich.console import Console, RenderableType, detect_legacy_windows
 from rich.json import JSON
+from rich.live import Live
 from rich.table import Table
 from rich.text import Text
 from rich.theme import Theme
@@ -48,8 +52,108 @@ _ORIGINAL_CLICK_SECHO = click.secho
 _PATCH_INSTALLED = False
 _STDOUT_CONSOLE: Optional[Console] = None
 _STDERR_CONSOLE: Optional[Console] = None
+_LIVE_OUTPUT: Optional["_LiveOutput"] = None
 
 _LABEL_RE = re.compile(r"^(\s*)([A-Za-z0-9][A-Za-z0-9 _./()'-]{0,60}:)(\s+.*)?$")
+
+
+class _LiveOutput:
+    def __init__(self, render: Callable[[], RenderableType]) -> None:
+        self.render = render
+        self.live: Optional[Live] = None
+        self.lock = threading.RLock()
+        self.pauses = 0
+        self.stopped = False
+
+    def start(self) -> None:
+        with self.lock:
+            if self.pauses or self.stopped:
+                return
+            # A stopped Live retains its cursor height; resume with fresh render state.
+            self.live = Live(
+                console=_get_console(err=True),
+                get_renderable=self.render,
+                refresh_per_second=4,
+                transient=True,
+                redirect_stdout=False,
+                redirect_stderr=False,
+                vertical_overflow="crop",
+            )
+            self.live.start(refresh=True)
+
+    def _clear(self) -> None:
+        if self.live is not None:
+            try:
+                self.live.stop()
+            finally:
+                self.live = None
+
+    @contextmanager
+    def pause(self) -> Generator[None, None, None]:
+        with self.lock:
+            self.pauses += 1
+            self._clear()
+        try:
+            yield
+        finally:
+            with self.lock:
+                self.pauses -= 1
+                if not self.pauses and not self.stopped:
+                    self.start()
+
+    def stop(self) -> None:
+        with self.lock:
+            self.stopped = True
+            self._clear()
+
+
+def can_render_live() -> bool:
+    """Enable animation only for interactive, color-enabled terminal output."""
+    return (
+        _stream_is_tty()
+        and _stream_is_tty(err=True)
+        and os.environ.get("NO_COLOR") is None
+        and os.environ.get("SLCLI_COLOR", "auto").strip().lower() != "never"
+        and not _get_console(err=True).is_dumb_terminal
+        and not detect_legacy_windows()
+    )
+
+
+@contextmanager
+def live_output(render: Callable[[], RenderableType]) -> Generator[None, None, None]:
+    """Own a live display, coordinating writes from CLI and worker threads."""
+    global _LIVE_OUTPUT
+
+    if _LIVE_OUTPUT is not None:
+        raise RuntimeError("A live output display is already active")
+    session = _LiveOutput(render)
+    _LIVE_OUTPUT = session
+    try:
+        session.start()
+        yield
+    finally:
+        try:
+            session.stop()
+        finally:
+            _LIVE_OUTPUT = None
+
+
+@contextmanager
+def suspend_live_output() -> Generator[None, None, None]:
+    """Pause live rendering without holding a terminal lock across output or input."""
+    session = _LIVE_OUTPUT
+    if session is None:
+        yield
+    else:
+        with session.pause():
+            yield
+
+
+def stop_live_output() -> None:
+    """Stop animation immediately, including while worker threads are still running."""
+    session = _LIVE_OUTPUT
+    if session is not None:
+        session.stop()
 
 
 def _encoding_safe_message(message: str, encoding: str) -> str:
@@ -98,12 +202,13 @@ def install_rich_output() -> None:
 
 def print_json(data: Any, err: bool = False) -> None:
     """Render JSON data through Rich."""
-    if _should_use_rich_json(err=err):
-        console = _get_console(err=err)
-        console.print(_encoding_safe_json(data, console.encoding))
-        return
+    with suspend_live_output():
+        if _should_use_rich_json(err=err):
+            console = _get_console(err=err)
+            console.print(_encoding_safe_json(data, console.encoding))
+            return
 
-    _ORIGINAL_CLICK_ECHO(message=json.dumps(data, indent=2), err=err)
+        _ORIGINAL_CLICK_ECHO(message=json.dumps(data, indent=2), err=err)
 
 
 def render_table(
@@ -161,18 +266,19 @@ def render_table(
         table.add_row(*styled_row)
         row_count += 1
 
-    console.print(table)
+    with suspend_live_output():
+        console.print(table)
 
-    if show_total:
-        count = total_count if total_count is not None else row_count
-        console.print()
-        console.print(
-            Text.assemble(
-                ("Total: ", "summary"),
-                str(count),
-                _encoding_safe_message(f" {total_label}", console.encoding),
+        if show_total:
+            count = total_count if total_count is not None else row_count
+            console.print()
+            console.print(
+                Text.assemble(
+                    ("Total: ", "summary"),
+                    str(count),
+                    _encoding_safe_message(f" {total_label}", console.encoding),
+                )
             )
-        )
 
 
 def _rich_echo(
@@ -183,6 +289,17 @@ def _rich_echo(
     color: Optional[bool] = None,
 ) -> None:
     """Rich-backed replacement for click.echo."""
+    with suspend_live_output():
+        _echo(message, file, nl, err, color)
+
+
+def _echo(
+    message: Any,
+    file: Optional[Any],
+    nl: bool,
+    err: bool,
+    color: Optional[bool],
+) -> None:
     del color
 
     stream = sys.stderr if err else sys.stdout

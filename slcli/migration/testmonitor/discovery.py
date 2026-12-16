@@ -11,6 +11,7 @@ from typing import (
     Tuple,
 )
 
+from slcli.migration.progress import discovery_activity, discovery_found
 from slcli.migration.testmonitor.client import Result, TestMonitorSource
 from slcli.migration.testmonitor.models import (
     DiscoveredProduct,
@@ -66,6 +67,7 @@ def _scan_results(client: TestMonitorSource, workspaces: Mapping[str, str]) -> _
             )
             continue
         scan.add_workspace(workspace, results)
+        discovery_found(results=len(scan.terminal))
     return scan
 
 
@@ -106,6 +108,7 @@ def discover_test_monitor(
     selected_name_to_id_map = {
         w.name: w.id for w in workspaces.source.values() if w.name in workspaces.selected
     }
+    discovery_activity("Scanning terminal results...")
     scan = _scan_results(client, selected_name_to_id_map)
     all_workspaces_selected = len(workspaces.selected) == len(workspaces.source)
     migrate_products_with_no_results = (
@@ -116,6 +119,7 @@ def discover_test_monitor(
     )
     products: List[DiscoveredProduct] = []
     product_ids_by_part_number: Dict[str, str] = {}
+    discovery_activity("Discovering Test Monitor products...")
     for product in client.query_products():
         product_ids_by_part_number[product.part_number] = product.id
         workspace = infer_product_workspace(
@@ -123,6 +127,7 @@ def discover_test_monitor(
         )
         if workspace is not None:
             products.append(DiscoveredProduct(id=product.id, workspace=workspace))
+            discovery_found(products=len(products))
 
     results = [
         DiscoveredResult(
