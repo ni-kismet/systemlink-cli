@@ -82,7 +82,7 @@ def _single(
     return asset
 
 
-def _adopted(asset: DiscoveredAsset) -> Tuple[Optional[str], Optional[str]]:
+def _matched(asset: DiscoveredAsset) -> Tuple[Optional[str], Optional[str]]:
     return asset.decision, asset.existing_destination_id
 
 
@@ -91,20 +91,20 @@ def test_planning_creates_unmatched_assets() -> None:
     assert _single() == _planned()
 
 
-def test_planning_adopts_unannotated_assets() -> None:
-    """An existing asset that no migration annotated is adopted in its mapped workspace."""
+def test_planning_accepts_unannotated_assets_as_existing() -> None:
+    """An existing asset that no migration annotated is accepted in its mapped workspace."""
     asset = _single(_destination())
 
-    assert (_adopted(asset), asset.existing_in_other_workspace) == (("include", "d1"), False)
+    assert (_matched(asset), asset.existing_in_other_workspace) == (("include", "d1"), False)
 
 
 @pytest.mark.parametrize(
     "workspace, destination_workspace", [("Lab", "other-id"), ("New", "lab-id")]
 )
-def test_planning_flags_adopted_assets_outside_their_mapped_workspace(
+def test_planning_flags_accepted_existing_assets_outside_their_mapped_workspace(
     workspace: str, destination_workspace: str
 ) -> None:
-    """An adopted asset elsewhere, or with a mapped workspace not created yet, is flagged."""
+    """An accepted asset elsewhere, or with a mapped workspace not created yet, is flagged."""
     asset = _single(
         _destination(workspace=destination_workspace), planned=_planned(workspace=workspace)
     )
@@ -171,7 +171,7 @@ def test_planning_matches_trimmed_text_and_unset_numbers() -> None:
     planned = _planned(serial_number=" sn-1 ", model_name="PXIe-6368 ", vendor_name="")
     candidate = _destination(vendor_name=None, model_number=0, vendor_number=0)
 
-    assert _adopted(_single(candidate, planned=planned)) == ("include", "d1")
+    assert _matched(_single(candidate, planned=planned)) == ("include", "d1")
 
 
 def test_planning_matches_on_the_full_identification() -> None:
@@ -180,7 +180,7 @@ def test_planning_matches_on_the_full_identification() -> None:
 
 
 @pytest.mark.parametrize(
-    "planned, candidate, adopted",
+    "planned, candidate, matched_id",
     [
         ({"model_number": 30001}, {"model_number": 30001, "model_name": "X"}, "d1"),
         ({"model_number": 30001}, {"model_number": 0}, "d1"),
@@ -191,12 +191,12 @@ def test_planning_matches_on_the_full_identification() -> None:
     ],
 )
 def test_planning_matches_models_and_vendors_like_asset_service(
-    planned: Dict[str, Any], candidate: Dict[str, Any], adopted: Optional[str]
+    planned: Dict[str, Any], candidate: Dict[str, Any], matched_id: Optional[str]
 ) -> None:
     """A set number matches the same number or an unset one with the same name; else names."""
     asset = _single(_destination(**candidate), planned=_planned(**planned))
 
-    assert asset.existing_destination_id == adopted
+    assert asset.existing_destination_id == matched_id
 
 
 @pytest.mark.parametrize("serial_number", [None, " ", "0"])
@@ -206,7 +206,7 @@ def test_planning_identifies_assets_without_a_serial_number_by_minion_id(
     """Asset Service stores the system's minion ID as a missing serial number."""
     planned = _planned(serial_number=serial_number, location={"minion_id": "minion-1"})
 
-    assert _adopted(_single(_destination(serial_number="minion-1"), planned=planned)) == (
+    assert _matched(_single(_destination(serial_number="minion-1"), planned=planned)) == (
         "include",
         "d1",
     )
@@ -223,7 +223,7 @@ def test_planning_identifies_assets_without_a_serial_number_by_minion_id(
 def test_planning_excludes_planned_assets_with_the_same_identification_as_conflicts(
     other: Dict[str, Any], candidates: List[DestinationAsset], colliding: bool
 ) -> None:
-    """Planned assets that would create or adopt the same destination asset are conflicts."""
+    """Planned assets that would create or accept the same destination asset are conflicts."""
     plan = _plan(*candidates, planned=[_planned(), _planned(id="a2", **other)])
 
     outcome = ("exclude", f"destination conflict: {COLLISION}") if colliding else ("include", None)

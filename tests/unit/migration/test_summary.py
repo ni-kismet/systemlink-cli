@@ -290,7 +290,7 @@ def test_asset_plan_lists_exclusions_and_warnings_with_guidance() -> None:
         "Asset plan:\n"
         "  Assets are not migrated yet; this shows how they will be migrated.\n"
         "  Included: 1\n"
-        "    Existing destination assets to adopt: 1\n"
+        "    Accepted existing assets: 1\n"
         "  Excluded: 1\n"
         "    a2: no destination workspace mapping\n"
         "  Previously migrated: 1\n"
@@ -304,7 +304,7 @@ def test_asset_plan_lists_exclusions_and_warnings_with_guidance() -> None:
         "    DAQ (a1): file f2 (missing or inaccessible on the source)\n"
         "  These assets will be migrated without their unmapped file links. To keep a link, "
         "select its file's workspace or fix the link on the source, then create a new plan.\n"
-        "  Existing assets to adopt in another workspace: 1\n"
+        "  Accepted existing assets in another workspace: 1\n"
         "    DAQ (a1): mapped to Target\n"
         "  These assets will stay in their current destination workspace."
     )
@@ -320,13 +320,13 @@ def test_asset_plan_lists_only_counts_for_clean_assets() -> None:
         "Asset plan:\n"
         "  Assets are not migrated yet; this shows how they will be migrated.\n"
         "  Included: 1\n"
-        "    Existing destination assets to adopt: 0\n"
+        "    Accepted existing assets: 0\n"
         "  Excluded: 0\n"
         "  Previously migrated: 0\n"
         "  Outside selected workspaces: 0\n"
         "  Assets without a destination system: 0\n"
         "  Unmapped file links: 0\n"
-        "  Existing assets to adopt in another workspace: 0"
+        "  Accepted existing assets in another workspace: 0"
     )
 
 

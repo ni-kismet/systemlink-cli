@@ -3,7 +3,8 @@
 Asset Service identifies an asset by its serial number, model, and vendor, uniquely
 across the destination, so each planned asset matches at most one destination asset in
 any workspace. Planning queries the destination by serial number rather than by
-workspace because an asset to adopt may be unannotated and outside its mapped workspace.
+workspace because an accepted-existing asset may be unannotated and outside its mapped
+workspace.
 Planning never changes the destination.
 """
 
@@ -26,7 +27,7 @@ from slcli.migration.assets.models import AssetDiscovery, AssetIdentification, D
 from slcli.migration.global_reconciliation import ReconciliationScope
 
 COLLISION = "another planned asset has the same identification"
-_Decision = Literal["create", "adopt", "previously-migrated", "conflict"]
+_Decision = Literal["create", "accepted-existing", "previously-migrated", "conflict"]
 
 
 class PlanningQueries(Protocol):
@@ -50,11 +51,11 @@ def reconcile_assets(
 ) -> AssetDiscovery:
     """Reconcile each included asset with the destination asset that has its identification.
 
-    An unmatched asset is created, and an unannotated match is adopted. An asset that an
-    earlier migration completed from this source moves to ``previously_migrated``. Other
-    matches, and planned assets that would create or adopt the same destination asset,
-    are excluded as conflicts. Destination assets that this migration wrote are left to
-    batch-wise reconciliation.
+    An unmatched asset is created, and an unannotated match is accepted as existing. An
+    asset that an earlier migration completed from this source moves to
+    ``previously_migrated``. Other matches, and planned assets that would create or accept
+    the same destination asset, are excluded as conflicts. Destination assets that this
+    migration wrote are left to batch-wise reconciliation.
     """
     included = [asset for asset in mapped.assets if asset.decision == "include"]
     candidates = _index_by_serial(
@@ -134,17 +135,17 @@ def _index_by_serial(
 
 
 def _colliding_source_ids(reconciled: Iterable[_Reconciled]) -> Set[str]:
-    """Return the planned assets that would create or adopt the same destination asset."""
-    adopters: Dict[Optional[str], List[str]] = defaultdict(list)
+    """Return the planned assets that would create or accept the same destination asset."""
+    accepters: Dict[Optional[str], List[str]] = defaultdict(list)
     creators: Dict[str, List[Tuple[AssetIdentification, str]]] = defaultdict(list)
     for outcome in reconciled:
-        if outcome.decision == "adopt":
-            adopters[outcome.asset.existing_destination_id].append(outcome.asset.id)
+        if outcome.decision == "accepted-existing":
+            accepters[outcome.asset.existing_destination_id].append(outcome.asset.id)
         elif outcome.decision == "create":
             creators[outcome.identification.serial_number].append(
                 (outcome.identification, outcome.asset.id)
             )
-    colliding = {source_id for ids in adopters.values() if len(ids) > 1 for source_id in ids}
+    colliding = {source_id for ids in accepters.values() if len(ids) > 1 for source_id in ids}
     for group in creators.values():
         for (identification, source_id), (other, other_id) in combinations(group, 2):
             if _same_asset(identification, other) or _same_asset(other, identification):
@@ -176,7 +177,7 @@ def _reconcile(
         if any(name.startswith("Migration.") for name in properties):
             return conflict("migration annotations without a source asset ID", match)
         return decided(
-            "adopt",
+            "accepted-existing",
             asset.model_copy(
                 update={
                     "existing_destination_id": match.id,

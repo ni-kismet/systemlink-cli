@@ -85,9 +85,9 @@ class DiscoveredAsset(_Persisted):
     unmapped_file_links: Tuple[UnmappedFileLink, ...] = ()
     exclusion_reason: Optional[str] = None
     existing_destination_id: Optional[str] = None
-    """The unannotated destination asset to adopt, or None to create one."""
+    """The unannotated destination asset to accept as existing, or None to create one."""
     existing_in_other_workspace: bool = False
-    """True when the asset to adopt is outside the mapped destination workspace."""
+    """True when the accepted-existing asset is outside the mapped destination workspace."""
 
 
 class AssetDiscovery(_Persisted, VersionedModel):
