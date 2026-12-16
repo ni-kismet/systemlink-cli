@@ -20,6 +20,7 @@ from slcli.migration.state import MigrationDiscovery, MigrationPlan, create_migr
 from slcli.migration.testmonitor.models import TestMonitorDiscovery
 from slcli.migration.trust import ServerEvidence
 from slcli.migration.workspaces import DiscoveredWorkspaces
+from tests.unit.migration.flow_test_helpers import submitted_task
 
 
 def test_worker_thread_rejects_migration_before_starting_work(tmp_path: Path) -> None:
@@ -123,7 +124,7 @@ def test_join_observes_cancellation_without_reading_task_result(
     future = MagicMock()
     future.state.is_final.return_value = False
     checkpoint = MagicMock(side_effect=[None, interrupt.MigrationInterruptedError()])
-    monkeypatch.setattr("slcli.migration.flows.migrate.raise_if_interrupted", checkpoint)
+    monkeypatch.setattr(interrupt, "raise_if_interrupted", checkpoint)
 
     with pytest.raises(interrupt.MigrationInterruptedError):
         join("Test Monitor", future)
@@ -142,6 +143,55 @@ def test_join_preserves_task_failure() -> None:
         join("Test Monitor", future)
 
     assert exc.value is error
+
+
+@pytest.mark.parametrize("interrupted_resource", ["assets", "feeds"])
+def test_discovery_does_not_plan_after_interrupt_during_result_loading(
+    monkeypatch: pytest.MonkeyPatch,
+    interrupted_resource: str,
+) -> None:
+    """Cancellation while loading discovery results prevents dependent planning."""
+    event = threading.Event()
+    token = interrupt._cancellation_event_context.set(event)
+    discovered_assets = AssetDiscovery()
+    discovered_feeds = FeedDiscovery()
+
+    def load_result() -> object:
+        event.set()
+        return discovered_assets if interrupted_resource == "assets" else discovered_feeds
+
+    files = submitted_task(lambda *_args: FileDiscovery())
+    test_monitor = submitted_task(lambda *_args: TestMonitorDiscovery())
+    destination_workspaces = submitted_task(lambda *_args: {})
+    file_plan = submitted_task(lambda *_args: FileDiscovery())
+    test_monitor_plan = submitted_task(lambda *_args: TestMonitorDiscovery())
+    assets = submitted_task(lambda *_args: discovered_assets)
+    feeds = submitted_task(lambda *_args: discovered_feeds)
+    (
+        assets if interrupted_resource == "assets" else feeds
+    ).submit.return_value.result.side_effect = load_result
+    asset_plan = submitted_task(lambda *_args: discovered_assets)
+    feed_plan = submitted_task(lambda *_args: discovered_feeds)
+    monkeypatch.setattr(discover, "discover_workspaces_task", lambda *_args: DiscoveredWorkspaces())
+    monkeypatch.setattr(
+        discover, "report_missing_permissions_and_prompt_to_continue", lambda _: None
+    )
+    monkeypatch.setattr(discover, "find_destination_workspaces_task", destination_workspaces)
+    monkeypatch.setattr(discover, "discover_files_task", files)
+    monkeypatch.setattr(discover, "plan_files_task", file_plan)
+    monkeypatch.setattr(discover, "discover_test_monitor_task", test_monitor)
+    monkeypatch.setattr(discover, "plan_test_monitor_task", test_monitor_plan)
+    monkeypatch.setattr(discover, "discover_assets_task", assets)
+    monkeypatch.setattr(discover, "discover_feeds_task", feeds)
+    monkeypatch.setattr(discover, "plan_assets_task", asset_plan)
+    monkeypatch.setattr(discover, "plan_feeds_task", feed_plan)
+    try:
+        with pytest.raises(interrupt.MigrationInterruptedError):
+            discover.discover_flow.fn("migration", "source", "destination", None)
+    finally:
+        interrupt._cancellation_event_context.reset(token)
+
+    (asset_plan if interrupted_resource == "assets" else feed_plan).submit.assert_not_called()
 
 
 @pytest.mark.parametrize("stage", ["plan", "apply"])

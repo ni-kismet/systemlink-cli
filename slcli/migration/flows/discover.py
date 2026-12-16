@@ -1,9 +1,11 @@
 """Discovery-only migration flow."""
 
-from typing import Dict, Optional
+from typing import Any, Dict, Optional, TypeVar, cast
 
 import click
 from prefect import flow
+from prefect.futures import PrefectFuture
+from prefect.task_runners import TaskRunner, ThreadPoolTaskRunner
 
 from slcli.migration.assets.discovery_task import discover_assets_task
 from slcli.migration.assets.planning_task import plan_assets_task
@@ -14,7 +16,7 @@ from slcli.migration.feeds.discovery_task import discover_feeds_task
 from slcli.migration.feeds.planning_task import plan_feeds_task
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.files.planning_task import plan_files_task
-from slcli.migration.interrupt import raise_if_interrupted
+from slcli.migration.interrupt import raise_if_interrupted, wait_for_task
 from slcli.migration.state import MigrationDiscovery
 from slcli.migration.testmonitor.discovery_task import discover_test_monitor_task
 from slcli.migration.testmonitor.planning_task import plan_test_monitor_task
@@ -24,12 +26,15 @@ from slcli.migration.workspace_task import (
 )
 from slcli.migration.workspaces import destination_names
 
+_T = TypeVar("_T")
+
 
 @flow(
     name="systemlink-migration-discovery",
     flow_run_name="migration-discovery-{migration_id}",
     persist_result=True,
     result_serializer="json",
+    task_runner=cast(TaskRunner[PrefectFuture[Any]], ThreadPoolTaskRunner(max_workers=4)),
 )
 def discover_flow(
     migration_id: str,
@@ -37,7 +42,7 @@ def discover_flow(
     destination_profile: str,
     workspace_mappings: Optional[Dict[str, str]],
 ) -> MigrationDiscovery:
-    """Discover source workspaces and each supported resource type within them, then plan them.
+    """Discover source workspaces and resource types concurrently, then plan them.
 
     Planning reads the destination without changing it. Files and Test Monitor
     resources are reconciled with earlier migrations from the same source. Feeds
@@ -73,33 +78,30 @@ def discover_flow(
     )
     raise_if_interrupted()
     click.echo("Discovering resources...")
-    destination_workspace_ids = find_destination_workspaces_task(
+    discovered_files_future = discover_files_task.submit(migration_id, source_profile, workspaces)
+    discovered_test_monitor_future = discover_test_monitor_task.submit(
+        migration_id, source_profile, workspaces
+    )
+    discovered_assets_future = discover_assets_task.submit(migration_id, source_profile, workspaces)
+    feeds_future = discover_feeds_task.submit(
+        migration_id, source_profile, workspaces, workspace_mappings
+    )
+    destination_workspace_ids_future = find_destination_workspaces_task.submit(
         migration_id, destination_profile, workspaces, workspace_mappings
     )
-    raise_if_interrupted()
-    discovered_files = discover_files_task(migration_id, source_profile, workspaces)
-    raise_if_interrupted()
-    files = plan_files_task(
+    discovered_files = _join(discovered_files_future)
+    destination_workspace_ids = _join(destination_workspace_ids_future)
+    files_future = plan_files_task.submit(
         migration_id,
         source_profile,
         destination_profile,
         discovered_files,
         destination_workspace_ids,
     )
+    files = _join(files_future)
     raise_if_interrupted()
-    discovered_test_monitor = discover_test_monitor_task(migration_id, source_profile, workspaces)
-    raise_if_interrupted()
-    test_monitor = plan_test_monitor_task(
-        migration_id,
-        source_profile,
-        destination_profile,
-        discovered_test_monitor,
-        destination_workspace_ids,
-    )
-    raise_if_interrupted()
-    discovered_assets = discover_assets_task(migration_id, source_profile, workspaces)
-    raise_if_interrupted()
-    assets = plan_assets_task(
+    discovered_assets = _join(discovered_assets_future)
+    assets_future = plan_assets_task.submit(
         migration_id,
         source_profile,
         destination_profile,
@@ -108,9 +110,20 @@ def discover_flow(
         files.source_to_destination_id_map,
     )
     raise_if_interrupted()
-    feeds = discover_feeds_task(migration_id, source_profile, workspaces, workspace_mappings)
+    discovered_test_monitor = _join(discovered_test_monitor_future)
+    test_monitor_future = plan_test_monitor_task.submit(
+        migration_id,
+        source_profile,
+        destination_profile,
+        discovered_test_monitor,
+        destination_workspace_ids,
+    )
     raise_if_interrupted()
-    planned_feeds = plan_feeds_task(migration_id, feeds)
+    feeds = _join(feeds_future)
+    planned_feeds_future = plan_feeds_task.submit(migration_id, feeds)
+    assets = _join(assets_future)
+    test_monitor = _join(test_monitor_future)
+    planned_feeds = _join(planned_feeds_future)
     raise_if_interrupted()
     return MigrationDiscovery(
         workspaces=workspaces,
@@ -119,3 +132,11 @@ def discover_flow(
         feeds=planned_feeds,
         assets=assets,
     )
+
+
+def _join(future: PrefectFuture[_T]) -> _T:
+    """Wait for a task while keeping the flow responsive to cancellation."""
+    wait_for_task(future)
+    result = future.result()
+    raise_if_interrupted()
+    return result

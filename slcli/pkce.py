@@ -5,12 +5,15 @@ import hashlib
 import html
 import json
 import secrets
+import threading
 import time
+import weakref
 import webbrowser
+from _thread import LockType
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Dict, Mapping, Optional, Sequence, Union
+from typing import TYPE_CHECKING, Any, Dict, Mapping, Optional, Sequence, Tuple, Union
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 import requests
@@ -26,6 +29,22 @@ TOKEN_SERVICE_PATH = "/nitoken/v1"
 DEFAULT_SCOPES = ("openid", "profile", "email", "offline_access")
 PKCE_TIMEOUT_SECONDS = 300
 PKCE_CALLBACK_PORT = 9876
+_refresh_token_locks_guard = threading.Lock()
+_refresh_token_locks: "weakref.WeakValueDictionary[Tuple[str, str], LockType]" = (
+    weakref.WeakValueDictionary()
+)
+
+
+def _get_refresh_token_lock(credential_id: str, credential_store: str) -> LockType:
+    key = (credential_id, credential_store)
+    with _refresh_token_locks_guard:
+        lock = _refresh_token_locks.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _refresh_token_locks[key] = lock
+        return lock
+
+
 _SYSTEMLINK_LOGO_DATA = base64.b64encode(
     Path(__file__).with_name("systemlink-logo.svg").read_bytes()
 ).decode("ascii")
@@ -628,24 +647,25 @@ def resolve_pkce_token(profile: "Profile", emit_error: bool = True) -> PkceToken
     Raises:
         PkceError: Credentials cannot be read or no usable token can be resolved.
     """
-    access_token = get_pkce_access_token(profile.credential_id, profile.credential_store)
-    if access_token:
-        return PkceTokenResolution(access_token, f"{profile.credential_store}:pkce")
-    if profile.web_url and profile.pkce_client_id:
-        try:
-            refreshed = refresh_pkce_credentials(
-                profile.credential_id,
-                profile.web_url,
-                profile.pkce_client_id,
-                profile.credential_store,
-                ssl_verify=profile_ssl_verify(profile.web_url, profile),
-            )
-        except PkceError:
-            pass
-        else:
-            return PkceTokenResolution(
-                refreshed.access_token, f"{profile.credential_store}:pkce-refresh"
-            )
+    with _get_refresh_token_lock(profile.credential_id, profile.credential_store):
+        access_token = get_pkce_access_token(profile.credential_id, profile.credential_store)
+        if access_token:
+            return PkceTokenResolution(access_token, f"{profile.credential_store}:pkce")
+        if profile.web_url and profile.pkce_client_id:
+            try:
+                refreshed = refresh_pkce_credentials(
+                    profile.credential_id,
+                    profile.web_url,
+                    profile.pkce_client_id,
+                    profile.credential_store,
+                    ssl_verify=profile_ssl_verify(profile.web_url, profile),
+                )
+            except PkceError:
+                pass
+            else:
+                return PkceTokenResolution(
+                    refreshed.access_token, f"{profile.credential_store}:pkce-refresh"
+                )
     if emit_error:
         raise PkceError(
             f"PKCE bearer token for profile '{profile.name}' is unavailable. "
