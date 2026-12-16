@@ -90,7 +90,7 @@ def diff_test_monitor(
     complete = [item for item in results if item.state is DiffState.COMPLETE]
     inconsistencies = (
         *_step_mismatches(source, destination, complete),
-        *_file_link_issues(files, complete, {r.id: r for r in discovery.results}),
+        *_file_link_issues(files, complete),
     )
     return TestMonitorDiff(
         products=resource_diff(
@@ -150,17 +150,13 @@ def _step_mismatches(
 
 
 def _file_link_issues(
-    files: DestinationFiles,
-    items: Sequence[ItemDiff],
-    discovered: Mapping[str, DiscoveredResult],
+    files: DestinationFiles, items: Sequence[ItemDiff]
 ) -> Iterator[Inconsistency]:
     """Report results whose file links are not all intact.
 
     ``linked-files-missing``: the result links destination files that do not exist, so their
     file migration failed or has not completed. ``source-files-unlinked``: the migration could
     not link these source files because they were missing or inaccessible on the source.
-    ``linked-files-removed``: the copy links fewer files than the source result's linkable
-    files, so links were removed after migration, by a manual edit or a migration bug.
     """
     linked = sorted({file_id for item in items for file_id in item.migrated_copies[0].file_ids})
     existing = files.query_existing_ids(linked)
@@ -169,13 +165,6 @@ def _file_link_issues(
         missing = [file_id for file_id in copy.file_ids if file_id not in existing]
         if missing:
             yield _inconsistency(item, "linked-files-missing", file_ids=tuple(missing))
-        expected = set(discovered[item.source_id].file_ids) - set(copy.unresolved_file_ids)
-        if len(set(copy.file_ids)) < len(expected):
-            yield _inconsistency(
-                item,
-                "linked-files-removed",
-                f"{len(expected)} in source, {len(set(copy.file_ids))} in destination",
-            )
         if copy.unresolved_file_ids:
             yield _inconsistency(item, "source-files-unlinked", file_ids=copy.unresolved_file_ids)
 

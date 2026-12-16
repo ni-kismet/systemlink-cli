@@ -18,8 +18,6 @@ class DiscoveredResult(_Persisted):
     product_id: Optional[str]
     workspace: str
     program_name: Optional[str] = None
-    file_ids: Tuple[str, ...] = ()
-    """Source files the result links."""
     part_number: Optional[str] = None
     status: str
     updated_at: AwareDatetime

@@ -134,7 +134,6 @@ def discover_test_monitor(
             product_id=product_ids_by_part_number.get(result.part_number or ""),
             workspace=workspace,
             program_name=result.program_name,
-            file_ids=tuple(dict.fromkeys(result.file_ids)),
             part_number=result.part_number,
             status=result.status.status_type,
             updated_at=result.updated_at,

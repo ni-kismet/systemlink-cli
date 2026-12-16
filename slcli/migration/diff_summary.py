@@ -55,7 +55,11 @@ def format_diff(diff: MigrationDiff, path: Path, detail: bool) -> str:
             *_finding(diff, "Only in source", _state_count(DiffState.MISSING)),
             *_finding(diff, "Partially migrated", _state_count(DiffState.INCOMPLETE)),
             *_finding(diff, "Migrated more than once", _state_count(DiffState.CONFLICTING)),
-            *_finding(diff, "Differs from source", lambda r: r.inconsistent_count),
+            *_finding(
+                diff,
+                "Differs from source",
+                lambda r: len({issue.source_id for issue in r.inconsistencies}),
+            ),
             *_describe_migration_history(diff),
             *(["Differences:", *differences] if differences else []),
             *(
@@ -163,7 +167,6 @@ def _format_check(issue: Inconsistency) -> str:
         "steps": f"step count differs ({issue.detail})",
         "linked-files-missing": f"{_plural(files, 'linked file', 'linked files')} "
         "missing in destination",
-        "linked-files-removed": f"linked files removed ({issue.detail})",
         "source-files-unlinked": f"{_plural(files, 'source file', 'source files')} not linked",
     }[issue.check]
 
