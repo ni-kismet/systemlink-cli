@@ -187,9 +187,16 @@ def run_migration(
 
 @pytest.fixture
 def prefect_results(tmp_path: Path) -> Iterator[None]:
-    """Run Prefect with a per-test result store so cached reviews never leak between tests."""
+    """Run Prefect with a per-test result store so cached reviews never leak between tests.
+
+    The store exists up front, as in a real run. On Windows, a result path resolved while
+    a concurrent task creates the store can keep an extended-length prefix that Prefect
+    rejects as outside the store.
+    """
+    results = tmp_path / "results"
+    results.mkdir()
     with (
         prefect_test_harness(),
-        temporary_settings(updates={"results.local_storage_path": str(tmp_path / "results")}),
+        temporary_settings(updates={"results.local_storage_path": str(results)}),
     ):
         yield

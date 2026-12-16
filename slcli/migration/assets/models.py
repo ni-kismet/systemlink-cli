@@ -118,3 +118,35 @@ class OwnershipCheckpoint(_Persisted, VersionedModel):
 
     source_id: str
     kind: OwnershipKind
+
+
+class MigratedAsset(_Persisted):
+    """A source asset and the destination asset this migration wrote for it."""
+
+    source_id: str
+    destination_id: str
+
+
+class AssetBatchReconciliation(_Persisted):
+    """What this migration already wrote for one batch of planned assets."""
+
+    batch: int
+    to_migrate: Tuple[str, ...] = ()
+    """Source IDs of the assets still to migrate, including incomplete ones."""
+    already_migrated: Tuple[MigratedAsset, ...] = ()
+    incomplete: Tuple[MigratedAsset, ...] = ()
+
+
+class AssetBatchFailure(_Persisted):
+    """A batch of planned assets that could not be reconciled."""
+
+    batch: int
+    source_ids: Tuple[str, ...]
+    error_type: str
+
+
+class AssetMigration(_Persisted):
+    """Outcomes of migrating the planned assets."""
+
+    batches: Tuple[AssetBatchReconciliation, ...] = ()
+    failures: Tuple[AssetBatchFailure, ...] = ()
