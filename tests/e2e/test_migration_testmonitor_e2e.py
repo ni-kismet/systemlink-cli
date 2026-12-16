@@ -295,12 +295,12 @@ def test_new_plan_leaves_out_what_earlier_migrations_created(
         patch.setattr(
             discovery_flow, "discover_workspaces_task", lambda *_args: discovery.workspaces
         )
-        patch.setattr(discovery_flow, "discover_files_task", lambda *_args: discovery.files)
+        patch.setattr(discovery_flow.discover_files_task, "fn", lambda *_args: discovery.files)
         patch.setattr(
-            discovery_flow, "discover_test_monitor_task", lambda *_args: discovery.test_monitor
+            discovery_flow.discover_test_monitor_task, "fn", lambda *_args: discovery.test_monitor
         )
-        patch.setattr(discovery_flow, "discover_assets_task", lambda *_args: discovery.assets)
-        patch.setattr(discovery_flow, "discover_feeds_task", lambda *_args: discovery.feeds)
+        patch.setattr(discovery_flow.discover_assets_task, "fn", lambda *_args: discovery.assets)
+        patch.setattr(discovery_flow.discover_feeds_task, "fn", lambda *_args: discovery.feeds)
         patch.setattr(
             "slcli.migration.flows.migrate.select_users_task",
             lambda *_args: UserMigrationSelections(users=[]),
