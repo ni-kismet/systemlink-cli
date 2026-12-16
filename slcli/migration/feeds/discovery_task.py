@@ -9,6 +9,7 @@ from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.feeds.client import SourceFeedClient
 from slcli.migration.feeds.discovery import discover_feeds
 from slcli.migration.feeds.models import FeedDiscovery
+from slcli.migration.progress import display_progress
 from slcli.migration.workspaces import DiscoveredWorkspaces, destination_names
 
 
@@ -19,6 +20,7 @@ from slcli.migration.workspaces import DiscoveredWorkspaces, destination_names
     cache_result_in_memory=False,
     cache_policy=TASK_SOURCE + INPUTS,
 )
+@display_progress("Feeds")
 def discover_feeds_task(
     migration_id: str,
     source_profile: str,

@@ -21,7 +21,6 @@ from slcli.migration.progress import (
     discovery_activity,
     discovery_found,
     discovery_progress,
-    submit_discovery_task,
 )
 from slcli.migration.state import MigrationDiscovery
 from slcli.migration.testmonitor.discovery_task import discover_test_monitor_task
@@ -71,6 +70,7 @@ def discover_flow(
         explicit_workspace_selection = (
             list(workspace_mappings) if workspace_mappings is not None else None
         )
+        discovery_activity("Discovering workspaces...")
         workspaces = discover_workspaces_task(
             migration_id,
             source_profile,
@@ -90,41 +90,25 @@ def discover_flow(
         raise_if_interrupted()
         click.echo("Discovering resources...")
         discovery_activity("Discovering and planning resources...")
-        discovered_files_future = submit_discovery_task(
-            discover_files_task,
-            "Files",
-            migration_id,
-            source_profile,
-            workspaces,
+        discovered_files_future = discover_files_task.submit(
+            migration_id, source_profile, workspaces
         )
-        discovered_test_monitor_future = submit_discovery_task(
-            discover_test_monitor_task, "Test Monitor", migration_id, source_profile, workspaces
+        discovered_test_monitor_future = discover_test_monitor_task.submit(
+            migration_id, source_profile, workspaces
         )
-        discovered_assets_future = submit_discovery_task(
-            discover_assets_task, "Assets", migration_id, source_profile, workspaces
+        discovered_assets_future = discover_assets_task.submit(
+            migration_id, source_profile, workspaces
         )
-        feeds_future = submit_discovery_task(
-            discover_feeds_task,
-            "Feeds",
-            migration_id,
-            source_profile,
-            workspaces,
-            workspace_mappings,
+        feeds_future = discover_feeds_task.submit(
+            migration_id, source_profile, workspaces, workspace_mappings
         )
-        destination_workspace_ids_future = submit_discovery_task(
-            find_destination_workspaces_task,
-            "Destination workspaces",
-            migration_id,
-            destination_profile,
-            workspaces,
-            workspace_mappings,
+        destination_workspace_ids_future = find_destination_workspaces_task.submit(
+            migration_id, destination_profile, workspaces, workspace_mappings
         )
         discovered_files = _join(discovered_files_future)
         discovery_found(files=len(discovered_files.files))
         destination_workspace_ids = _join(destination_workspace_ids_future)
-        files_future = submit_discovery_task(
-            plan_files_task,
-            "Planning files",
+        files_future = plan_files_task.submit(
             migration_id,
             source_profile,
             destination_profile,
@@ -135,9 +119,7 @@ def discover_flow(
         raise_if_interrupted()
         discovered_assets = _join(discovered_assets_future)
         discovery_found(assets=len(discovered_assets.assets))
-        assets_future = submit_discovery_task(
-            plan_assets_task,
-            "Planning assets",
+        assets_future = plan_assets_task.submit(
             migration_id,
             source_profile,
             destination_profile,
@@ -151,9 +133,7 @@ def discover_flow(
             products=len(discovered_test_monitor.products),
             results=len(discovered_test_monitor.results),
         )
-        test_monitor_future = submit_discovery_task(
-            plan_test_monitor_task,
-            "Planning Test Monitor",
+        test_monitor_future = plan_test_monitor_task.submit(
             migration_id,
             source_profile,
             destination_profile,
@@ -164,9 +144,7 @@ def discover_flow(
         feeds = _join(feeds_future)
         discovery_found(feeds=len(feeds.feeds), packages=feeds.package_count)
         raise_if_interrupted()
-        planned_feeds_future = submit_discovery_task(
-            plan_feeds_task, "Planning feeds", migration_id, feeds
-        )
+        planned_feeds_future = plan_feeds_task.submit(migration_id, feeds)
         discovery_activity("Planning resources...")
         assets = _join(assets_future)
         test_monitor = _join(test_monitor_future)

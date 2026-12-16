@@ -10,6 +10,7 @@ from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.files.client import FilesClient
 from slcli.migration.flows.task_log import log_task_outcome
+from slcli.migration.progress import display_progress
 from slcli.migration.system_client import SystemClient
 
 
@@ -21,6 +22,7 @@ from slcli.migration.system_client import SystemClient
     cache_policy=TASK_SOURCE + INPUTS,
     on_completion=[log_task_outcome],
 )
+@display_progress("Planning assets")
 def plan_assets_task(
     migration_id: str,
     source_profile: str,

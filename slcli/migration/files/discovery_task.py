@@ -9,6 +9,7 @@ from slcli.migration.files.client import FilesClient
 from slcli.migration.files.discovery import discover_files
 from slcli.migration.files.models import FileDiscovery
 from slcli.migration.flows.task_log import log_task_outcome
+from slcli.migration.progress import display_progress
 from slcli.migration.workspaces import DiscoveredWorkspaces
 
 
@@ -20,6 +21,7 @@ from slcli.migration.workspaces import DiscoveredWorkspaces
     cache_policy=TASK_SOURCE + INPUTS,
     on_completion=[log_task_outcome],
 )
+@display_progress("Files")
 def discover_files_task(
     migration_id: str,
     source_profile: str,

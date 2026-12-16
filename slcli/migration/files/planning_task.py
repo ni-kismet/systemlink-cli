@@ -11,6 +11,7 @@ from slcli.migration.files.models import FileDiscovery
 from slcli.migration.files.planning import plan_files
 from slcli.migration.flows.task_log import log_task_outcome
 from slcli.migration.global_reconciliation import ReconciliationScope
+from slcli.migration.progress import display_progress
 
 
 @task(
@@ -21,6 +22,7 @@ from slcli.migration.global_reconciliation import ReconciliationScope
     cache_policy=TASK_SOURCE + INPUTS,
     on_completion=[log_task_outcome],
 )
+@display_progress("Planning files")
 def plan_files_task(
     migration_id: str,
     source_profile: str,

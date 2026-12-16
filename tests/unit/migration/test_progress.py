@@ -7,11 +7,11 @@ from functools import partial
 from io import StringIO
 from pathlib import Path
 from threading import Barrier, Event
-from typing import Callable, Tuple
+from typing import Any, Callable, Tuple
 
 import click
 import pytest
-from prefect import flow, task
+from prefect import Task, flow, task
 from prefect.cache_policies import INPUTS, TASK_SOURCE
 from prefect.futures import PrefectFuture
 from prefect.logging.handlers import PrefectConsoleHandler
@@ -86,6 +86,11 @@ def _frame(stderr: StringIO) -> str:
     stderr.truncate()
     session.live.refresh()
     return re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", stderr.getvalue())
+
+
+def _slot_task(label: str, body: Callable[[], Any]) -> Task[..., Any]:
+    """Build a Prefect task whose running slot is labelled ``label``."""
+    return task(progress.display_progress(label)(body))
 
 
 @pytest.mark.parametrize("stream", ["stdout", "stderr"])
@@ -328,20 +333,22 @@ def test_parallel_prefect_tasks_have_independent_bounded_slots(
     ready = Barrier(6)
     release = Event()
 
-    @task
-    def discover(name: str) -> str:
-        progress.discovery_activity(f"Scanning {name}")
-        progress.discovery_found(**{name: 7})
-        ready.wait(timeout=20)
-        if not release.wait(timeout=20):
-            raise TimeoutError("Test tasks were not released")
-        return name
+    def make_discover(name: str) -> Callable[[], str]:
+        def discover() -> str:
+            progress.discovery_activity(f"Scanning {name}")
+            progress.discovery_found(**{name: 7})
+            ready.wait(timeout=20)
+            if not release.wait(timeout=20):
+                raise TimeoutError("Test tasks were not released")
+            return name
+
+        return discover
 
     @flow
     def run() -> Tuple[list[str], str]:
         with progress.discovery_progress():
             futures = [
-                progress.submit_discovery_task(discover, name, name)
+                _slot_task(name, make_discover(name)).submit()
                 for name in ("Files", "Results", "Assets", "Feeds", "Extra")
             ]
             try:
@@ -389,11 +396,13 @@ def test_running_tasks_keep_slots_when_other_tasks_finish(
     release = {name: Event() for name in names}
     finished = {name: Event() for name in names}
 
-    @task
-    def discover(name: str) -> None:
-        started[name].set()
-        if not release[name].wait(timeout=30):
-            raise TimeoutError("Test task was not released")
+    def make_discover(name: str) -> Callable[[], None]:
+        def discover() -> None:
+            started[name].set()
+            if not release[name].wait(timeout=30):
+                raise TimeoutError("Test task was not released")
+
+        return discover
 
     def notify_finished(event: Event, _future: PrefectFuture[None]) -> None:
         event.set()
@@ -404,7 +413,7 @@ def test_running_tasks_keep_slots_when_other_tasks_finish(
             futures = []
             try:
                 for name in names:
-                    future = progress.submit_discovery_task(discover, name, name)
+                    future = _slot_task(name, make_discover(name)).submit()
                     futures.append(future)
                     future.add_done_callback(partial(notify_finished, finished[name]))
                     assert started[name].wait(timeout=20)
@@ -451,31 +460,27 @@ def test_running_tasks_keep_slots_when_other_tasks_finish(
 def test_tracking_does_not_invalidate_prefect_cache(
     terminal: TerminalFactory, tmp_path: Path
 ) -> None:
-    """Adding lifecycle hooks reuses the same persisted task result."""
+    """Tracked tasks reuse the same persisted task result across runs."""
     terminal()
     calls: list[str] = []
 
     @task(persist_result=True, cache_policy=TASK_SOURCE + INPUTS)
+    @progress.display_progress("Files")
     def discover(name: str) -> str:
         calls.append(name)
         return name
 
     @flow
-    def run(tracked: bool) -> str:
+    def run() -> str:
         with progress.discovery_progress():
-            future = (
-                progress.submit_discovery_task(discover, "Files", "source")
-                if tracked
-                else discover.submit("source")
-            )
-            return future.result()
+            return discover.submit("source").result()
 
     with (
         prefect_test_harness(),
         temporary_settings(updates={"results.local_storage_path": str(tmp_path / "results")}),
     ):
-        assert run(tracked=False) == "source"
-        assert run(tracked=True) == "source"
+        assert run() == "source"
+        assert run() == "source"
 
     assert calls == ["source"]
 
@@ -488,12 +493,7 @@ def test_failed_task_clears_slot_and_preserves_terminal_output(
     ready = Event()
     release = Event()
     finished = Event()
-    original_hook_calls: list[str] = []
 
-    def original_hook(*_args: object) -> None:
-        original_hook_calls.append("started")
-
-    @task(on_running=[original_hook])
     def failing() -> None:
         progress.discovery_activity("Scanning files")
         ready.set()
@@ -504,7 +504,7 @@ def test_failed_task_clears_slot_and_preserves_terminal_output(
     @flow
     def run() -> None:
         with progress.discovery_progress():
-            future = progress.submit_discovery_task(failing, "Files")
+            future = _slot_task("Files", failing).submit()
             future.add_done_callback(lambda _: finished.set())
             try:
                 assert ready.wait(timeout=20)
@@ -522,8 +522,6 @@ def test_failed_task_clears_slot_and_preserves_terminal_output(
         temporary_settings(updates={"results.local_storage_path": str(tmp_path / "results")}),
     ):
         run()
-
-    assert original_hook_calls == ["started"]
 
 
 def test_slot_hook_logs_are_only_suppressed_on_console(tmp_path: Path) -> None:
@@ -566,20 +564,22 @@ def test_each_slot_shows_its_own_running_time(
     ready = {"Files": Event(), "Feeds": Event()}
     release = Event()
 
-    @task
-    def discover(name: str) -> None:
-        ready[name].set()
-        if not release.wait(timeout=20):
-            raise TimeoutError("Test tasks were not released")
+    def make_discover(name: str) -> Callable[[], None]:
+        def discover() -> None:
+            ready[name].set()
+            if not release.wait(timeout=20):
+                raise TimeoutError("Test tasks were not released")
+
+        return discover
 
     @flow
     def run() -> str:
         with progress.discovery_progress():
-            first = progress.submit_discovery_task(discover, "Files", "Files")
+            first = _slot_task("Files", make_discover("Files")).submit()
             try:
                 assert ready["Files"].wait(timeout=20)
                 monkeypatch.setattr(progress, "monotonic", lambda: 130.0)
-                second = progress.submit_discovery_task(discover, "Feeds", "Feeds")
+                second = _slot_task("Feeds", make_discover("Feeds")).submit()
                 assert ready["Feeds"].wait(timeout=20)
                 monkeypatch.setattr(progress, "monotonic", lambda: 160.0)
                 frame = _frame(streams[1])

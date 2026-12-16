@@ -6,15 +6,12 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from functools import wraps
 from time import monotonic
-from typing import Any, Dict, Optional, ParamSpec, TypeVar
+from typing import Callable, Dict, Optional, ParamSpec, TypeVar
 from uuid import UUID
 
-from prefect import Task
-from prefect.client.schemas.objects import TaskRun
 from prefect.context import TaskRunContext
-from prefect.futures import PrefectFuture
-from prefect.states import State
 from rich.box import ASCII
 from rich.console import Console, ConsoleOptions, RenderResult
 from rich.panel import Panel
@@ -32,7 +29,7 @@ _T = TypeVar("_T")
 class _DiscoveryTask:
     label: str
     started_at: float
-    activity: str = "Working..."
+    activity: str = "..."
     counts: Dict[str, int] = field(default_factory=dict)
 
 
@@ -44,7 +41,7 @@ def _elapsed(started_at: float) -> str:
 class _DiscoveryProgress:
     def __init__(self) -> None:
         self.lock = threading.RLock()
-        self.activity = "Discovering workspaces..."
+        self.activity = "..."
         self.counts: Dict[str, int] = {}
         self.spinner = Spinner("line")
         self.started_at = monotonic()
@@ -118,19 +115,22 @@ _discovery_progress: ContextVar[Optional[_DiscoveryProgress]] = ContextVar(
 )
 
 
+def _register_running_task(progress: _DiscoveryProgress, task_run_id: UUID, label: str) -> None:
+    with progress.lock:
+        progress.tasks[task_run_id] = _DiscoveryTask(label, monotonic())
+
+
+def _unregister_completed_task(progress: _DiscoveryProgress, task_run_id: UUID) -> None:
+    with progress.lock:
+        progress.tasks.pop(task_run_id, None)
+
+
 class _ConsoleHandler(logging.Handler):
     def __init__(self, original: logging.Handler) -> None:
         super().__init__(original.level)
         self.original = original
 
     def emit(self, record: logging.LogRecord) -> None:
-        if record.name == "prefect.task_runs" and record.levelno == logging.INFO:
-            message = record.getMessage()
-            if message in (
-                "Running hook 'show_discovery_slot' in response to entering state 'Running'",
-                "Hook 'show_discovery_slot' finished running successfully",
-            ):
-                return
         with suspend_live_output():
             self.original.handle(record)
 
@@ -207,24 +207,27 @@ def discovery_found(**counts: int) -> None:
                 running.counts.update(counts)
 
 
-def submit_discovery_task(
-    task: Task[_P, _T], label: str, *args: _P.args, **kwargs: _P.kwargs
-) -> PrefectFuture[_T]:
-    """Submit a discovery task and show its running lifetime when interactive."""
-    progress = _discovery_progress.get()
-    if progress is None:
-        return task.submit(*args, **kwargs)
+def display_progress(label: str) -> Callable[[Callable[_P, _T]], Callable[_P, _T]]:
+    """Decorate a Prefect task so its progress is displayed in the live region."""
 
-    def show_discovery_slot(_task: Task[Any, Any], task_run: TaskRun, _state: State[Any]) -> None:
-        with progress.lock:
-            progress.tasks[task_run.id] = _DiscoveryTask(label, monotonic())
+    def decorate(func: Callable[_P, _T]) -> Callable[_P, _T]:
+        @wraps(func)
+        def wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _T:
+            progress = _discovery_progress.get()
+            if progress is None:
+                return func(*args, **kwargs)
 
-    tracked = task.with_options(on_running=[*task.on_running_hooks, show_discovery_slot])
-    future = tracked.submit(*args, **kwargs)
+            context = TaskRunContext.get()
+            if context is None:
+                raise RuntimeError("Progress tracking requires a Prefect task run")
 
-    def finished(completed: PrefectFuture[_T]) -> None:
-        with progress.lock:
-            progress.tasks.pop(completed.task_run_id, None)
+            task_run_id = context.task_run.id
+            _register_running_task(progress, task_run_id, label)
+            try:
+                return func(*args, **kwargs)
+            finally:
+                _unregister_completed_task(progress, task_run_id)
 
-    future.add_done_callback(finished)
-    return future
+        return wrapper
+
+    return decorate

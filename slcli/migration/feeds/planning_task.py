@@ -5,6 +5,7 @@ from prefect.cache_policies import INPUTS, TASK_SOURCE
 
 from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.feeds.planning import plan_feeds
+from slcli.migration.progress import display_progress
 
 
 @task(
@@ -14,6 +15,7 @@ from slcli.migration.feeds.planning import plan_feeds
     cache_result_in_memory=False,
     cache_policy=TASK_SOURCE + INPUTS,
 )
+@display_progress("Planning feeds")
 def plan_feeds_task(migration_id: str, discovery: FeedDiscovery) -> FeedDiscovery:
     """Apply destination constraints to discovered feeds.
 
