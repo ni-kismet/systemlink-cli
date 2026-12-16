@@ -48,11 +48,27 @@ def reconcile_batch(
         AssetReconciliationError: If this migration wrote a source asset more than once,
             or with a status other than complete or incomplete.
     """
+    candidates = destination.query_by_serial_numbers(
+        identify(asset).serial_number for asset in assets
+    )
+    return reconcile_candidates(candidates, migration_id, batch, assets)
+
+
+def reconcile_candidates(
+    candidates: Iterable[DestinationAsset],
+    migration_id: str,
+    batch: int,
+    assets: Sequence[DiscoveredAsset],
+) -> AssetBatchReconciliation:
+    """Find what this migration already wrote among destination assets sharing serial numbers.
+
+    Raises:
+        AssetReconciliationError: If this migration wrote a source asset more than once,
+            or with a status other than complete or incomplete.
+    """
     source_ids = {asset.id for asset in assets}
     written: Dict[str, DestinationAsset] = {}
-    for candidate in destination.query_by_serial_numbers(
-        identify(asset).serial_number for asset in assets
-    ):
+    for candidate in candidates:
         properties = candidate.properties or {}
         source_id = properties.get(SOURCE_ID)
         if source_id not in source_ids or properties.get(MIGRATION_ID) != migration_id:
