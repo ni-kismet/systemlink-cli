@@ -3,12 +3,12 @@
 from typing import Dict, Optional
 
 from prefect import task
-from prefect.cache_policies import INPUTS, TASK_SOURCE
 
 from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.feeds.client import SourceFeedClient
 from slcli.migration.feeds.discovery import discover_feeds
 from slcli.migration.feeds.models import FeedDiscovery
+from slcli.migration.flows.task_cache import NAMED_TASK_CACHE_POLICY
 from slcli.migration.progress import display_progress
 from slcli.migration.workspaces import DiscoveredWorkspaces, destination_names
 
@@ -18,7 +18,7 @@ from slcli.migration.workspaces import DiscoveredWorkspaces, destination_names
     persist_result=True,
     result_serializer="json",
     cache_result_in_memory=False,
-    cache_policy=TASK_SOURCE + INPUTS,
+    cache_policy=NAMED_TASK_CACHE_POLICY,
 )
 @display_progress("Feeds")
 def discover_feeds_task(

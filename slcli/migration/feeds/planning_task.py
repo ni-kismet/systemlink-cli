@@ -1,10 +1,10 @@
 """Persisted Prefect task for SLS feed planning."""
 
 from prefect import task
-from prefect.cache_policies import INPUTS, TASK_SOURCE
 
 from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.feeds.planning import plan_feeds
+from slcli.migration.flows.task_cache import NAMED_TASK_CACHE_POLICY
 from slcli.migration.progress import display_progress
 
 
@@ -13,7 +13,7 @@ from slcli.migration.progress import display_progress
     persist_result=True,
     result_serializer="json",
     cache_result_in_memory=False,
-    cache_policy=TASK_SOURCE + INPUTS,
+    cache_policy=NAMED_TASK_CACHE_POLICY,
 )
 @display_progress("Planning feeds")
 def plan_feeds_task(migration_id: str, discovery: FeedDiscovery) -> FeedDiscovery:

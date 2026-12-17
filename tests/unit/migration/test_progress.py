@@ -1,5 +1,6 @@
 """Migration progress display behavior and coexistence with terminal output."""
 
+import inspect
 import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
@@ -20,7 +21,12 @@ from prefect.testing.utilities import prefect_test_harness
 
 from slcli import rich_output
 from slcli.migration import progress
+from slcli.migration.assets import discovery_task as asset_task
+from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.auth import report
+from slcli.migration.files import discovery_task as file_task
+from slcli.migration.files.models import FileDiscovery
+from slcli.migration.workspaces import DiscoveredWorkspaces
 
 
 def _visible_screen(output: str) -> str:
@@ -499,6 +505,69 @@ def test_tracking_does_not_invalidate_prefect_cache(
         assert run() == "source"
 
     assert calls == ["source"]
+
+
+def test_discovery_task_caches_are_isolated_without_source(
+    terminal: TerminalFactory, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Identical inputs cannot make different tasks reuse each other's results."""
+    terminal()
+    calls: list[tuple[str, str]] = []
+    files = file_task.discover_files_task
+    assets = asset_task.discover_assets_task
+    original_getsource = inspect.getsource
+
+    def getsource(obj: Any) -> str:
+        if obj is files or obj is assets:
+            raise OSError("source code unavailable")
+        return original_getsource(obj)
+
+    def resolve(profile: str) -> str:
+        return profile
+
+    def discover_files(profile: str, _workspaces: DiscoveredWorkspaces) -> FileDiscovery:
+        calls.append(("files", profile))
+        return FileDiscovery()
+
+    class AssetClient:
+        def __init__(self, profile: str) -> None:
+            self.profile = profile
+
+        def query_assets(self) -> list[Any]:
+            calls.append(("assets", self.profile))
+            return []
+
+    monkeypatch.setattr(files, "source_code", None)
+    monkeypatch.setattr(assets, "source_code", None)
+    monkeypatch.setattr(inspect, "getsource", getsource)
+    monkeypatch.setattr(file_task, "resolve_migration_connection", resolve)
+    monkeypatch.setattr(file_task, "FilesClient", lambda connection: connection)
+    monkeypatch.setattr(file_task, "discover_files", discover_files)
+    monkeypatch.setattr(asset_task, "resolve_migration_connection", resolve)
+    monkeypatch.setattr(asset_task, "AssetClient", AssetClient)
+
+    @flow
+    def run(profile: str) -> tuple[FileDiscovery, AssetDiscovery]:
+        with progress.migration_progress(counts_label="Found so far"):
+            workspaces = DiscoveredWorkspaces()
+            discovered_files = files.submit("migration", profile, workspaces).result()
+            discovered_assets = assets.submit("migration", profile, workspaces).result()
+            return discovered_files, discovered_assets
+
+    with (
+        prefect_test_harness(),
+        temporary_settings(updates={"results.local_storage_path": str(tmp_path / "results")}),
+    ):
+        assert run("source") == (FileDiscovery(), AssetDiscovery())
+        assert run("source") == (FileDiscovery(), AssetDiscovery())
+        assert run("other") == (FileDiscovery(), AssetDiscovery())
+
+    assert calls == [
+        ("files", "source"),
+        ("assets", "source"),
+        ("files", "other"),
+        ("assets", "other"),
+    ]
 
 
 def test_failed_task_clears_slot_and_preserves_terminal_output(
