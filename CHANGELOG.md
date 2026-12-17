@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.21.0 (2026-12-17)
+
+### Features
+
+- Reconcile planned feeds and packages against destination state before migration. (feeds-reconcile)
+
+
 ## v3.20.0 (2026-12-16)
 
 ### Features
