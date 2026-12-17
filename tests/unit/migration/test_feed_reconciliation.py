@@ -210,8 +210,11 @@ def test_reconcile_feed_handles_workspace_and_feed_candidates() -> None:
         [_destination_feed("z"), _destination_feed("a")],
         list_packages,
     )
-    assert multiple.action == "skip"
-    assert multiple.matching_feed_ids == ("a", "z")
+    assert multiple == FeedReconciliation(
+        action="skip",
+        destination_workspace_id="workspace-id",
+        matching_feed_ids=("a", "z"),
+    )
     assert package_calls == []
 
 
@@ -305,18 +308,21 @@ def test_reconcile_feed_uploads_missing_packages_and_ignores_destination_only() 
         ],
     )
 
-    assert result.action == "reuse"
-    assert result.upload_count == 1
-    assert result.accepted_count == 1
-    assert result.content_conflict_count == 0
-    assert result.packages == (
-        PackageReconciliation(package_id="p1", action="upload"),
-        PackageReconciliation(
-            package_id="p2",
-            action="accept_existing",
-            destination_package_id="destination-package",
+    assert result == FeedReconciliation(
+        action="reuse",
+        destination_workspace_id="workspace-id",
+        destination_feed_id="destination-feed",
+        matching_feed_ids=("destination-feed",),
+        packages=(
+            PackageReconciliation(package_id="p1", action="upload"),
+            PackageReconciliation(
+                package_id="p2",
+                action="accept_existing",
+                destination_package_id="destination-package",
+            ),
         ),
     )
+    assert (result.upload_count, result.accepted_count, result.content_conflict_count) == (1, 1, 0)
 
 
 def test_reconcile_feeds_lists_each_workspace_once_and_preserves_exclusions() -> None:
@@ -523,10 +529,13 @@ def test_feed_reconciliation_round_trips_with_computed_counts() -> None:
     loaded = FeedDiscovery.model_validate_json(discovery.model_dump_json())
 
     assert loaded == discovery
-    assert loaded.feeds[0].reconciliation is not None
-    assert loaded.feeds[0].reconciliation.upload_count == 1
-    assert loaded.feeds[0].reconciliation.accepted_count == 1
-    assert loaded.feeds[0].reconciliation.content_conflict_count == 1
+    reconciliation = loaded.feeds[0].reconciliation
+    assert reconciliation is not None
+    assert (
+        reconciliation.upload_count,
+        reconciliation.accepted_count,
+        reconciliation.content_conflict_count,
+    ) == (1, 1, 1)
 
 
 class TaskDestination:
