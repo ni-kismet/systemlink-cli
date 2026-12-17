@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.22.1 (2026-12-17)
+
+### Documentation
+
+- Document that contributions must not include internal information because the repository is public. (public-repo-internal-info)
+
+
 ## v3.22.0 (2026-12-17)
 
 ### Features
