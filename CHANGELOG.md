@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.22.0 (2026-12-17)
+
+### Features
+
+- Plan assets around existing destination assets: accept unannotated matches as existing, leave out assets that earlier migrations completed, and exclude conflicting assets with a reason. (asset-global-reconciliation)
+
+
 ## v3.21.0 (2026-12-17)
 
 ### Features
