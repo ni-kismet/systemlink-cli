@@ -9,7 +9,7 @@ import pytest
 import requests
 
 from slcli.migration import orchestration
-from slcli.migration.assets.models import AssetDiscovery
+from slcli.migration.assets.models import AssetDiscovery, DiscoveredAsset
 from slcli.migration.auth.client import AuthClient
 from slcli.migration.auth.eval import grants
 from slcli.migration.auth.requirements import (
@@ -538,6 +538,39 @@ def test_destination_requirements_follow_discovered_test_monitor_resources(
         )
     assert {(item.action, item.resource) for item in requirements} == expected
     assert all(item.workspace == item.workspace_id == "*" for item in requirements)
+
+
+def test_destination_requirements_include_asset_write_permissions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _setup_session_mock(monkeypatch)
+    destination = MigrationConnection("destination", "https://destination", {})
+    discovery = _discovery().model_copy(
+        update={
+            "assets": AssetDiscovery(
+                assets=(
+                    DiscoveredAsset(
+                        id="asset",
+                        workspace="Lab",
+                        decision="include",
+                        destination_workspace="Lab",
+                    ),
+                )
+            )
+        }
+    )
+
+    requirements = _destination_requirements_for_resource_migration(destination, discovery, None)
+
+    assert {
+        (item.action, item.resource, item.workspace, item.workspace_id) for item in requirements
+    } == {
+        ("workspace:Create", "*", "*", "*"),
+        ("asset:Query", "*", "*", "*"),
+        ("asset:Create", "*", "*", "*"),
+        ("asset:Update", "*", "*", "*"),
+        ("asset:Delete", "*", "*", "*"),
+    }
 
 
 @pytest.mark.parametrize(

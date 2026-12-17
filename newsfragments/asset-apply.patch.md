@@ -1,0 +1,1 @@
+Create planned assets in the destination, accept the unannotated assets they match as existing, and recover assets an interrupted migration left incomplete. Calibration history is migrated in a follow-up change.

@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 
 from slcli.migration.assets.models import (
+    AssetApplication,
     AssetBatchFailure,
     AssetBatchReconciliation,
     AssetDiscovery,
@@ -27,7 +28,7 @@ from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFail
 from slcli.migration.flows.migrate import format_file_transfer_summary
 from slcli.migration.summary import (
     format_asset_plan,
-    format_asset_reconciliation,
+    format_asset_migration,
     format_feed_summary,
     format_migration_summary,
     format_summary,
@@ -420,43 +421,63 @@ def test_asset_plan_lists_only_counts_for_clean_assets() -> None:
     )
 
 
-def test_asset_reconciliation_lists_incomplete_assets_and_failed_batches() -> None:
-    """Counts of what this migration already wrote precede the details of each problem."""
+def test_asset_migration_counts_applications_and_lists_problems() -> None:
+    """Counts of what was written precede the details of each conflict and failure."""
     migration = AssetMigration(
         batches=(
             AssetBatchReconciliation(
                 batch=0,
-                to_migrate=("a1", "a3"),
                 already_migrated=(MigratedAsset(source_id="a2", destination_id="d2"),),
-                incomplete=(MigratedAsset(source_id="a3", destination_id="d3"),),
             ),
-            AssetBatchReconciliation(batch=1, to_migrate=("a4",)),
+        ),
+        applications=(
+            AssetApplication(source_id="a1", action="created", destination_id="n1"),
+            AssetApplication(source_id="a3", action="recreated", destination_id="n3"),
+            AssetApplication(
+                source_id="a4",
+                action="accepted-existing",
+                destination_id="d4",
+                conflicts=("custom-calibration-interval", "file-links"),
+            ),
+            AssetApplication(source_id="a5", action="resumed", destination_id="d5"),
+            AssetApplication(
+                source_id="a6", action="conflict", reason="Skyline.AlreadyExists: exists"
+            ),
+            AssetApplication(source_id="a7", action="failed", reason="NotAcknowledged"),
         ),
         failures=(AssetBatchFailure(batch=2, source_ids=("a6", "a7"), error_type="HTTPError"),),
     )
 
-    assert format_asset_reconciliation(migration) == (
-        "Asset reconciliation:\n"
-        "  Assets are not created or changed yet; this shows what this migration already "
-        "wrote.\n"
+    assert format_asset_migration(migration) == (
+        "Asset migration:\n"
+        "  Written assets stay incomplete until their calibration history is migrated.\n"
         "  Already migrated: 1\n"
-        "  To migrate: 3\n"
-        "  Incomplete from an earlier attempt: 1\n"
-        "    a3: destination d3\n"
+        "  Created: 1\n"
+        "  Created again after an earlier attempt: 1\n"
+        "  Accepted existing assets: 1\n"
+        "  Accepted existing assets resumed after an earlier attempt: 1\n"
+        "  Conflicts or failures: 2\n"
+        "    a6: conflict, Skyline.AlreadyExists: exists\n"
+        "    a7: failed, NotAcknowledged\n"
+        "  Accepted existing assets left unchanged where they differ: 1\n"
+        "    a4: custom-calibration-interval, file-links\n"
         "  Failed batches: 1\n"
         "    batch 2 (2 assets): HTTPError"
     )
 
 
-def test_asset_reconciliation_truncates_long_incomplete_lists() -> None:
-    """Only the first incomplete assets are listed; the remainder points at the log."""
-    incomplete = tuple(MigratedAsset(source_id=f"a{i}", destination_id=f"d{i}") for i in range(12))
-    migration = AssetMigration(batches=(AssetBatchReconciliation(batch=0, incomplete=incomplete),))
+def test_asset_migration_truncates_long_problem_lists() -> None:
+    """Only the first problems are listed; the remainder points at the log."""
+    applications = tuple(
+        AssetApplication(source_id=f"a{i}", action="failed", reason="NotAcknowledged")
+        for i in range(12)
+    )
+    migration = AssetMigration(applications=applications)
 
-    summary = format_asset_reconciliation(migration)
+    summary = format_asset_migration(migration)
 
-    assert "a9: destination d9" in summary
-    assert "a10: destination d10" not in summary
+    assert "a9: failed, NotAcknowledged" in summary
+    assert "a10: failed" not in summary
     assert "+2 more (see log)" in summary
 
 

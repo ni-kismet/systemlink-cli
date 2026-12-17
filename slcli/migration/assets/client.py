@@ -71,6 +71,8 @@ class DestinationAsset(ApiModel):
     vendor_name: Optional[str] = None
     vendor_number: Optional[int] = None
     workspace: Optional[str] = None
+    custom_calibration_interval: Optional[int] = None
+    file_ids: Optional[List[str]] = None
     properties: Optional[Dict[str, str]] = None
 
 

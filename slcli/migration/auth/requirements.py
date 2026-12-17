@@ -93,6 +93,20 @@ _MIGRATION_WORKSPACE_SCOPED_DESTINATION_REQUIREMENTS: List[ConditionalDestinatio
             for result in discovery.test_monitor.results
         ),
     ),
+    (
+        [
+            ("asset:Query", "*"),
+            ("asset:Create", "*"),
+            ("asset:Update", "*"),
+            ("asset:Delete", "*"),
+        ],
+        lambda to_match, discovery, name_translation: any(
+            asset.decision == "include"
+            and asset.destination_workspace is not None
+            and asset.destination_workspace in to_match
+            for asset in discovery.assets.assets
+        ),
+    ),
 ]
 
 
