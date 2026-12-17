@@ -37,7 +37,12 @@ from .rich_output import install_rich_output, render_table
 from .routine_click import register_routine_commands
 from .skill_click import register_skill_commands
 from .spec_click import register_spec_commands
-from .ssl_trust import OS_TRUST_INJECTED, OS_TRUST_REASON, create_explicit_tls_context
+from .ssl_trust import (
+    OS_TRUST_INJECTED,
+    OS_TRUST_REASON,
+    STRICT_X509_HELP,
+    create_explicit_tls_context,
+)
 from .state_click import register_state_commands
 from .system_click import register_system_commands
 from .tag_click import register_tag_commands
@@ -441,6 +446,12 @@ def ca_info() -> None:
     help="Verify TLS certificates during login and for this profile's servers (default: yes)",
 )
 @click.option(
+    "--strict-x509/--no-strict-x509",
+    "x509_strict",
+    default=True,
+    help=STRICT_X509_HELP,
+)
+@click.option(
     "--trust-fingerprint",
     help="Trust a certificate after its SHA-256 fingerprint matches exactly",
 )
@@ -458,6 +469,7 @@ def login(
     set_current: bool,
     readonly: bool,
     ssl_verify: bool,
+    x509_strict: bool,
     trust_fingerprint: Optional[str],
 ) -> None:
     """Create or update a SystemLink profile with credentials.
@@ -490,6 +502,7 @@ def login(
         set_current=set_current,
         readonly=readonly,
         ssl_verify=ssl_verify,
+        x509_strict=x509_strict,
         trust_fingerprint=trust_fingerprint,
     )
 

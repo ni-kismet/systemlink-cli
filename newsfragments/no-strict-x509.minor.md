@@ -1,0 +1,1 @@
+Add `--no-strict-x509` to `slcli login` and `slcli config add` (saved as `x509-strict: false`) so profiles can connect to SystemLink Server generated certificates that Python 3.13+ strict X.509 checks reject. Certificate trust, hostname, and validity verification remain enabled, and the relaxation applies only to that profile's servers.

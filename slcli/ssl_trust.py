@@ -68,9 +68,29 @@ class ServerCertificate:
         }
 
 
+STRICT_X509_HELP = (
+    "Apply Python's strict X.509 checks to trusted CA certificates for this profile's "
+    "servers (default: yes). Use --no-strict-x509 for SystemLink Server generated "
+    "certificates that Python 3.13+ rejects"
+)
+
+
+class NonStrictX509Bundle(str):
+    """CA bundle path verified without OpenSSL's strict X.509 checks.
+
+    Python 3.13+ enables ``VERIFY_X509_STRICT``, which rejects some CA
+    certificates that other platform verifiers accept, such as SystemLink Server
+    generated roots that lack a Key Usage extension. Passing this bundle to
+    ``use_standard_ssl_context`` clears only that flag; chain, hostname, and
+    validity checks still apply. Requests treats it as an ordinary path.
+    """
+
+
 __all__ = [
+    "NonStrictX509Bundle",
     "OS_TRUST_INJECTED",
     "OS_TRUST_REASON",
+    "STRICT_X509_HELP",
     "ServerCertificate",
     "create_explicit_tls_context",
     "get_managed_trust_path",
@@ -112,7 +132,8 @@ def use_standard_ssl_context(ssl_verify: Union[bool, str]) -> Iterator[None]:
     the supplied bundle is evaluated instead of the platform trust verifier.
     For validated managed bundles, partial-chain verification permits the
     fingerprint-matched leaf or imported CA to act as the trust anchor without
-    bypassing hostname or validity checks. Other bundles retain native defaults.
+    bypassing hostname or validity checks. ``NonStrictX509Bundle`` paths also
+    clear strict X.509 checks. Other bundles retain native defaults.
     Managed bundles reject cross-origin redirects. Explicit contexts are serialized
     so their process-global patches are restored in the correct order.
     """
@@ -133,12 +154,15 @@ def create_explicit_tls_context(cafile: str) -> ssl.SSLContext:
 
     Returns:
         A standard TLS context with partial-chain trust enabled for validated
-        managed certificates and native verification defaults for other bundles.
+        managed certificates, strict X.509 checks cleared for
+        ``NonStrictX509Bundle`` paths, and native defaults otherwise.
     """
     with use_standard_ssl_context(cafile):
         context = ssl.create_default_context(cafile=cafile)
         if _get_managed_origin(cafile) is not None:
             context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+        if isinstance(cafile, NonStrictX509Bundle):
+            context.verify_flags &= ~ssl.VERIFY_X509_STRICT
         return context
 
 
@@ -154,6 +178,8 @@ def _use_standard_ssl_context(ssl_verify: str) -> Iterator[None]:
     patched_preloaded_context = getattr(requests.adapters, "_preloaded_ssl_context", None)
     original_send = requests.sessions.Session.send
     managed_origin = _get_managed_origin(ssl_verify)
+    strict_x509 = not isinstance(ssl_verify, NonStrictX509Bundle)
+    patched_urllib3_strict_flag = urllib3_ssl.VERIFY_X509_STRICT
 
     def send(
         session: requests.Session, request: requests.PreparedRequest, **kwargs: Any
@@ -174,11 +200,16 @@ def _use_standard_ssl_context(ssl_verify: str) -> Iterator[None]:
         context = _STANDARD_SSL_CONTEXT(protocol)
         if managed_origin is not None:
             context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+        if not strict_x509:
+            context.verify_flags &= ~ssl.VERIFY_X509_STRICT
         return context
 
     try:
         setattr(ssl, "SSLContext", _STANDARD_SSL_CONTEXT)
         setattr(urllib3_ssl, "SSLContext", create_context)
+        if not strict_x509:
+            # urllib3 adds this flag after constructing each context on Python 3.13+.
+            setattr(urllib3_ssl, "VERIFY_X509_STRICT", 0)
         if managed_origin:
             setattr(requests.sessions.Session, "send", send)
         if has_preloaded_context:
@@ -191,6 +222,7 @@ def _use_standard_ssl_context(ssl_verify: str) -> Iterator[None]:
     finally:
         setattr(ssl, "SSLContext", patched_ssl_context)
         setattr(urllib3_ssl, "SSLContext", patched_urllib3_context)
+        setattr(urllib3_ssl, "VERIFY_X509_STRICT", patched_urllib3_strict_flag)
         if managed_origin:
             setattr(requests.sessions.Session, "send", original_send)
         if has_preloaded_context:

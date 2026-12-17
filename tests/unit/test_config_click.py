@@ -1075,9 +1075,18 @@ def test_add_profile_sets_ssl_verify_from_option(
         assert "ssl-verify" not in saved
 
 
-@pytest.mark.parametrize(("args", "expected"), [([], True), (["--no-ssl-verify"], False)])
-def test_login_ssl_verify_option(args: list[str], expected: bool, monkeypatch: Any) -> None:
-    """The login command forwards --ssl-verify/--no-ssl-verify, defaulting to verify."""
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        ([], (True, True)),
+        (["--no-ssl-verify"], (False, True)),
+        (["--no-strict-x509"], (True, False)),
+    ],
+)
+def test_login_ssl_verify_option(
+    args: list[str], expected: tuple[bool, bool], monkeypatch: Any
+) -> None:
+    """The login command forwards TLS options, defaulting to strict verification."""
     from slcli.main import cli
 
     add = MagicMock()
@@ -1086,7 +1095,8 @@ def test_login_ssl_verify_option(args: list[str], expected: bool, monkeypatch: A
     result = CliRunner().invoke(cli, ["login", "--profile", "dev", *args])
 
     assert result.exit_code == 0, result.output
-    assert add.call_args.kwargs["ssl_verify"] is expected
+    kwargs = add.call_args.kwargs
+    assert (kwargs["ssl_verify"], kwargs["x509_strict"]) == expected
 
 
 @pytest.mark.parametrize("command", [["login"], ["config", "add"]])

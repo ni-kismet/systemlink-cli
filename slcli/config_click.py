@@ -28,6 +28,8 @@ from .platform import (
 from .profiles import Profile, ProfileConfig, check_config_file_permissions
 from .rich_output import render_table
 from .ssl_trust import (
+    STRICT_X509_HELP,
+    NonStrictX509Bundle,
     get_managed_trust_path,
     get_managed_trust_records,
     get_ssl_server_origin,
@@ -159,6 +161,7 @@ def _trust_certificate_if_requested(
     status: dict[str, Any],
     trust_fingerprint: Optional[str],
     auth_scheme: str = "api-key",
+    x509_strict: bool = True,
 ) -> dict[str, Any]:
     """Prompt for or apply certificate trust after a verification failure."""
     certificate_details = status.get("certificate")
@@ -199,7 +202,9 @@ def _trust_certificate_if_requested(
     try:
         trusted_path = save_managed_certificate(certificate)
         # Retry against exactly the certificate the user just approved.
-        trusted_ssl_verify = str(trusted_path)
+        trusted_ssl_verify = (
+            str(trusted_path) if x509_strict else NonStrictX509Bundle(str(trusted_path))
+        )
         if auth_scheme == "bearer":
             retry_status = check_web_server_auth(
                 url, credential, auth_scheme=auth_scheme, ssl_verify=trusted_ssl_verify
@@ -216,9 +221,15 @@ def _trust_certificate_if_requested(
 
     if not retry_status.get("server_reachable") or retry_status.get("certificate_error"):
         remove_managed_trust(url)
+        strict_hint = (
+            " If the certificate fails Python's strict X.509 checks, for example a "
+            "SystemLink Server generated CA, retry with --no-strict-x509."
+            if x509_strict
+            else ""
+        )
         _exit_with_validation_error(
             "The server could not be verified after trusting its certificate. "
-            "Profile was not saved.",
+            f"Profile was not saved.{strict_hint}",
             ExitCodes.NETWORK_ERROR,
         )
 
@@ -241,6 +252,7 @@ def _add_profile_impl(
     callback_port: Optional[int] = None,
     credential_store: str = "os",
     ssl_verify: bool = True,
+    x509_strict: bool = True,
 ) -> None:
     """Shared implementation for add-profile and login commands.
 
@@ -262,6 +274,8 @@ def _add_profile_impl(
         callback_port: Optional loopback callback port; zero selects an ephemeral port
         credential_store: Store for profile API keys and PKCE credentials
         ssl_verify: Whether to verify TLS certificates for this profile's hosts
+        x509_strict: Whether CA bundle verification for this profile's hosts
+            applies strict X.509 checks
     """
     # Get profile name
     if not profile_name:
@@ -305,7 +319,7 @@ def _add_profile_impl(
             web_url,
             "",
             auth_scheme="bearer",
-            ssl_verify=build_ssl_verify(web_url, enabled=ssl_verify),
+            ssl_verify=build_ssl_verify(web_url, enabled=ssl_verify, strict_x509=x509_strict),
         )
         if certificate_status.get("certificate_error") and not certificate_status.get(
             "server_reachable"
@@ -316,6 +330,7 @@ def _add_profile_impl(
                 certificate_status,
                 trust_fingerprint,
                 auth_scheme="bearer",
+                x509_strict=x509_strict,
             )
         if not client_id:
             client_id = click.prompt("PKCE client ID")
@@ -333,7 +348,9 @@ def _add_profile_impl(
                     web_url,
                     client_id,
                     pkce_scopes,
-                    ssl_verify=build_ssl_verify(web_url, enabled=ssl_verify),
+                    ssl_verify=build_ssl_verify(
+                        web_url, enabled=ssl_verify, strict_x509=x509_strict
+                    ),
                 )
             else:
                 pkce_result = perform_pkce_login(
@@ -341,7 +358,9 @@ def _add_profile_impl(
                     client_id,
                     pkce_scopes,
                     callback_port=callback_port,
-                    ssl_verify=build_ssl_verify(web_url, enabled=ssl_verify),
+                    ssl_verify=build_ssl_verify(
+                        web_url, enabled=ssl_verify, strict_x509=x509_strict
+                    ),
                 )
         except PkceError as exc:
             _exit_with_validation_error(f"PKCE login failed: {exc}")
@@ -356,11 +375,13 @@ def _add_profile_impl(
             web_url,
             api_key,
             auth_scheme="bearer",
-            ssl_verify=build_ssl_verify(web_url, enabled=ssl_verify),
+            ssl_verify=build_ssl_verify(web_url, enabled=ssl_verify, strict_x509=x509_strict),
         )
     else:
         status = check_service_status(
-            url, api_key, ssl_verify=build_ssl_verify(url, enabled=ssl_verify)
+            url,
+            api_key,
+            ssl_verify=build_ssl_verify(url, enabled=ssl_verify, strict_x509=x509_strict),
         )
 
     if status.get("certificate_error") and not status.get("server_reachable"):
@@ -371,6 +392,7 @@ def _add_profile_impl(
             status,
             trust_fingerprint,
             auth_scheme="bearer" if auth_mode == "pkce" else "api-key",
+            x509_strict=x509_strict,
         )
 
     platform = status["platform"]
@@ -379,7 +401,7 @@ def _add_profile_impl(
             web_url,
             api_key,
             auth_scheme="bearer",
-            ssl_verify=build_ssl_verify(web_url, enabled=ssl_verify),
+            ssl_verify=build_ssl_verify(web_url, enabled=ssl_verify, strict_x509=x509_strict),
         )
         detected_platform = platform_status.get("platform")
         if detected_platform in (PLATFORM_SLE, PLATFORM_SLS):
@@ -468,6 +490,7 @@ def _add_profile_impl(
         pkce_client_id=client_id if auth_mode == "pkce" else None,
         pkce_scopes=pkce_scopes if auth_mode == "pkce" else None,
         ssl_verify=ssl_verify,
+        x509_strict=x509_strict,
         credential_store=credential_store,
     )
     if auth_mode == "pkce" and pkce_result is not None:
@@ -497,6 +520,8 @@ def _add_profile_impl(
         click.echo(f"  Readonly mode: enabled (mutation operations disabled)")
     if not ssl_verify:
         click.echo("  TLS verification: disabled for this profile's servers")
+    elif not x509_strict:
+        click.echo("  Strict X.509 checks: disabled for this profile's servers")
     if set_current:
         click.echo(f"  Set as current profile: yes")
     click.echo(f"\nConfig file: {ProfileConfig.get_config_path()}")
@@ -1129,6 +1154,12 @@ def register_config_commands(cli: Any) -> None:
         help="Verify TLS certificates during login and for this profile's servers (default: yes)",
     )
     @click.option(
+        "--strict-x509/--no-strict-x509",
+        "x509_strict",
+        default=True,
+        help=STRICT_X509_HELP,
+    )
+    @click.option(
         "--trust-fingerprint",
         help="Trust a certificate after its SHA-256 fingerprint matches exactly",
     )
@@ -1146,6 +1177,7 @@ def register_config_commands(cli: Any) -> None:
         set_current: bool,
         readonly: bool,
         ssl_verify: bool,
+        x509_strict: bool,
         trust_fingerprint: Optional[str],
     ) -> None:
         """Add or update a SystemLink profile.
@@ -1175,5 +1207,6 @@ def register_config_commands(cli: Any) -> None:
             set_current=set_current,
             readonly=readonly,
             ssl_verify=ssl_verify,
+            x509_strict=x509_strict,
             trust_fingerprint=trust_fingerprint,
         )

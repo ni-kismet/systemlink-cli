@@ -529,6 +529,46 @@ def test_ssl_verify_profile_opt_out_is_limited_to_its_hosts(monkeypatch: Any) ->
     assert active_profile_ssl_verify("https://api.old") is False  # active profile
 
 
+def test_x509_strict_profile_opt_out_is_limited_to_its_bundles(
+    monkeypatch: Any, tmp_path: Path
+) -> None:
+    """A profile's x509-strict: false relaxes CA bundles for its own hosts only."""
+    from slcli.profiles import Profile
+    from slcli.ssl_trust import NonStrictX509Bundle
+    from slcli.utils import profile_ssl_verify
+
+    managed = str(tmp_path / "managed.pem")
+    monkeypatch.delenv("SLCLI_SSL_VERIFY", raising=False)
+    monkeypatch.delenv("REQUESTS_CA_BUNDLE", raising=False)
+    monkeypatch.delenv("SSL_CERT_FILE", raising=False)
+    monkeypatch.setattr(
+        "slcli.ssl_trust.get_managed_trust_path",
+        lambda url: managed if "managed" in url else None,
+    )
+    profile = Profile(
+        "sls",
+        server="https://managed.sls",
+        web_url="https://plain.sls",
+        x509_strict=False,
+    )
+
+    results = {
+        url: profile_ssl_verify(url, profile)
+        for url in ("https://managed.sls/nitag", "https://plain.sls", "https://managed.other")
+    }
+
+    assert results == {
+        "https://managed.sls/nitag": managed,
+        "https://plain.sls": True,
+        "https://managed.other": managed,
+    }
+    assert [isinstance(value, NonStrictX509Bundle) for value in results.values()] == [
+        True,
+        False,
+        False,
+    ]
+
+
 def test_build_ssl_verify_ignores_profiles(monkeypatch: Any, tmp_path: Path) -> None:
     """Operation-level TLS ignores profiles but honors the env opt-out and managed trust."""
     from slcli.utils import build_ssl_verify
