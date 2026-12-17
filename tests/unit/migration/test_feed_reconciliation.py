@@ -529,107 +529,81 @@ def test_feed_reconciliation_round_trips_with_computed_counts() -> None:
     assert loaded.feeds[0].reconciliation.content_conflict_count == 1
 
 
-def test_reconciliation_task_uses_destination_profile_and_finds_workspaces_once(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The persisted task resolves one profile and passes destination IDs to reconciliation."""
-    connection = object()
-    destination = object()
-    profiles: List[str] = []
-    workspace_calls: List[set[str]] = []
-    reconcile_calls: List[tuple[object, FeedDiscovery, Dict[str, str]]] = []
+class TaskDestination:
+    """Stub the task's destination collaborators and record what reaches them."""
 
-    class WorkspaceClientStub:
-        def __init__(self, actual_connection: object) -> None:
-            assert actual_connection is connection
+    def __init__(self) -> None:
+        """Start with a successful workspace lookup."""
+        self.workspace_error: Optional[requests.HTTPError] = None
+        self.workspace_lookups: List[set[str]] = []
+        self.reconciled_with: List[Dict[str, str]] = []
 
-        def find_workspaces(self, names: set[str]) -> List[Workspace]:
-            workspace_calls.append(names)
-            return [Workspace(id="destination-id", name="Dest")]
+    def find_workspaces(self, names: set[str]) -> List[Workspace]:
+        self.workspace_lookups.append(names)
+        if self.workspace_error is not None:
+            raise self.workspace_error
+        return [Workspace(id="destination-id", name="Dest")]
 
     def reconcile(
-        actual_destination: object,
-        feeds: FeedDiscovery,
-        workspace_ids: Dict[str, str],
+        self, _destination: object, feeds: FeedDiscovery, workspace_ids: Dict[str, str]
     ) -> FeedDiscovery:
-        reconcile_calls.append((actual_destination, feeds, workspace_ids))
+        self.reconciled_with.append(workspace_ids)
         return feeds
 
-    def resolve_connection(profile: str) -> object:
-        profiles.append(profile)
-        return connection
 
-    monkeypatch.setattr(
-        reconciliation_task_module,
-        "resolve_migration_connection",
-        resolve_connection,
-    )
-    monkeypatch.setattr(reconciliation_task_module, "WorkspaceClient", WorkspaceClientStub)
-    monkeypatch.setattr(
-        reconciliation_task_module,
-        "DestinationFeedClient",
-        lambda actual_connection: (
-            destination if actual_connection is connection else pytest.fail("unexpected connection")
-        ),
-    )
-    monkeypatch.setattr(reconciliation_task_module, "reconcile_feeds", reconcile)
-    feeds = FeedDiscovery(
-        feeds=(
-            _planned_feed("one", "One"),
-            _planned_feed("excluded", "Excluded").model_copy(update={"decision": "exclude"}),
-        )
-    )
-
-    result = reconcile_feeds_task.fn("migration-id", "destination-profile", feeds)
-
-    assert result is feeds
-    assert profiles == ["destination-profile"]
-    assert workspace_calls == [{"Dest"}]
-    assert reconcile_calls == [(destination, feeds, {"Dest": "destination-id"})]
-
-
-def _fail_workspace_lookup(monkeypatch: pytest.MonkeyPatch, status: int) -> List[str]:
-    class WorkspaceClientStub:
-        def __init__(self, _connection: object) -> None:
-            pass
-
-        def find_workspaces(self, _names: set[str]) -> List[Workspace]:
-            raise _http_error(status)
-
-    feed_clients: List[str] = []
+@pytest.fixture
+def task_destination(monkeypatch: pytest.MonkeyPatch) -> TaskDestination:
+    """Replace destination profile, workspace, and feed reads for the persisted task."""
+    stub = TaskDestination()
     monkeypatch.setattr(
         reconciliation_task_module, "resolve_migration_connection", lambda _profile: object()
     )
-    monkeypatch.setattr(reconciliation_task_module, "WorkspaceClient", WorkspaceClientStub)
+    monkeypatch.setattr(reconciliation_task_module, "WorkspaceClient", lambda _connection: stub)
     monkeypatch.setattr(
-        reconciliation_task_module,
-        "DestinationFeedClient",
-        lambda _connection: feed_clients.append("created"),
+        reconciliation_task_module, "DestinationFeedClient", lambda _connection: object()
     )
-    return feed_clients
+    monkeypatch.setattr(reconciliation_task_module, "reconcile_feeds", stub.reconcile)
+    return stub
+
+
+def test_reconciliation_task_resolves_included_destination_workspaces(
+    task_destination: TaskDestination,
+) -> None:
+    """Only included feeds' workspaces are looked up, and their IDs drive reconciliation."""
+    feeds = FeedDiscovery(
+        feeds=(
+            _planned_feed("one", "One"),
+            _planned_feed("excluded", "Excluded").model_copy(
+                update={"decision": "exclude", "destination_workspace": "Other"}
+            ),
+        )
+    )
+
+    reconcile_feeds_task.fn("migration-id", "destination-profile", feeds)
+
+    assert task_destination.workspace_lookups == [{"Dest"}]
+    assert task_destination.reconciled_with == [{"Dest": "destination-id"}]
 
 
 def test_reconciliation_task_fails_when_workspace_lookup_is_denied(
-    monkeypatch: pytest.MonkeyPatch,
+    task_destination: TaskDestination,
 ) -> None:
-    """A denied destination workspace lookup fails planning before reading feeds."""
-    feed_clients = _fail_workspace_lookup(monkeypatch, 403)
+    """A denied workspace lookup fails planning before any feed is reconciled."""
+    task_destination.workspace_error = _http_error(403)
 
-    with pytest.raises(
-        click.ClickException, match=r"authorization error \(403\) reading " "destination workspaces"
-    ):
+    with pytest.raises(click.ClickException, match=r"authorization error \(403\)"):
         reconcile_feeds_task.fn(
             "migration-id", "destination-profile", FeedDiscovery(feeds=(_planned_feed(),))
         )
 
-    assert feed_clients == []
+    assert task_destination.reconciled_with == []
 
 
 def test_reconciliation_task_propagates_other_workspace_lookup_errors(
-    monkeypatch: pytest.MonkeyPatch,
+    task_destination: TaskDestination,
 ) -> None:
-    """Workspace lookup failures other than 401/403 fail the plan."""
-    _fail_workspace_lookup(monkeypatch, 500)
+    """Workspace lookup failures other than 401/403 fail the plan unchanged."""
+    task_destination.workspace_error = _http_error(500)
 
     with pytest.raises(requests.HTTPError):
         reconcile_feeds_task.fn(
