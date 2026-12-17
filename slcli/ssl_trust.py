@@ -119,7 +119,6 @@ def requires_relaxed_x509(api_url: str, cafile: str, timeout: float = 5) -> bool
 
     def handshake(bundle: str) -> None:
         context = create_explicit_tls_context(bundle)
-        context.minimum_version = ssl.TLSVersion.TLSv1_2
         with socket.create_connection((hostname, parsed.port or 443), timeout=timeout) as tcp:
             with context.wrap_socket(tcp, server_hostname=hostname):
                 pass
@@ -226,6 +225,7 @@ def create_explicit_tls_context(cafile: str) -> ssl.SSLContext:
     """
     with use_standard_ssl_context(cafile):
         context = ssl.create_default_context(cafile=cafile)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         if _get_managed_origin(cafile) is not None:
             context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
         if isinstance(cafile, NonStrictX509Bundle):
