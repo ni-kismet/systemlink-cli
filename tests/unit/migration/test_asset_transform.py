@@ -102,7 +102,6 @@ def test_create_request_copies_source_fields_to_the_mapped_workspace() -> None:
         "location": {
             "minionId": "minion-1",
             "physicalLocation": "Lab 1",
-            "parent": "chassis-1",
             "resourceUri": "uri",
             "slotNumber": 0,
             "state": {"assetPresence": "PRESENT"},
@@ -155,6 +154,14 @@ def test_create_request_sends_only_valid_custom_calibration_intervals(
 def test_create_request_leaves_a_missing_asset_type_unset() -> None:
     """The destination defaults an unset asset type."""
     assert "assetType" not in _dump(_planned(asset_type=None))
+
+
+def test_create_request_omits_the_source_parent_asset_id() -> None:
+    """The parent is a source asset ID, which means nothing on the destination."""
+    dumped = _dump(_planned(location={"minion_id": "minion-1", "parent": "source-chassis"}))
+
+    assert dumped["location"] == {"minionId": "minion-1"}
+    assert _dump(_planned(location={"parent": "source-chassis"})).get("location") is None
 
 
 def test_create_request_requires_a_destination_workspace_id() -> None:

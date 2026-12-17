@@ -67,7 +67,6 @@ def _location(asset: DiscoveredAsset) -> Optional[AssetLocationRequest]:
     location = AssetLocationRequest(
         minion_id=source.minion_id,
         physical_location=source.physical_location,
-        parent=source.parent,
         resource_uri=source.resource_uri,
         slot_number=source.slot_number,
         state=(
@@ -82,7 +81,8 @@ def _location(asset: DiscoveredAsset) -> Optional[AssetLocationRequest]:
 def create_request(asset: DiscoveredAsset, context: TransformContext) -> AssetCreate:
     """Transform a planned asset into a request that creates it, incomplete.
 
-    Source IDs, update times, computed status, and calibration data are not sent. A source
+    Source IDs, update times, computed status, and calibration data are not sent. The
+    location's parent is a source asset ID, so it is not sent either. A source
     ``assetType`` that is unset stays unset, so the destination defaults it. A custom
     calibration interval outside the destination's range is not sent.
 

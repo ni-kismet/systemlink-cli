@@ -24,7 +24,6 @@ class AssetLocationRequest(ApiModel):
 
     minion_id: Optional[str] = None
     physical_location: Optional[str] = None
-    parent: Optional[str] = None
     resource_uri: Optional[str] = None
     slot_number: Optional[int] = None
     state: Optional[AssetPresenceState] = None
