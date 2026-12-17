@@ -59,7 +59,7 @@ refactoring. These preferences keep tests focused on what the code promises.
 They apply equally to human-written tests; reviewers may cite them.
 
 - Keep reusable setup and fault injection in fixtures or small fakes, separate
-  from test logic, so each test body reads as scenario, action, expectation.
+  from test logic, so each test body reads as given, when, then.
 - Prefer one assertion on the whole result or collection over counts and
   indexed field checks. A whole-value comparison shows the full expected
   outcome and reports every difference at once.
