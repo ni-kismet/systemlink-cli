@@ -340,7 +340,10 @@ def test_feed_summary_reports_reconciliation_and_feed_limit() -> None:
         'Package conflict: "Lab/Reuse" conflict.nipkg: md5_mismatch '
         "(destination package package-conflict)"
     ) in summary
-    assert "Warning: 1000 destination feeds + 1 to create exceeds the 1000-feed limit" in summary
+    assert (
+        "Warning: 1000 destination feeds + 1 to create exceeds the destination 1000-feed limit"
+        in summary
+    )
 
 
 def test_asset_plan_lists_exclusions_and_warnings_with_guidance() -> None:
