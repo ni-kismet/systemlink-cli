@@ -297,6 +297,7 @@ brew upgrade slcli
 - All code must be reviewed by at least one other developer
 - All new CLI commands must include JSON output support via `--format/-f` option
 - All error handling must use standardized exit codes and consistent formatting
+- This repo is public: ensure code PRs do not include internal information.
 
 ## Security scanning
 
