@@ -4,6 +4,7 @@ from typing import Dict, Iterator, List, Optional
 
 import pytest
 
+from slcli.migration.files import discovery as discovery_module
 from slcli.migration.files.client import SourceFile
 from slcli.migration.files.discovery import discover_files as _discover_files
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery
@@ -117,7 +118,9 @@ def test_failed_workspace_is_isolated_and_contributes_no_files() -> None:
     assert discovery.failures == (WorkspaceFailure(workspace="Broken", error_type="RuntimeError"),)
 
 
-def test_mid_pagination_failure_contributes_no_partial_files() -> None:
+def test_mid_pagination_failure_contributes_no_partial_files(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A workspace that fails after yielding some files contributes nothing."""
 
     class PartialThenFail(FakeFiles):
@@ -127,10 +130,15 @@ def test_mid_pagination_failure_contributes_no_partial_files() -> None:
                 raise RuntimeError("page 2 failed")
             yield from super().query_files(workspace_id)
 
+    reported: List[Dict[str, int]] = []
+    monkeypatch.setattr(
+        discovery_module, "progress_counts", lambda **counts: reported.append(counts)
+    )
     discovery = discover_files(PartialThenFail({}), _discovered_workspaces(["Lab"]))
 
     assert discovery.files == ()
     assert discovery.failures == (WorkspaceFailure(workspace="Lab", error_type="RuntimeError"),)
+    assert reported == []
 
 
 def test_missing_name_and_size_stay_optional() -> None:

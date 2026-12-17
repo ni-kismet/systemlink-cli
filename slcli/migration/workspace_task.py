@@ -6,7 +6,9 @@ from prefect import task
 from prefect.cache_policies import INPUTS, TASK_SOURCE
 
 from slcli.migration.connection import resolve_migration_connection
+from slcli.migration.flows.task_cache import NAMED_TASK_CACHE_POLICY
 from slcli.migration.flows.task_log import log_task_outcome
+from slcli.migration.progress import display_progress
 from slcli.migration.workspace_client import WorkspaceClient
 from slcli.migration.workspaces import (
     DiscoveredWorkspaces,
@@ -23,9 +25,10 @@ from slcli.migration.workspaces import (
     persist_result=True,
     result_serializer="json",
     cache_result_in_memory=False,
-    cache_policy=TASK_SOURCE + INPUTS,
+    cache_policy=NAMED_TASK_CACHE_POLICY,
     on_completion=[log_task_outcome],
 )
+@display_progress("Source workspaces")
 def discover_workspaces_task(
     migration_id: str, source_profile: str, explicit_workspace_selection: Optional[List[str]]
 ) -> DiscoveredWorkspaces:
@@ -49,9 +52,10 @@ def discover_workspaces_task(
     persist_result=True,
     result_serializer="json",
     cache_result_in_memory=False,
-    cache_policy=TASK_SOURCE + INPUTS,
+    cache_policy=NAMED_TASK_CACHE_POLICY,
     on_completion=[log_task_outcome],
 )
+@display_progress("Destination workspaces")
 def find_destination_workspaces_task(
     migration_id: str,
     destination_profile: str,

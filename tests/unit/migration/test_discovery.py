@@ -6,6 +6,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Union
 
 import pytest
 
+from slcli.migration.testmonitor import discovery as discovery_module
 from slcli.migration.testmonitor.client import Product, Result, ResultStatus
 from slcli.migration.testmonitor.discovery import (
     DEFAULT_WORKSPACE,
@@ -267,7 +268,7 @@ def test_workspace_failure_preserves_partial_results(caplog: pytest.LogCaptureFi
     assert "Workspace Broken discovery failed: RuntimeError: sensitive response" in caplog.text
 
 
-def test_failed_workspace_contributes_no_partial_pages() -> None:
+def test_failed_workspace_contributes_no_partial_pages(monkeypatch: pytest.MonkeyPatch) -> None:
     """Results yielded before a mid-pagination failure are discarded."""
 
     def failing_pages() -> Iterable[Result]:
@@ -280,10 +281,15 @@ def test_failed_workspace_contributes_no_partial_pages() -> None:
         ) -> Iterable[Result]:
             return failing_pages()
 
+    reported: List[Dict[str, int]] = []
+    monkeypatch.setattr(
+        discovery_module, "progress_counts", lambda **counts: reported.append(counts)
+    )
     discovery = discover_test_monitor(PartiallyFailing([], {}), _workspaces("Alpha"))
 
     assert discovery.results == ()
     assert [f.workspace for f in discovery.failures] == ["Alpha"]
+    assert reported == []
 
 
 def test_failure_skips_products_with_no_results() -> None:

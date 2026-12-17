@@ -9,6 +9,7 @@ from tabulate import tabulate
 
 from slcli.cli_utils import is_interactive_environment
 from slcli.migration.auth.models import MigrationPermissionReport, PermissionRequirement
+from slcli.rich_output import suspend_live_output
 
 _logger = logging.getLogger(__name__)
 
@@ -57,9 +58,10 @@ def _report_permission_findings(report: MigrationPermissionReport) -> None:
 
 
 def _confirm_continue() -> bool:
-    return is_interactive_environment() and click.confirm(
-        "Continue migration anyway?", default=False
-    )
+    with suspend_live_output():
+        return is_interactive_environment() and click.confirm(
+            "Continue migration anyway?", default=False
+        )
 
 
 def _build_missing_permissions_message(report: MigrationPermissionReport) -> str:

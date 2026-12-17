@@ -10,6 +10,7 @@ from slcli.migration.feeds.models import (
     FeedDiscovery,
     FeedExclusionReason,
 )
+from slcli.migration.progress import progress_activity, progress_counts
 
 _logger = logging.getLogger(__name__)
 
@@ -54,6 +55,7 @@ def discover_feeds(
         selected_workspaces: Selected source workspace name by source workspace ID.
         workspace_mappings: Destination workspace name by source workspace name.
     """
+    progress_activity("Listing source feeds...")
     source_feeds = list(client.list_feeds())
     in_scope = [
         feed
@@ -69,6 +71,8 @@ def discover_feeds(
     )
 
     feeds: List[DiscoveredFeed] = []
+    package_count = 0
+    progress_activity("Scanning feed packages...")
     for feed in sorted(
         in_scope,
         key=lambda f: (selected_workspaces[f.workspace or ""], f.name, f.id),
@@ -100,6 +104,7 @@ def discover_feeds(
                     }
                 )
             )
+            progress_counts(feeds=len(feeds), packages=package_count)
             continue
 
         try:
@@ -129,6 +134,8 @@ def discover_feeds(
             sum(1 for p in packages if p.md5 is None),
         )
         feeds.append(discovered)
+        package_count += discovered.package_count
+        progress_counts(feeds=len(feeds), packages=package_count)
 
     discovery = FeedDiscovery(feeds=tuple(feeds), out_of_scope_count=out_of_scope_count)
     _logger.info(

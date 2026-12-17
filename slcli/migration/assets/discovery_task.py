@@ -1,13 +1,14 @@
 """Persisted Prefect task for Asset Service discovery."""
 
 from prefect import task
-from prefect.cache_policies import INPUTS, TASK_SOURCE
 
 from slcli.migration.assets.client import AssetClient
 from slcli.migration.assets.discovery import discover_assets, map_systems_to_workspaces
 from slcli.migration.assets.models import AssetDiscovery
 from slcli.migration.connection import resolve_migration_connection
+from slcli.migration.flows.task_cache import NAMED_TASK_CACHE_POLICY
 from slcli.migration.flows.task_log import log_task_outcome
+from slcli.migration.progress import display_progress
 from slcli.migration.system_client import SystemClient
 from slcli.migration.workspaces import DiscoveredWorkspaces
 
@@ -17,9 +18,10 @@ from slcli.migration.workspaces import DiscoveredWorkspaces
     persist_result=True,
     result_serializer="json",
     cache_result_in_memory=False,
-    cache_policy=TASK_SOURCE + INPUTS,
+    cache_policy=NAMED_TASK_CACHE_POLICY,
     on_completion=[log_task_outcome],
 )
+@display_progress("Assets")
 def discover_assets_task(
     migration_id: str,
     source_profile: str,

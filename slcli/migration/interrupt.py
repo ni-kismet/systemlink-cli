@@ -16,6 +16,7 @@ import psutil
 from prefect.futures import PrefectFuture
 
 from slcli.migration.prefect_server import ManagedPrefectServer
+from slcli.rich_output import stop_live_output
 from slcli.utils import ExitCodes
 
 _logger = logging.getLogger("slcli.migration")
@@ -57,6 +58,7 @@ def wait_for_task(future: PrefectFuture[_T]) -> None:
 
 def _hard_stop(server: Optional[ManagedPrefectServer], migration_id: str) -> None:
     try:
+        stop_live_output()
         if server is not None:
             server.kill()
         _logger.warning("Terminated: migration=%s", migration_id)
@@ -115,6 +117,7 @@ def run_interruptible_worker_thread(
         while True:
             if interrupt_count > 0 and not cancellation_event.is_set():
                 cancellation_event.set()
+                stop_live_output()
                 _logger.warning("Interrupted: migration=%s", migration_id)
                 click.echo(
                     "\nStopping migration; active batches may take time to finish. "
