@@ -13,6 +13,7 @@ from typing import Callable, Literal, Optional, TypeVar
 
 import click
 import psutil
+from prefect.futures import PrefectFuture
 
 from slcli.migration.prefect_server import ManagedPrefectServer
 from slcli.utils import ExitCodes
@@ -43,6 +44,15 @@ def raise_if_interrupted() -> None:
     """Stop migration work at a cancellation checkpoint."""
     if cancel_requested():
         raise MigrationInterruptedError("Migration interrupted")
+
+
+def wait_for_task(future: PrefectFuture[_T]) -> None:
+    """Wait for a Prefect task while checking for interruption."""
+    while True:
+        raise_if_interrupted()
+        if future.state.is_final():
+            return
+        future.wait(timeout=0.1)
 
 
 def _hard_stop(server: Optional[ManagedPrefectServer], migration_id: str) -> None:

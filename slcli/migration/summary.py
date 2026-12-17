@@ -9,7 +9,13 @@ from slcli.migration.assets.models import (
     DiscoveredAsset,
     UnmappedFileLinkCause,
 )
-from slcli.migration.feeds.models import FeedDiscovery, FeedWarning
+from slcli.migration.feeds.models import (
+    DiscoveredFeed,
+    FeedDiscovery,
+    FeedReconciliation,
+    FeedWarning,
+)
+from slcli.migration.feeds.reconciliation import MAX_DESTINATION_FEEDS
 from slcli.migration.feeds.validation import MAX_DESCRIPTION_UTF16_UNITS
 from slcli.migration.files.models import FileDiscovery
 from slcli.migration.testmonitor.models import BatchResult, FailedItem, TestMonitorDiscovery
@@ -47,8 +53,74 @@ def _format_bytes(count: int) -> str:
     return f"{size:.1f} {unit} ({count} bytes)"
 
 
+def _feed_conflicts(feed: DiscoveredFeed, reconciliation: FeedReconciliation) -> List[str]:
+    target = f'"{feed.destination_workspace}/{feed.destination_name}"'
+    if reconciliation.action != "skip":
+        return []
+    if not reconciliation.conflicts:
+        return [
+            f"Conflict: {target}: multiple destination feeds "
+            f"{', '.join(reconciliation.matching_feed_ids)}"
+        ]
+    destination_id = (
+        reconciliation.matching_feed_ids[0] if reconciliation.matching_feed_ids else "unknown"
+    )
+    return [
+        f"Conflict: {target}: destination feed {destination_id} has a different {conflict.value}"
+        for conflict in reconciliation.conflicts
+    ]
+
+
+def _package_conflicts(feed: DiscoveredFeed, reconciliation: FeedReconciliation) -> List[str]:
+    target = f'"{feed.destination_workspace}/{feed.destination_name}"'
+    return [
+        f"Package conflict: {target} {package.file_name}: "
+        f"{result.conflict.value if result.conflict else 'unknown'} "
+        f"(destination package {result.destination_package_id or 'unknown'})"
+        for package, result in zip(feed.packages, reconciliation.packages)
+        if result.action == "content_conflict"
+    ]
+
+
+def _format_feed_reconciliation(feeds: FeedDiscovery) -> List[str]:
+    pairs = [(feed, feed.reconciliation) for feed in feeds.included if feed.reconciliation]
+    if not pairs:
+        return []
+    action_counts = Counter(reconciliation.action for _, reconciliation in pairs)
+    creates = action_counts["create"]
+    reused = [reconciliation for _, reconciliation in pairs if reconciliation.action == "reuse"]
+    uploads = sum(reconciliation.upload_count for reconciliation in reused)
+    accepted = sum(reconciliation.accepted_count for reconciliation in reused)
+    lines = [
+        f"  Destination: create {creates}, reuse {action_counts['reuse']} "
+        f"({uploads} packages to upload, {accepted} accepted), "
+        f"already migrated {action_counts['accept_existing']}, "
+        f"conflicts {action_counts['skip']}"
+    ]
+    details = [
+        detail
+        for feed, reconciliation in pairs
+        for detail in [
+            *_feed_conflicts(feed, reconciliation),
+            *_package_conflicts(feed, reconciliation),
+        ]
+    ]
+    lines.extend(f"    {detail}" for detail in details[:MAX_LISTED_ITEMS])
+    if len(details) > MAX_LISTED_ITEMS:
+        lines.append(f"    +{len(details) - MAX_LISTED_ITEMS} more (see log)")
+    if (
+        feeds.destination_feed_count is not None
+        and feeds.destination_feed_count + creates > MAX_DESTINATION_FEEDS
+    ):
+        lines.append(
+            f"  Warning: {feeds.destination_feed_count} destination feeds + {creates} "
+            f"to create exceeds the destination {MAX_DESTINATION_FEEDS}-feed limit"
+        )
+    return lines
+
+
 def format_feed_summary(feeds: FeedDiscovery) -> str:
-    """Return the feed plan: included and excluded feeds, renames, packages, and warnings."""
+    """Return feed planning and destination reconciliation counts and details."""
     included = feeds.included
     excluded = [feed for feed in feeds.feeds if feed.decision == "exclude"]
     reasons = Counter(reason.value for feed in excluded for reason in feed.exclusion_reasons)
@@ -98,6 +170,7 @@ def format_feed_summary(feeds: FeedDiscovery) -> str:
             f"  Feeds with descriptions truncated to {MAX_DESCRIPTION_UTF16_UNITS} characters: "
             f"{truncated}"
         )
+    lines.extend(_format_feed_reconciliation(feeds))
     lines.append(f"  Feeds outside the selected workspaces: {feeds.out_of_scope_count}")
     return "\n".join(lines)
 

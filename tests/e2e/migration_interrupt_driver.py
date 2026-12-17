@@ -24,6 +24,7 @@ from slcli.migration.auth.models import MigrationPermissionReport
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.feeds.discovery_task import discover_feeds_task
 from slcli.migration.feeds.models import FeedDiscovery
+from slcli.migration.feeds.reconciliation_task import reconcile_feeds_task
 from slcli.migration.files import transfer_task
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.files.models import FileDiscovery
@@ -377,6 +378,7 @@ def _configure_driver(root: Path) -> None:
     discover_assets_task.fn = lambda *args: AssetDiscovery()
     plan_assets_task.fn = lambda *args: AssetDiscovery()
     discover_feeds_task.fn = lambda *args: FeedDiscovery()
+    reconcile_feeds_task.fn = lambda *args: FeedDiscovery()
     select_task.select_users_task.fn = lambda *_args: UserMigrationSelections(users=[])
     setattr(ManagedPrefectServer, "stop", stop)
     setattr(subprocess, "Popen", popen)

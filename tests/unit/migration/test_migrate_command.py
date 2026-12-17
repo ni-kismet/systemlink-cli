@@ -66,6 +66,7 @@ from slcli.migration.workspace_task import synchronize_workspaces_task
 from slcli.migration.workspaces import discover_workspaces, synchronize_workspaces
 from slcli.utils import ExitCodes
 from tests.migration_servers import SERVERS
+from tests.unit.migration.flow_test_helpers import submitted_task
 
 TEST_MONITOR_DISCOVERY = TestMonitorDiscovery(
     products=(DiscoveredProduct(id="p", workspace="Lab"),),
@@ -102,10 +103,19 @@ def _named(names: Iterable[str]) -> List[Workspace]:
 
 
 def _stub_asset_and_feed_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(discovery_flow, "discover_assets_task", lambda *_args: AssetDiscovery())
-    monkeypatch.setattr(discovery_flow, "plan_assets_task", lambda *_args: AssetDiscovery())
-    monkeypatch.setattr(discovery_flow, "discover_feeds_task", lambda *_args: FeedDiscovery())
-    monkeypatch.setattr(discovery_flow, "plan_feeds_task", lambda *_args: FeedDiscovery())
+    monkeypatch.setattr(
+        discovery_flow, "discover_assets_task", submitted_task(lambda *_args: AssetDiscovery())
+    )
+    monkeypatch.setattr(
+        discovery_flow, "plan_assets_task", submitted_task(lambda *_args: AssetDiscovery())
+    )
+    monkeypatch.setattr(
+        discovery_flow, "discover_feeds_task", submitted_task(lambda *_args: FeedDiscovery())
+    )
+    monkeypatch.setattr(
+        discovery_flow, "plan_feeds_task", submitted_task(lambda *_args: FeedDiscovery())
+    )
+    monkeypatch.setattr(discovery_flow, "reconcile_feeds_task", lambda *_args: FeedDiscovery())
 
 
 @dataclass
@@ -346,31 +356,52 @@ def test_discovery_checks_permissions_after_workspaces_before_resources(
         events.append("test monitor")
         return TestMonitorDiscovery()
 
+    def reconcile_feeds(*args: object) -> FeedDiscovery:
+        events.append("reconcile feeds")
+        return FeedDiscovery()
+
     monkeypatch.setattr(discovery_flow, "discover_workspaces_task", discover_workspaces_first)
-    monkeypatch.setattr(discovery_flow, "find_destination_workspaces_task", lambda *_args: {})
+    monkeypatch.setattr(
+        discovery_flow,
+        "find_destination_workspaces_task",
+        submitted_task(lambda *_args: {}),
+    )
     monkeypatch.setattr(discovery_flow, "check_permissions_needed_for_discovery", check_permissions)
     monkeypatch.setattr(
         discovery_flow,
         "resolve_migration_connection",
         lambda profile: MigrationConnection(profile, f"https://{profile}", {}),
     )
-    monkeypatch.setattr(discovery_flow, "discover_files_task", discover_files)
-    monkeypatch.setattr(discovery_flow, "plan_files_task", lambda *_args: FileDiscovery())
-    monkeypatch.setattr(discovery_flow, "discover_test_monitor_task", discover_test_monitor)
+    monkeypatch.setattr(discovery_flow, "discover_files_task", submitted_task(discover_files))
     monkeypatch.setattr(
-        discovery_flow, "plan_test_monitor_task", lambda *_args: TestMonitorDiscovery()
+        discovery_flow,
+        "discover_test_monitor_task",
+        submitted_task(discover_test_monitor),
+    )
+    monkeypatch.setattr(
+        discovery_flow, "plan_files_task", submitted_task(lambda *_args: FileDiscovery())
+    )
+    monkeypatch.setattr(
+        discovery_flow,
+        "plan_test_monitor_task",
+        submitted_task(lambda *_args: TestMonitorDiscovery()),
     )
     _stub_asset_and_feed_discovery(monkeypatch)
+    monkeypatch.setattr(discovery_flow, "reconcile_feeds_task", reconcile_feeds)
 
     discovery_flow.discover_flow.fn("migration", "source", "destination", {"Lab": "Lab"})
 
-    assert events == ["workspaces", "permissions", "files", "test monitor"]
+    assert events[:2] == ["workspaces", "permissions"]
+    assert set(events[2:-1]) == {"files", "test monitor"}
+    assert events[-1] == "reconcile feeds"
 
 
 @pytest.mark.parametrize("stage", ["discovery", "plan", "user"])
 @pytest.mark.parametrize("failure", ["missing", "exception"])
 def test_preflight_continues_when_interactive_user_accepts(
-    monkeypatch: pytest.MonkeyPatch, stage: str, failure: str
+    monkeypatch: pytest.MonkeyPatch,
+    stage: str,
+    failure: str,
 ) -> None:
     report = MigrationPermissionReport(
         missing=(PermissionRequirement("source", "https://source", "Lab", "Lab-id", "file:Query"),)
@@ -391,19 +422,27 @@ def test_preflight_continues_when_interactive_user_accepts(
         monkeypatch.setattr(discovery_flow, "resolve_migration_connection", connection)
         monkeypatch.setattr(discovery_flow, "check_permissions_needed_for_discovery", check)
         monkeypatch.setattr(discovery_flow, "discover_workspaces_task", lambda *_args: workspaces)
-        monkeypatch.setattr(discovery_flow, "find_destination_workspaces_task", lambda *_args: {})
-        files = MagicMock(return_value=FileDiscovery())
-        test_monitor = MagicMock(return_value=TestMonitorDiscovery())
+        files = submitted_task(lambda *_args: FileDiscovery())
+        test_monitor = submitted_task(lambda *_args: TestMonitorDiscovery())
+        monkeypatch.setattr(
+            discovery_flow,
+            "find_destination_workspaces_task",
+            submitted_task(lambda *_args: {}),
+        )
         monkeypatch.setattr(discovery_flow, "discover_files_task", files)
-        monkeypatch.setattr(discovery_flow, "plan_files_task", lambda *_args: FileDiscovery())
+        monkeypatch.setattr(
+            discovery_flow, "plan_files_task", submitted_task(lambda *_args: FileDiscovery())
+        )
         monkeypatch.setattr(discovery_flow, "discover_test_monitor_task", test_monitor)
         monkeypatch.setattr(
-            discovery_flow, "plan_test_monitor_task", lambda *_args: TestMonitorDiscovery()
+            discovery_flow,
+            "plan_test_monitor_task",
+            submitted_task(lambda *_args: TestMonitorDiscovery()),
         )
         _stub_asset_and_feed_discovery(monkeypatch)
         discovery_flow.discover_flow.fn("migration", "source", "destination", None)
-        files.assert_called_once()
-        test_monitor.assert_called_once()
+        files.submit.assert_called_once()
+        test_monitor.submit.assert_called_once()
     elif stage == "plan":
         monkeypatch.setattr(orchestration, "resolve_migration_connection", connection)
         monkeypatch.setattr(orchestration, "check_permissions_needed_for_resource_migration", check)
