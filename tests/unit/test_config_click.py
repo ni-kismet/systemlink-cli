@@ -1075,9 +1075,18 @@ def test_add_profile_sets_ssl_verify_from_option(
         assert "ssl-verify" not in saved
 
 
-@pytest.mark.parametrize(("args", "expected"), [([], True), (["--no-ssl-verify"], False)])
-def test_login_ssl_verify_option(args: list[str], expected: bool, monkeypatch: Any) -> None:
-    """The login command forwards --ssl-verify/--no-ssl-verify, defaulting to verify."""
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        ([], (True, True)),
+        (["--no-ssl-verify"], (False, True)),
+        (["--no-strict-x509"], (True, False)),
+    ],
+)
+def test_login_ssl_verify_option(
+    args: list[str], expected: tuple[bool, bool], monkeypatch: Any
+) -> None:
+    """The login command forwards TLS options, defaulting to strict verification."""
     from slcli.main import cli
 
     add = MagicMock()
@@ -1086,7 +1095,8 @@ def test_login_ssl_verify_option(args: list[str], expected: bool, monkeypatch: A
     result = CliRunner().invoke(cli, ["login", "--profile", "dev", *args])
 
     assert result.exit_code == 0, result.output
-    assert add.call_args.kwargs["ssl_verify"] is expected
+    kwargs = add.call_args.kwargs
+    assert (kwargs["ssl_verify"], kwargs["x509_strict"]) == expected
 
 
 @pytest.mark.parametrize("command", [["login"], ["config", "add"]])
@@ -1567,6 +1577,7 @@ class TestTrustedCertificates:
             "slcli.config_click.save_managed_certificate", lambda _cert: Path("managed.pem")
         )
         monkeypatch.setattr("slcli.config_click.check_web_server_auth", mock_check)
+        monkeypatch.setattr("slcli.config_click.requires_relaxed_x509", lambda *_args: False)
 
         result = _trust_certificate_if_requested(
             "https://web.example.com",
@@ -1580,7 +1591,7 @@ class TestTrustedCertificates:
             auth_scheme="bearer",
         )
 
-        assert result == retry_status
+        assert result == (retry_status, True)
         mock_check.assert_called_once_with(
             "https://web.example.com",
             "access-token",
@@ -2256,9 +2267,9 @@ class TestPkceProfileVerification:
 
         monkeypatch.setattr("slcli.config_click.check_web_server_auth", mock_web_probe)
 
-        def trust_certificate(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        def trust_certificate(*args: Any, **kwargs: Any) -> tuple[dict[str, Any], bool]:
             events.append("trust")
-            return mock_web_probe(args[0], "trusted", ssl_verify="trusted.pem")
+            return mock_web_probe(args[0], "trusted", ssl_verify="trusted.pem"), True
 
         def perform_login(*args: Any, **kwargs: Any) -> PkceLoginResult:
             events.append("login")

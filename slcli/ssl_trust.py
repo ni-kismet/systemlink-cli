@@ -68,9 +68,92 @@ class ServerCertificate:
         }
 
 
+STRICT_X509_HELP = (
+    "Apply Python's strict X.509 checks to trusted CA certificates for this profile's "
+    "servers (default: yes). Use --no-strict-x509 for SystemLink Server generated "
+    "certificates that Python 3.13+ rejects"
+)
+
+
+_STRICT_X509_ERROR_MARKERS = ("keyCertSign",)
+
+
+def is_strict_x509_error(error: BaseException) -> bool:
+    """Return whether a TLS failure comes from a strict X.509 check.
+
+    Python 3.13+ strict verification rejects CA certificates that other verifiers
+    accept, such as roots with a path length but no Key Usage extension.
+    """
+    message = str(error)
+    return any(marker in message for marker in _STRICT_X509_ERROR_MARKERS)
+
+
+def strict_x509_hint(profile_name: Optional[str]) -> str:
+    """Explain a strict X.509 failure and how to allow it for a profile."""
+    profile_option = f" -p {profile_name}" if profile_name else ""
+    return (
+        "This server's certificate uses a format that Python 3.13+ rejects by default "
+        "(common with SystemLink Server generated certificates). To allow it for this "
+        f"profile's servers, run: slcli login{profile_option} --no-strict-x509"
+    )
+
+
+def requires_relaxed_x509(api_url: str, cafile: str, timeout: float = 5) -> bool:
+    """Check whether a server verifies only after clearing strict X.509 checks.
+
+    Performs TLS handshakes only; no HTTP request or credential is sent. Trust,
+    hostname, and validity checks apply to both handshakes.
+
+    Args:
+        api_url: HTTPS server URL.
+        cafile: Trusted certificate bundle used for verification.
+        timeout: Socket timeout in seconds.
+
+    Returns:
+        True when strict verification fails with a strict X.509 error and the
+        relaxed handshake succeeds.
+    """
+    parsed = urlparse(get_ssl_server_origin(api_url))
+    assert parsed.hostname is not None
+    hostname = parsed.hostname.strip("[]")
+
+    def handshake(bundle: str) -> None:
+        context = create_explicit_tls_context(bundle)
+        with socket.create_connection((hostname, parsed.port or 443), timeout=timeout) as tcp:
+            with context.wrap_socket(tcp, server_hostname=hostname):
+                pass
+
+    try:
+        handshake(str(cafile))
+        return False
+    except ssl.SSLError as error:
+        if not is_strict_x509_error(error):
+            return False
+    except OSError:
+        return False
+    try:
+        handshake(NonStrictX509Bundle(cafile))
+    except (OSError, ssl.SSLError):
+        return False
+    return True
+
+
+class NonStrictX509Bundle(str):
+    """CA bundle path verified without OpenSSL's strict X.509 checks.
+
+    Python 3.13+ enables ``VERIFY_X509_STRICT``, which rejects some CA
+    certificates that other platform verifiers accept, such as SystemLink Server
+    generated roots that lack a Key Usage extension. Passing this bundle to
+    ``use_standard_ssl_context`` clears only that flag; chain, hostname, and
+    validity checks still apply. Requests treats it as an ordinary path.
+    """
+
+
 __all__ = [
+    "NonStrictX509Bundle",
     "OS_TRUST_INJECTED",
     "OS_TRUST_REASON",
+    "STRICT_X509_HELP",
     "ServerCertificate",
     "create_explicit_tls_context",
     "get_managed_trust_path",
@@ -79,7 +162,10 @@ __all__ = [
     "inspect_server_certificate",
     "load_ca_certificate",
     "inject_os_trust",
+    "is_strict_x509_error",
     "remove_managed_trust",
+    "requires_relaxed_x509",
+    "strict_x509_hint",
     "save_managed_certificate",
     "use_standard_ssl_context",
 ]
@@ -112,7 +198,8 @@ def use_standard_ssl_context(ssl_verify: Union[bool, str]) -> Iterator[None]:
     the supplied bundle is evaluated instead of the platform trust verifier.
     For validated managed bundles, partial-chain verification permits the
     fingerprint-matched leaf or imported CA to act as the trust anchor without
-    bypassing hostname or validity checks. Other bundles retain native defaults.
+    bypassing hostname or validity checks. ``NonStrictX509Bundle`` paths also
+    clear strict X.509 checks. Other bundles retain native defaults.
     Managed bundles reject cross-origin redirects. Explicit contexts are serialized
     so their process-global patches are restored in the correct order.
     """
@@ -133,12 +220,16 @@ def create_explicit_tls_context(cafile: str) -> ssl.SSLContext:
 
     Returns:
         A standard TLS context with partial-chain trust enabled for validated
-        managed certificates and native verification defaults for other bundles.
+        managed certificates, strict X.509 checks cleared for
+        ``NonStrictX509Bundle`` paths, and native defaults otherwise.
     """
     with use_standard_ssl_context(cafile):
         context = ssl.create_default_context(cafile=cafile)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         if _get_managed_origin(cafile) is not None:
             context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+        if isinstance(cafile, NonStrictX509Bundle):
+            context.verify_flags &= ~ssl.VERIFY_X509_STRICT
         return context
 
 
@@ -154,6 +245,8 @@ def _use_standard_ssl_context(ssl_verify: str) -> Iterator[None]:
     patched_preloaded_context = getattr(requests.adapters, "_preloaded_ssl_context", None)
     original_send = requests.sessions.Session.send
     managed_origin = _get_managed_origin(ssl_verify)
+    strict_x509 = not isinstance(ssl_verify, NonStrictX509Bundle)
+    patched_urllib3_strict_flag = urllib3_ssl.VERIFY_X509_STRICT
 
     def send(
         session: requests.Session, request: requests.PreparedRequest, **kwargs: Any
@@ -174,11 +267,16 @@ def _use_standard_ssl_context(ssl_verify: str) -> Iterator[None]:
         context = _STANDARD_SSL_CONTEXT(protocol)
         if managed_origin is not None:
             context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+        if not strict_x509:
+            context.verify_flags &= ~ssl.VERIFY_X509_STRICT
         return context
 
     try:
         setattr(ssl, "SSLContext", _STANDARD_SSL_CONTEXT)
         setattr(urllib3_ssl, "SSLContext", create_context)
+        if not strict_x509:
+            # urllib3 adds this flag after constructing each context on Python 3.13+.
+            setattr(urllib3_ssl, "VERIFY_X509_STRICT", 0)
         if managed_origin:
             setattr(requests.sessions.Session, "send", send)
         if has_preloaded_context:
@@ -191,6 +289,7 @@ def _use_standard_ssl_context(ssl_verify: str) -> Iterator[None]:
     finally:
         setattr(ssl, "SSLContext", patched_ssl_context)
         setattr(urllib3_ssl, "SSLContext", patched_urllib3_context)
+        setattr(urllib3_ssl, "VERIFY_X509_STRICT", patched_urllib3_strict_flag)
         if managed_origin:
             setattr(requests.sessions.Session, "send", original_send)
         if has_preloaded_context:

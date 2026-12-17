@@ -170,6 +170,10 @@ def handle_api_error(exc: Exception) -> None:
     else:
         label, code = "Error", ExitCodes.GENERAL_ERROR
     click.echo(f"✗ {label}: {display_msg}", err=True)
+    if isinstance(exc, requests.exceptions.SSLError) and ssl_trust.is_strict_x509_error(exc):
+        from .profiles import get_active_profile_name
+
+        click.echo(ssl_trust.strict_x509_hint(get_active_profile_name()), err=True)
     sys.exit(code)
 
 
@@ -665,20 +669,21 @@ def get_route_url(path: str, target: RouteTarget = "api") -> str:
     return f"{base_url.rstrip('/')}/{path.lstrip('/')}"
 
 
-def _profile_disables_ssl_verify(profile: Profile, server_uri: Optional[str]) -> bool:
-    if profile.ssl_verify or not server_uri:
+def _is_profile_host(profile: Profile, server_uri: Optional[str]) -> bool:
+    if not server_uri:
         return False
 
     def host(url: str) -> str:
         return urlparse(url if "://" in url else f"https://{url}").netloc.lower()
 
-    # Scoped to the profile's own hosts so it never weakens connections elsewhere.
     target_host = host(server_uri)
     profile_hosts = {host(url) for url in (profile.server, profile.web_url) if url}
     return target_host in profile_hosts
 
 
-def build_ssl_verify(server_uri: Optional[str], *, enabled: bool) -> Union[bool, str]:
+def build_ssl_verify(
+    server_uri: Optional[str], *, enabled: bool, strict_x509: bool = True
+) -> Union[bool, str]:
     """Build the requests ``verify`` value for an operation against a server.
 
     No profile is consulted; callers that follow profile policy should use
@@ -687,16 +692,26 @@ def build_ssl_verify(server_uri: Optional[str], *, enabled: bool) -> Union[bool,
     Args:
         server_uri: Server the operation connects to; selects managed trust.
         enabled: Whether the operation verifies TLS certificates.
+        strict_x509: Whether CA bundle verification applies OpenSSL's strict
+            X.509 checks. OS trust store verification is unaffected.
 
     Returns:
         ``False`` when ``enabled`` is false or ``SLCLI_SSL_VERIFY`` disables
         verification; otherwise a managed PEM path for an accepted certificate,
         a configured CA bundle path, or ``True`` for OS/certifi verification.
+        Bundle paths are ``NonStrictX509Bundle`` values when ``strict_x509`` is false.
     """
     env = os.environ.get("SLCLI_SSL_VERIFY")
     if not enabled or (env is not None and env.lower() in ("0", "false", "no")):
         return False
 
+    ssl_verify = _build_verified_ssl_verify(server_uri)
+    if isinstance(ssl_verify, str) and not strict_x509:
+        return ssl_trust.NonStrictX509Bundle(ssl_verify)
+    return ssl_verify
+
+
+def _build_verified_ssl_verify(server_uri: Optional[str]) -> Union[bool, str]:
     if server_uri:
         try:
             from .ssl_trust import get_managed_trust_path
@@ -721,8 +736,9 @@ def build_ssl_verify(server_uri: Optional[str], *, enabled: bool) -> Union[bool,
 def profile_ssl_verify(server_uri: Optional[str], profile: Profile) -> Union[bool, str]:
     """Return the requests ``verify`` value for a server under a profile's TLS policy.
 
-    The profile's ``ssl-verify: false`` applies only to its own server and Web UI
-    hosts, so it never weakens connections to other servers.
+    The profile's ``ssl-verify: false`` and ``x509-strict: false`` settings apply
+    only to its own server and Web UI hosts, so they never weaken connections to
+    other servers.
 
     Args:
         server_uri: Server the operation connects to.
@@ -731,8 +747,12 @@ def profile_ssl_verify(server_uri: Optional[str], profile: Profile) -> Union[boo
     Returns:
         The requests ``verify`` value from ``build_ssl_verify``.
     """
-    enabled = not _profile_disables_ssl_verify(profile, server_uri)
-    return build_ssl_verify(server_uri, enabled=enabled)
+    is_profile_host = _is_profile_host(profile, server_uri)
+    return build_ssl_verify(
+        server_uri,
+        enabled=profile.ssl_verify or not is_profile_host,
+        strict_x509=profile.x509_strict or not is_profile_host,
+    )
 
 
 def active_profile_ssl_verify(server_uri: str) -> Union[bool, str]:
