@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.22.2 (2026-12-17)
+
+### Bug Fixes
+
+- Lock file maintenance. (deps-renovate-lock-file-maintenance)
+
+
 ## v3.22.1 (2026-12-17)
 
 ### Documentation
