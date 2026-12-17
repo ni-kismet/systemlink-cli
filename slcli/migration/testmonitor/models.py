@@ -17,6 +17,8 @@ class DiscoveredResult(_Persisted):
     id: str
     product_id: Optional[str]
     workspace: str
+    program_name: Optional[str] = None
+    part_number: Optional[str] = None
     status: str
     updated_at: AwareDatetime
     started_at: AwareDatetime
@@ -27,6 +29,7 @@ class DiscoveredProduct(_Persisted):
 
     id: str
     workspace: str
+    part_number: Optional[str] = None
 
 
 class WorkspaceFailure(_Persisted):
