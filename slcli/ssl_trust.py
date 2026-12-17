@@ -75,6 +75,69 @@ STRICT_X509_HELP = (
 )
 
 
+_STRICT_X509_ERROR_MARKERS = ("keyCertSign",)
+
+
+def is_strict_x509_error(error: BaseException) -> bool:
+    """Return whether a TLS failure comes from a strict X.509 check.
+
+    Python 3.13+ strict verification rejects CA certificates that other verifiers
+    accept, such as roots with a path length but no Key Usage extension.
+    """
+    message = str(error)
+    return any(marker in message for marker in _STRICT_X509_ERROR_MARKERS)
+
+
+def strict_x509_hint(profile_name: Optional[str]) -> str:
+    """Explain a strict X.509 failure and how to allow it for a profile."""
+    profile_option = f" -p {profile_name}" if profile_name else ""
+    return (
+        "This server's certificate uses a format that Python 3.13+ rejects by default "
+        "(common with SystemLink Server generated certificates). To allow it for this "
+        f"profile's servers, run: slcli login{profile_option} --no-strict-x509"
+    )
+
+
+def requires_relaxed_x509(api_url: str, cafile: str, timeout: float = 5) -> bool:
+    """Check whether a server verifies only after clearing strict X.509 checks.
+
+    Performs TLS handshakes only; no HTTP request or credential is sent. Trust,
+    hostname, and validity checks apply to both handshakes.
+
+    Args:
+        api_url: HTTPS server URL.
+        cafile: Trusted certificate bundle used for verification.
+        timeout: Socket timeout in seconds.
+
+    Returns:
+        True when strict verification fails with a strict X.509 error and the
+        relaxed handshake succeeds.
+    """
+    parsed = urlparse(get_ssl_server_origin(api_url))
+    assert parsed.hostname is not None
+    hostname = parsed.hostname.strip("[]")
+
+    def handshake(bundle: str) -> None:
+        context = create_explicit_tls_context(bundle)
+        with socket.create_connection((hostname, parsed.port or 443), timeout=timeout) as tcp:
+            with context.wrap_socket(tcp, server_hostname=hostname):
+                pass
+
+    try:
+        handshake(str(cafile))
+        return False
+    except ssl.SSLError as error:
+        if not is_strict_x509_error(error):
+            return False
+    except OSError:
+        return False
+    try:
+        handshake(NonStrictX509Bundle(cafile))
+    except (OSError, ssl.SSLError):
+        return False
+    return True
+
+
 class NonStrictX509Bundle(str):
     """CA bundle path verified without OpenSSL's strict X.509 checks.
 
@@ -99,7 +162,10 @@ __all__ = [
     "inspect_server_certificate",
     "load_ca_certificate",
     "inject_os_trust",
+    "is_strict_x509_error",
     "remove_managed_trust",
+    "requires_relaxed_x509",
+    "strict_x509_hint",
     "save_managed_certificate",
     "use_standard_ssl_context",
 ]

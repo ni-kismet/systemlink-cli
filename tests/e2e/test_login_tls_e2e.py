@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
-from typing import Iterator, NamedTuple
+from typing import Iterator, NamedTuple, Optional
 
 import pytest
 from cryptography import x509
@@ -169,12 +169,15 @@ def _cli_environment(config_file: Path) -> dict[str, str]:
     return env
 
 
-def _run_cli(env: dict[str, str], *args: str) -> subprocess.CompletedProcess[str]:
-    """Run the CLI in a subprocess without interactive input."""
+def _run_cli(
+    env: dict[str, str], *args: str, input: Optional[str] = None
+) -> subprocess.CompletedProcess[str]:
+    """Run the CLI in a subprocess, optionally answering prompts."""
     return subprocess.run(
         [sys.executable, "-m", "slcli", *args],
         env=env,
-        stdin=subprocess.DEVNULL,
+        input=input,
+        stdin=None if input is not None else subprocess.DEVNULL,
         capture_output=True,
         encoding="utf-8",
         timeout=60,
@@ -291,3 +294,38 @@ def test_login_no_strict_x509_accepts_sls_generated_ca(
     assert info.returncode == 0, info.stdout + info.stderr
     status = json.loads(info.stdout)
     assert (status["server_reachable"], status.get("certificate_error")) == (True, None)
+
+
+@pytest.mark.e2e
+@pytest.mark.e2e_no_server
+@pytest.mark.skipif(sys.version_info < (3, 13), reason="strict X.509 is a Python 3.13+ default")
+def test_strict_x509_failures_guide_users_to_the_setting(
+    sls_generated_ca_server: _TlsServer, tmp_path: Path
+) -> None:
+    """Login offers the relaxation; strict profiles explain the fix on commands and info."""
+    server = sls_generated_ca_server
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    config_file = config_dir / "config.json"
+    env = _cli_environment(config_file)
+    login = ["login", "--profile", "sls", "--url", server.url, "--web-url", server.url]
+    login += ["--api-key", "a" * 42, "--workspace", "", "--credential-store", "file"]
+
+    declined = _run_cli(env, *login, input="y\nn\n")
+    assert declined.returncode == ExitCodes.NETWORK_ERROR, declined.stdout + declined.stderr
+    assert "--no-strict-x509" in declined.stdout + declined.stderr
+    assert not config_file.exists()
+
+    accepted = _run_cli(env, *login, input="y\ny\n")
+    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+    config = json.loads(config_file.read_text(encoding="utf-8"))
+    assert config["profiles"]["sls"]["x509-strict"] is False
+
+    config["profiles"]["sls"].pop("x509-strict")
+    config_file.write_text(json.dumps(config), encoding="utf-8")
+    hint = "slcli login -p sls --no-strict-x509"
+    command = _run_cli(env, "workspace", "list", "--format", "json")
+    assert command.returncode == ExitCodes.NETWORK_ERROR, command.stdout + command.stderr
+    assert hint in command.stderr
+    info = _run_cli(env, "info")
+    assert "Server unreachable" in info.stdout and hint in info.stderr, info.stdout + info.stderr

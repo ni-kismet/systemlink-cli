@@ -1577,6 +1577,7 @@ class TestTrustedCertificates:
             "slcli.config_click.save_managed_certificate", lambda _cert: Path("managed.pem")
         )
         monkeypatch.setattr("slcli.config_click.check_web_server_auth", mock_check)
+        monkeypatch.setattr("slcli.config_click.requires_relaxed_x509", lambda *_args: False)
 
         result = _trust_certificate_if_requested(
             "https://web.example.com",
@@ -1590,7 +1591,7 @@ class TestTrustedCertificates:
             auth_scheme="bearer",
         )
 
-        assert result == retry_status
+        assert result == (retry_status, True)
         mock_check.assert_called_once_with(
             "https://web.example.com",
             "access-token",
@@ -2266,9 +2267,9 @@ class TestPkceProfileVerification:
 
         monkeypatch.setattr("slcli.config_click.check_web_server_auth", mock_web_probe)
 
-        def trust_certificate(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        def trust_certificate(*args: Any, **kwargs: Any) -> tuple[dict[str, Any], bool]:
             events.append("trust")
-            return mock_web_probe(args[0], "trusted", ssl_verify="trusted.pem")
+            return mock_web_probe(args[0], "trusted", ssl_verify="trusted.pem"), True
 
         def perform_login(*args: Any, **kwargs: Any) -> PkceLoginResult:
             events.append("login")

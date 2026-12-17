@@ -585,3 +585,27 @@ def test_build_ssl_verify_ignores_profiles(monkeypatch: Any, tmp_path: Path) -> 
     assert build_ssl_verify("https://new", enabled=True) == str(managed)
     monkeypatch.setenv("SLCLI_SSL_VERIFY", "false")
     assert build_ssl_verify("https://new", enabled=True) is False
+
+
+@pytest.mark.parametrize(
+    ("message", "hinted"),
+    [
+        ("certificate verify failed: Path length given without key usage keyCertSign", True),
+        ("certificate verify failed: unable to get local issuer certificate", False),
+    ],
+)
+def test_handle_api_error_explains_strict_x509_failures(
+    message: str, hinted: bool, monkeypatch: Any, capsys: Any
+) -> None:
+    """Strict X.509 TLS failures name the profile setting that resolves them."""
+    import requests
+
+    from slcli.utils import ExitCodes, handle_api_error
+
+    monkeypatch.setattr("slcli.profiles.get_active_profile_name", lambda: "sls")
+
+    with pytest.raises(SystemExit) as exit_info:
+        handle_api_error(requests.exceptions.SSLError(message))
+
+    assert exit_info.value.code == ExitCodes.NETWORK_ERROR
+    assert ("slcli login -p sls --no-strict-x509" in capsys.readouterr().err) is hinted

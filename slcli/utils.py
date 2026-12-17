@@ -170,6 +170,10 @@ def handle_api_error(exc: Exception) -> None:
     else:
         label, code = "Error", ExitCodes.GENERAL_ERROR
     click.echo(f"✗ {label}: {display_msg}", err=True)
+    if isinstance(exc, requests.exceptions.SSLError) and ssl_trust.is_strict_x509_error(exc):
+        from .profiles import get_active_profile_name
+
+        click.echo(ssl_trust.strict_x509_hint(get_active_profile_name()), err=True)
     sys.exit(code)
 
 

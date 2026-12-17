@@ -36,6 +36,7 @@ from .ssl_trust import (
     inspect_server_certificate,
     load_ca_certificate,
     remove_managed_trust,
+    requires_relaxed_x509,
     save_managed_certificate,
 )
 from .table_utils import output_formatted_list
@@ -162,8 +163,12 @@ def _trust_certificate_if_requested(
     trust_fingerprint: Optional[str],
     auth_scheme: str = "api-key",
     x509_strict: bool = True,
-) -> dict[str, Any]:
-    """Prompt for or apply certificate trust after a verification failure."""
+) -> tuple[dict[str, Any], bool]:
+    """Prompt for or apply certificate trust after a verification failure.
+
+    Returns:
+        The verified service status and the strict X.509 setting to save.
+    """
     certificate_details = status.get("certificate")
     if not isinstance(certificate_details, dict):
         _exit_with_validation_error(
@@ -201,6 +206,32 @@ def _trust_certificate_if_requested(
 
     try:
         trusted_path = save_managed_certificate(certificate)
+    except OSError as exc:
+        _exit_with_validation_error(
+            f"Could not save the trusted certificate: {exc}. Profile was not saved.",
+            ExitCodes.GENERAL_ERROR,
+        )
+
+    # Diagnose strict X.509 failures with credential-free handshakes before retrying.
+    if x509_strict and requires_relaxed_x509(url, str(trusted_path)):
+        click.echo(
+            "\n⚠️  The trusted certificate fails Python's strict X.509 checks "
+            "(common with SystemLink Server generated certificates).\n"
+            "   Disabling only those checks keeps certificate trust, hostname, and "
+            "validity verification for this profile's servers.",
+            err=True,
+        )
+        if trust_fingerprint or not click.confirm(
+            "Disable strict X.509 checks for this profile?", default=False
+        ):
+            remove_managed_trust(url)
+            _exit_with_validation_error(
+                "Profile was not saved. Retry with --no-strict-x509 to allow this certificate.",
+                ExitCodes.NETWORK_ERROR,
+            )
+        x509_strict = False
+
+    try:
         # Retry against exactly the certificate the user just approved.
         trusted_ssl_verify = (
             str(trusted_path) if x509_strict else NonStrictX509Bundle(str(trusted_path))
@@ -214,27 +245,24 @@ def _trust_certificate_if_requested(
                 url, credential, auth_scheme=auth_scheme, ssl_verify=trusted_ssl_verify
             )
     except (OSError, ValueError) as exc:
+        remove_managed_trust(url)
         _exit_with_validation_error(
-            f"Could not save the trusted certificate: {exc}. Profile was not saved.",
+            f"Could not verify the trusted certificate: {exc}. Profile was not saved.",
             ExitCodes.GENERAL_ERROR,
         )
 
     if not retry_status.get("server_reachable") or retry_status.get("certificate_error"):
         remove_managed_trust(url)
-        strict_hint = (
-            " If the certificate fails Python's strict X.509 checks, for example a "
-            "SystemLink Server generated CA, retry with --no-strict-x509."
-            if x509_strict
-            else ""
-        )
         _exit_with_validation_error(
             "The server could not be verified after trusting its certificate. "
-            f"Profile was not saved.{strict_hint}",
+            "Profile was not saved.",
             ExitCodes.NETWORK_ERROR,
         )
 
     click.echo("  Certificate: ✓ Trusted for this server")
-    return retry_status
+    if not x509_strict:
+        click.echo("  Strict X.509 checks: disabled for this profile's servers")
+    return retry_status, x509_strict
 
 
 def _add_profile_impl(
@@ -324,7 +352,7 @@ def _add_profile_impl(
         if certificate_status.get("certificate_error") and not certificate_status.get(
             "server_reachable"
         ):
-            _trust_certificate_if_requested(
+            _, x509_strict = _trust_certificate_if_requested(
                 web_url,
                 "",
                 certificate_status,
@@ -386,7 +414,7 @@ def _add_profile_impl(
 
     if status.get("certificate_error") and not status.get("server_reachable"):
         validation_url = web_url if auth_mode == "pkce" else url
-        status = _trust_certificate_if_requested(
+        status, x509_strict = _trust_certificate_if_requested(
             validation_url,
             api_key,
             status,
