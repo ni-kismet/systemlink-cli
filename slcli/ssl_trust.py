@@ -119,6 +119,7 @@ def requires_relaxed_x509(api_url: str, cafile: str, timeout: float = 5) -> bool
 
     def handshake(bundle: str) -> None:
         context = create_explicit_tls_context(bundle)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         with socket.create_connection((hostname, parsed.port or 443), timeout=timeout) as tcp:
             with context.wrap_socket(tcp, server_hostname=hostname):
                 pass
