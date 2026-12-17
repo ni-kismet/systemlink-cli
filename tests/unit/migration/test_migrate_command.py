@@ -115,6 +115,7 @@ def _stub_asset_and_feed_discovery(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         discovery_flow, "plan_feeds_task", submitted_task(lambda *_args: FeedDiscovery())
     )
+    monkeypatch.setattr(discovery_flow, "reconcile_feeds_task", lambda *_args: FeedDiscovery())
 
 
 @dataclass
@@ -355,6 +356,10 @@ def test_discovery_checks_permissions_after_workspaces_before_resources(
         events.append("test monitor")
         return TestMonitorDiscovery()
 
+    def reconcile_feeds(*args: object) -> FeedDiscovery:
+        events.append("reconcile feeds")
+        return FeedDiscovery()
+
     monkeypatch.setattr(discovery_flow, "discover_workspaces_task", discover_workspaces_first)
     monkeypatch.setattr(
         discovery_flow,
@@ -382,11 +387,13 @@ def test_discovery_checks_permissions_after_workspaces_before_resources(
         submitted_task(lambda *_args: TestMonitorDiscovery()),
     )
     _stub_asset_and_feed_discovery(monkeypatch)
+    monkeypatch.setattr(discovery_flow, "reconcile_feeds_task", reconcile_feeds)
 
     discovery_flow.discover_flow.fn("migration", "source", "destination", {"Lab": "Lab"})
 
     assert events[:2] == ["workspaces", "permissions"]
-    assert set(events[2:]) == {"files", "test monitor"}
+    assert set(events[2:-1]) == {"files", "test monitor"}
+    assert events[-1] == "reconcile feeds"
 
 
 @pytest.mark.parametrize("stage", ["discovery", "plan", "user"])

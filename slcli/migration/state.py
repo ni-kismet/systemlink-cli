@@ -37,7 +37,7 @@ class MigrationDiscovery(VersionedModel):
     files: FileDiscovery
     test_monitor: TestMonitorDiscovery
     feeds: FeedDiscovery
-    """The planned feed discovery result."""
+    """The planned and destination-reconciled feed discovery result."""
     assets: AssetDiscovery
 
 

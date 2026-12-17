@@ -31,6 +31,7 @@ _DISCOVERY_WORKSPACE_SCOPED_REQUIREMENTS: List[PermissionActionAndResource] = [
     ("workspace:Read", "*"),
     ("file:Query", "*"),
     ("testmonitor:Query", "Result"),
+    ("feed:Read", "*"),
 ]
 
 _MIGRATION_GLOBAL_SOURCE_REQUIREMENTS: List[ConditionalSourceRequirement] = [

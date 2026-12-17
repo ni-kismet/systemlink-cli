@@ -20,6 +20,7 @@ from slcli.migration.auth.models import MigrationPermissionReport
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.feeds.discovery_task import discover_feeds_task
 from slcli.migration.feeds.models import FeedDiscovery
+from slcli.migration.feeds.reconciliation_task import reconcile_feeds_task
 from slcli.migration.files.client import FileContent, SourceFile
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
@@ -158,6 +159,7 @@ def fake_source(monkeypatch: pytest.MonkeyPatch) -> FakeSource:
         return FeedDiscovery()
 
     monkeypatch.setattr(discover_feeds_task, "fn", feeds_discovery)
+    monkeypatch.setattr(reconcile_feeds_task, "fn", lambda *args: args[-1])
 
     return fake
 
@@ -177,7 +179,7 @@ def test_discovery_persists_typed_task_result(
     assert fake_source.calls == [
         {"migration_id": run.migration_id, "profile": "source", "workspaces": ["Lab"]}
     ]
-    assert len(list(run.results_path.iterdir())) == 11
+    assert len(list(run.results_path.iterdir())) == 12
     assert not run.server_home.exists()
 
 

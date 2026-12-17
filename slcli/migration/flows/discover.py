@@ -14,6 +14,7 @@ from slcli.migration.auth.requirements import check_permissions_needed_for_disco
 from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.feeds.discovery_task import discover_feeds_task
 from slcli.migration.feeds.planning_task import plan_feeds_task
+from slcli.migration.feeds.reconciliation_task import reconcile_feeds_task
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.files.planning_task import plan_files_task
 from slcli.migration.interrupt import raise_if_interrupted, wait_for_task
@@ -46,14 +47,14 @@ def discover_flow(
 
     Planning reads the destination without changing it. Files and Test Monitor
     resources are reconciled with earlier migrations from the same source. Feeds
-    are planned against destination constraints from the persisted discovery
-    result, without contacting the destination.
+    are planned against destination constraints, then reconciled against
+    destination feed configuration and package metadata.
 
     Args:
         migration_id: Migration that scopes task cache keys.
         source_profile: Name of the source profile.
         destination_profile: Name of the destination profile, used to reconcile resources,
-            plan unused file IDs, and plan asset dependencies.
+            plan unused file IDs, plan asset dependencies, and reconcile feeds.
         workspace_mappings: Source to destination names of the workspaces to discover; all
             workspaces, by name, when None.
 
@@ -125,11 +126,17 @@ def discover_flow(
     test_monitor = _join(test_monitor_future)
     planned_feeds = _join(planned_feeds_future)
     raise_if_interrupted()
+    reconciled_feeds = reconcile_feeds_task(
+        migration_id,
+        destination_profile,
+        planned_feeds,
+    )
+    raise_if_interrupted()
     return MigrationDiscovery(
         workspaces=workspaces,
         files=files,
         test_monitor=test_monitor,
-        feeds=planned_feeds,
+        feeds=reconciled_feeds,
         assets=assets,
     )
 

@@ -7,12 +7,13 @@ from typing import Any, Dict, Generator, List, Optional
 
 import pytest
 from prefect import task
+from prefect.cache_policies import NO_CACHE
 from prefect.settings import temporary_settings
 from prefect.testing.utilities import prefect_test_harness
 
 from slcli.migration import orchestration
 from slcli.migration.assets.models import AssetDiscovery
-from slcli.migration.feeds.models import DiscoveredFeed, FeedDiscovery
+from slcli.migration.feeds.models import DiscoveredFeed, FeedDiscovery, FeedReconciliation
 from slcli.migration.feeds.planning import plan_feeds
 from slcli.migration.files.models import FileDiscovery
 from slcli.migration.flows import discover
@@ -40,6 +41,22 @@ DISCOVERED = FeedDiscovery(
     )
 )
 PLANNED = plan_feeds(DISCOVERED)
+RECONCILED = PLANNED.model_copy(
+    update={
+        "feeds": tuple(
+            feed.model_copy(
+                update={
+                    "reconciliation": FeedReconciliation(action="create"),
+                }
+            )
+            for feed in PLANNED.feeds
+        )
+    }
+)
+
+
+# Mocked tasks skip cache lookups, which race concurrent result writes on Windows.
+uncached_task = task(cache_policy=NO_CACHE)
 
 
 def _mock_functions(monkeypatch: pytest.MonkeyPatch, target: object, **attributes: Any) -> None:
@@ -68,54 +85,59 @@ def test_discover_flow_submits_discovery_tasks_concurrently(
         with calls_lock:
             calls.append(call)
 
-    @task
+    @uncached_task
     def discover_files(*args: Any) -> FileDiscovery:
         await_discovery_peers()
         record_call(("files", *args))
         return FileDiscovery()
 
-    @task
+    @uncached_task
     def plan_files(*args: Any) -> FileDiscovery:
         record_call(("plan-files", *args))
         return FileDiscovery()
 
-    @task
+    @uncached_task
     def discover_test_monitor(*args: Any) -> TestMonitorDiscovery:
         await_discovery_peers()
         record_call(("test-monitor", *args))
         return TestMonitorDiscovery()
 
-    @task
+    @uncached_task
     def plan_test_monitor(*args: Any) -> TestMonitorDiscovery:
         record_call(("plan-test-monitor", *args))
         return TestMonitorDiscovery()
 
-    @task
+    @uncached_task
     def find_destination_workspaces(*args: Any) -> Dict[str, str]:
         record_call(("destination-workspaces", *args))
         return {}
 
-    @task
+    @uncached_task
     def discover_assets(*args: Any) -> AssetDiscovery:
         await_discovery_peers()
         record_call(("assets", *args))
         return AssetDiscovery()
 
-    @task
+    @uncached_task
     def discover_feeds(*args: Any) -> FeedDiscovery:
         await_discovery_peers()
         record_call(("feeds", *args))
         return DISCOVERED
 
-    @task
+    @uncached_task
     def plan_assets(*args: Any) -> AssetDiscovery:
         record_call(("plan-assets", *args))
         return AssetDiscovery()
 
-    @task
+    @uncached_task
     def plan_feeds(*args: Any) -> FeedDiscovery:
         record_call(("plan-feeds", *args))
         return PLANNED
+
+    @uncached_task
+    def reconcile_feeds(*args: Any) -> FeedDiscovery:
+        record_call(("reconcile-feeds", *args))
+        return RECONCILED
 
     _mock_functions(
         monkeypatch,
@@ -131,6 +153,7 @@ def test_discover_flow_submits_discovery_tasks_concurrently(
         discover_feeds_task=discover_feeds,
         plan_assets_task=plan_assets,
         plan_feeds_task=plan_feeds,
+        reconcile_feeds_task=reconcile_feeds,
     )
 
     with (
@@ -139,7 +162,7 @@ def test_discover_flow_submits_discovery_tasks_concurrently(
     ):
         result = discover.discover_flow("m", "source", "destination", {"Lab": "Dest"})
 
-    assert result.feeds == PLANNED
+    assert result.feeds == RECONCILED
     assert result.files == FileDiscovery()
     assert result.test_monitor == TestMonitorDiscovery()
     assert {call[0] for call in calls} == {
@@ -152,6 +175,7 @@ def test_discover_flow_submits_discovery_tasks_concurrently(
         "destination-workspaces",
         "plan-assets",
         "plan-feeds",
+        "reconcile-feeds",
     }
     calls_by_name = {call[0]: call[1:] for call in calls}
     assert calls_by_name["files"] == ("m", "source", WORKSPACES)
@@ -173,6 +197,7 @@ def test_discover_flow_submits_discovery_tasks_concurrently(
     assert calls_by_name["assets"] == ("m", "source", WORKSPACES)
     assert calls_by_name["feeds"] == ("m", "source", WORKSPACES, {"Lab": "Dest"})
     assert calls_by_name["plan-feeds"] == ("m", DISCOVERED)
+    assert calls_by_name["reconcile-feeds"] == ("m", "destination", PLANNED)
     assert calls_by_name["plan-assets"][:4] == (
         "m",
         "source",
