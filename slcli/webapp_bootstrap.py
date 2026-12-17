@@ -59,7 +59,7 @@ _WEBAPP_VERSION_MANIFEST: Dict[str, Dict[str, str]] = {
         # renovate: datasource=npm depName=@angular/cli
         "angularCli": "^21.2.33",
         # renovate: datasource=npm depName=typescript
-        "typescript": "~5.9.3",
+        "typescript": "~7.0.0",
         # renovate: datasource=npm depName=zone.js
         "zoneJs": "~0.16.4",
         # renovate: datasource=npm depName=rxjs
