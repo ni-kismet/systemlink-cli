@@ -13,13 +13,15 @@ from slcli.migration.assets.models import AssetMigration
 from slcli.migration.auth.report import report_missing_permissions_and_prompt_to_continue
 from slcli.migration.auth.requirements import check_permissions_needed_for_user_migration
 from slcli.migration.connection import resolve_migration_connection
+from slcli.migration.feeds.apply_task import migrate_feeds_task
+from slcli.migration.feeds.models import FeedMigration
 from slcli.migration.files.models import FileTransfer
 from slcli.migration.files.transfer_task import transfer_files_task
 from slcli.migration.flows.service import migration_task_runner
 from slcli.migration.interrupt import raise_if_interrupted, wait_for_task
 from slcli.migration.schema import VersionedModel
 from slcli.migration.state import MigrationDiscovery
-from slcli.migration.summary import MAX_LISTED_ITEMS
+from slcli.migration.summary import MAX_LISTED_ITEMS, format_feed_migration_summary
 from slcli.migration.testmonitor.migration_task import migrate_test_monitor_task
 from slcli.migration.testmonitor.models import TestMonitorMigration
 from slcli.migration.users.migration_task import migrate_users_task
@@ -42,6 +44,7 @@ class MigrationOutcome(VersionedModel):
     test_monitor: TestMonitorMigration
     files: FileTransfer
     assets: AssetMigration = Field(default_factory=AssetMigration)
+    feeds: FeedMigration = Field(default_factory=FeedMigration)
 
 
 def format_file_transfer_summary(transfer: FileTransfer) -> str:
@@ -125,7 +128,15 @@ def migrate_flow(
         discovery.assets,
         asset_batch_size,
     )
+    feeds_future = migrate_feeds_task.submit(
+        migration_id, source_profile, destination_profile, discovery.feeds, mapping
+    )
     join("User", users_future)
+    # Join feeds before services whose failure would raise and suppress the feed summary.
+    feeds = join("Feed", feeds_future)
+    feeds_summary = format_feed_migration_summary(feeds, migration_id)
+    _logger.info(feeds_summary)
+    click.echo(feeds_summary)
     test_monitor_result = join("Test Monitor", test_monitor_future)
     files = join("File", files_future)
     assets = join("Asset", assets_future)
@@ -140,6 +151,7 @@ def migrate_flow(
         test_monitor=test_monitor_result,
         files=files,
         assets=assets,
+        feeds=feeds,
     )
 
 

@@ -5,9 +5,9 @@ from contextlib import AbstractContextManager
 from typing import Any, List, Mapping, Protocol, Sequence
 
 from slcli.migration.annotations import MIGRATION_ID, SOURCE_HOSTNAME, SOURCE_ID
-from slcli.migration.files.client import FileContent
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
 from slcli.migration.flows.batching import partition_by_weight
+from slcli.migration.streaming import FileContent
 from slcli.migration.workspaces import WorkspaceMapping
 
 _logger = logging.getLogger(__name__)

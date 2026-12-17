@@ -18,7 +18,7 @@ from slcli.migration.auth.requirements import (
     check_permissions_needed_for_resource_migration,
 )
 from slcli.migration.connection import MigrationConnection
-from slcli.migration.feeds.models import FeedDiscovery
+from slcli.migration.feeds.models import DiscoveredFeed, FeedDiscovery, FeedReconciliation
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery
 from slcli.migration.state import MigrationDiscovery
 from slcli.migration.testmonitor.models import (
@@ -1030,3 +1030,57 @@ def test_destination_workspace_permissions_match_scopes_and_resources(
     report = check_permissions_needed_for_resource_migration(source, destination, discovery, None)
 
     assert {(item.action, item.resource) for item in report.missing} == expected_missing
+
+
+def test_feed_permissions_follow_planned_feed_actions(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Feeds to create need feed:Create; feeds to reuse need only read and update."""
+    _setup_session_mock(monkeypatch)
+    source = MigrationConnection("source", "https://source", {})
+    destination = MigrationConnection("destination", "https://destination", {})
+
+    def feed(feed_id: str, workspace: str, action: str) -> DiscoveredFeed:
+        return DiscoveredFeed(
+            id=feed_id,
+            name=feed_id,
+            platform="windows",
+            source_workspace=workspace,
+            decision="include",
+            reconciliation=FeedReconciliation(action=action),  # type: ignore[arg-type]
+        )
+
+    discovery = MigrationDiscovery(
+        workspaces=DiscoveredWorkspaces(
+            source={
+                "Create": Workspace(id="create-id", name="Create"),
+                "Reuse": Workspace(id="reuse-id", name="Reuse"),
+                "Skip": Workspace(id="skip-id", name="Skip"),
+            },
+            selected=("Create", "Reuse", "Skip"),
+        ),
+        files=FileDiscovery(),
+        test_monitor=TestMonitorDiscovery(),
+        feeds=FeedDiscovery(
+            feeds=(
+                feed("a", "Create", "create"),
+                feed("b", "Reuse", "reuse"),
+                feed("c", "Skip", "accept_existing"),
+            )
+        ),
+        assets=AssetDiscovery(),
+    )
+
+    requirements = _source_requirements_for_resource_migration(
+        source, discovery
+    ) + _destination_requirements_for_resource_migration(destination, discovery, None)
+
+    assert sorted(
+        (item.profile, item.action, item.workspace)
+        for item in requirements
+        if item.action.startswith("feed:")
+    ) == [
+        ("destination", "feed:Create", "*"),
+        ("destination", "feed:Read", "*"),
+        ("destination", "feed:Update", "*"),
+        ("source", "feed:Read", "Create"),
+        ("source", "feed:Read", "Reuse"),
+    ]

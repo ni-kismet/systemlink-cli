@@ -21,6 +21,7 @@ from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.flows.discover import discover_flow
 from slcli.migration.flows.migrate import MigrationOutcome, migrate_flow
 from slcli.migration.interrupt import raise_if_interrupted
+from slcli.migration.limits import ensure_migration_limits
 from slcli.migration.prefect_server import ManagedPrefectServer
 from slcli.migration.state import MigrationDiscovery, MigrationPlan, MigrationRun
 from slcli.migration.summary import format_feed_summary
@@ -87,6 +88,7 @@ def run_discovery(
         api_url: Prefect API URL from :func:`prefect_server`.
     """
     with _run_settings(run, api_url):
+        ensure_migration_limits()
         return discover_flow(
             run.migration_id, source_profile, destination_profile, workspace_mappings
         )
@@ -124,6 +126,7 @@ def _execute_plan(run: MigrationRun, api_url: str, plan: MigrationPlan) -> Migra
         inputs.source_profile, inputs.destination_profile, plan.discovery, inputs.workspace_mappings
     )
     with _run_settings(run, api_url):
+        ensure_migration_limits()
         try:
             return migrate_flow(
                 run.migration_id,

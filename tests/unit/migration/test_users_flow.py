@@ -10,7 +10,7 @@ import pytest
 from slcli.migration.assets.models import AssetDiscovery, AssetMigration
 from slcli.migration.auth.report import MigrationPermissionReport, PermissionRequirement
 from slcli.migration.connection import MigrationConnection
-from slcli.migration.feeds.models import FeedDiscovery
+from slcli.migration.feeds.models import FeedDiscovery, FeedMigration
 from slcli.migration.files.models import FileDiscovery, FileTransfer
 from slcli.migration.flows.migrate import migrate_flow as migration_flow
 from slcli.migration.state import MigrationDiscovery
@@ -80,6 +80,14 @@ def test_flow_reviews_users_after_workspace_synchronization(
             events.append("assets")
             return asset_future
 
+    class _FeedTask:
+        def submit(self, *_args: object) -> MagicMock:
+            events.append("feeds")
+            return feed_future
+
+    feed_future = MagicMock()
+    feed_future.result.return_value = FeedMigration()
+
     asset_future = MagicMock()
     asset_future.result.return_value = AssetMigration()
     monkeypatch.setattr("slcli.migration.flows.migrate.synchronize_workspaces_task", synchronize)
@@ -91,14 +99,23 @@ def test_flow_reviews_users_after_workspace_synchronization(
         _TestMonitorTask(),
     )
     monkeypatch.setattr("slcli.migration.flows.migrate.migrate_assets_task", _AssetTask())
+    monkeypatch.setattr("slcli.migration.flows.migrate.migrate_feeds_task", _FeedTask())
 
     outcome = migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery, 10)
 
-    assert events == ["workspaces", "review", "users", "files", "test monitor", "assets"]
+    assert events == [
+        "workspaces",
+        "review",
+        "users",
+        "files",
+        "test monitor",
+        "assets",
+        "feeds",
+    ]
     users_future.result.assert_called_once()
     assert outcome.test_monitor == migration
     captured = capsys.readouterr()
-    assert captured.out.startswith("Migrating resources...\nFile transfer:\n")
+    assert captured.out.startswith("Migrating resources...\nFeed migration:\n")
     assert captured.err == ""
 
 
@@ -306,6 +323,11 @@ def test_flow_reports_first_failure_without_joining_later_migrations(
         "slcli.migration.flows.migrate.migrate_assets_task",
         SimpleNamespace(submit=lambda *_: MagicMock()),
     )
+    feeds = MagicMock()
+    monkeypatch.setattr(
+        "slcli.migration.flows.migrate.migrate_feeds_task",
+        SimpleNamespace(submit=lambda *_: feeds),
+    )
     discovery = MigrationDiscovery(
         workspaces=DiscoveredWorkspaces(),
         files=FileDiscovery(),
@@ -319,6 +341,7 @@ def test_flow_reports_first_failure_without_joining_later_migrations(
 
     files.result.assert_not_called()
     test_monitor.result.assert_not_called()
+    feeds.result.assert_not_called()
     assert caplog.messages == ["User migration failed: users failed"]
 
 

@@ -13,6 +13,7 @@ from urllib3.connectionpool import ConnectionPool
 from urllib3.response import BaseHTTPResponse
 from urllib3.util.retry import Retry
 
+from slcli.migration.limits import FEED_REQUEST_RATE_LIMIT, FEED_SERVICE_PATH, LimitedAdapter
 from slcli.profiles import Profile, ProfileConfig
 from slcli.ssl_trust import use_standard_ssl_context
 from slcli.utils import get_auth_headers, profile_ssl_verify, resolve_profile_auth
@@ -138,6 +139,11 @@ class MigrationConnection:
         adapter = HTTPAdapter(max_retries=retry)
         session.mount("https://", adapter)
         session.mount("http://", adapter)
+        # Every destination feed service request shares one Prefect rate limit.
+        session.mount(
+            f"{self.base_url.rstrip('/')}/{FEED_SERVICE_PATH}",
+            LimitedAdapter(FEED_REQUEST_RATE_LIMIT, max_retries=retry),
+        )
         return session
 
 

@@ -7,10 +7,23 @@ from slcli.migration.auth.eval import evaluate_missing_permissions, grants
 from slcli.migration.auth.models import PermissionRequirement
 from slcli.migration.auth.report import MigrationPermissionReport
 from slcli.migration.connection import MigrationConnection
+from slcli.migration.feeds.models import DiscoveredFeed
 from slcli.migration.state import MigrationDiscovery
 from slcli.migration.users.models import UserMigrationSelections
 from slcli.migration.workspace_client import WorkspaceClient
 from slcli.migration.workspaces import DiscoveredWorkspaces, destination_names
+
+
+def _feeds_with_action(
+    discovery: MigrationDiscovery, actions: Tuple[str, ...]
+) -> List[DiscoveredFeed]:
+    """Return included feeds whose planned action needs apply calls."""
+    return [
+        feed
+        for feed in discovery.feeds.included
+        if feed.reconciliation is not None and feed.reconciliation.action in actions
+    ]
+
 
 SourceRequirementPredicate = Callable[[Iterable[str], MigrationDiscovery], bool]
 DestinationRequirementPredicate = Callable[
@@ -61,6 +74,13 @@ _MIGRATION_WORKSPACE_SCOPED_SOURCE_REQUIREMENTS: List[ConditionalSourceRequireme
             file.workspace in to_match for file in discovery.files.files
         ),
     ),
+    (
+        [("feed:Read", "*")],
+        lambda to_match, discovery: any(
+            feed.source_workspace in to_match
+            for feed in _feeds_with_action(discovery, ("create", "reuse"))
+        ),
+    ),
 ]
 
 
@@ -91,6 +111,20 @@ _MIGRATION_WORKSPACE_SCOPED_DESTINATION_REQUIREMENTS: List[ConditionalDestinatio
         lambda to_match, discovery, name_translation: any(
             name_translation[result.workspace] in to_match
             for result in discovery.test_monitor.results
+        ),
+    ),
+    (
+        [("feed:Read", "*"), ("feed:Update", "*")],
+        lambda to_match, discovery, name_translation: any(
+            name_translation[feed.source_workspace] in to_match
+            for feed in _feeds_with_action(discovery, ("create", "reuse"))
+        ),
+    ),
+    (
+        [("feed:Create", "*")],
+        lambda to_match, discovery, name_translation: any(
+            name_translation[feed.source_workspace] in to_match
+            for feed in _feeds_with_action(discovery, ("create",))
         ),
     ),
 ]

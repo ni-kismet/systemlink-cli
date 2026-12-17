@@ -15,8 +15,9 @@ from requests.adapters import HTTPAdapter
 
 from slcli.migration.annotations import SOURCE_ID
 from slcli.migration.connection import MigrationConnection
-from slcli.migration.files.client import FileContent, FilesClient, SourceFile, _multipart_body
+from slcli.migration.files.client import FilesClient, SourceFile
 from slcli.migration.files.client import PAGE_SIZE as FILES_PAGE_SIZE
+from slcli.migration.streaming import FileContent, multipart_body
 from slcli.migration.testmonitor.client import MigratedResultQuery, TestMonitorClient
 from slcli.migration.workspace_client import PAGE_SIZE as WORKSPACE_PAGE_SIZE
 from slcli.migration.workspace_client import WorkspaceClient
@@ -490,10 +491,10 @@ def test_upload_body_sets_content_length_only_when_known() -> None:
     unsized = FileContent(chunks=iter([b"abc"]))
 
     sized_request = requests.Request(
-        "POST", "https://x", data=_multipart_body("b", {"id": NEW_ID}, "a", sized)
+        "POST", "https://x", data=multipart_body("b", {"id": NEW_ID}, "a", sized)
     ).prepare()
     unsized_request = requests.Request(
-        "POST", "https://x", data=_multipart_body("b", {"id": NEW_ID}, "a", unsized)
+        "POST", "https://x", data=multipart_body("b", {"id": NEW_ID}, "a", unsized)
     ).prepare()
 
     assert "Transfer-Encoding" not in sized_request.headers

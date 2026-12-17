@@ -352,6 +352,7 @@ def _apply(
             + len(failed_items(migration.results))
             + len(outcome.files.failures)
             + sum(len(failure.source_ids) for failure in outcome.assets.failures)
+            + outcome.feeds.failure_count
         )
         for batch in outcome.assets.batches:
             for migrated in batch.incomplete:
@@ -387,7 +388,11 @@ def _apply(
     if _all_workspaces_failed(test_monitor, files):
         raise click.ClickException("Discovery failed for every workspace.")
     if failed:
-        raise click.ClickException(f"{failed} items failed to migrate.")
+        message = f"{failed} items failed to migrate."
+        # Only feeds retry recorded failures on resume.
+        if outcome.feeds.pending_recovery:
+            message = f"{message} {resume_hint(run.migration_id, 'run')}"
+        raise click.ClickException(message)
 
 
 def _log_failure(exc: BaseException, log_path: Path) -> None:

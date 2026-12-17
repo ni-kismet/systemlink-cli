@@ -33,7 +33,7 @@ from slcli.migration.auth.requirements import (
     check_permissions_needed_for_resource_migration,
 )
 from slcli.migration.connection import MigrationConnection
-from slcli.migration.feeds.models import FeedDiscovery
+from slcli.migration.feeds.models import FeedMigration, FeedOutcome, PackageOutcome, FeedDiscovery
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
 from slcli.migration.flows import discover as discovery_flow
 from slcli.migration.flows import migrate as migration_flow
@@ -132,6 +132,7 @@ class FakeDiscovery:
     migration: TestMonitorMigration = TestMonitorMigration()
     file_transfer: FileTransfer = FileTransfer()
     assets: AssetMigration = AssetMigration()
+    feeds: FeedMigration = FeedMigration()
     inputs: List[RunInputs] = field(default_factory=list)
     destination_error: Optional[Exception] = None
     certificates: Dict[str, str] = field(default_factory=dict)
@@ -210,6 +211,7 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
             test_monitor=fake.migration,
             files=fake.file_transfer,
             assets=fake.assets,
+            feeds=fake.feeds,
         )
 
     monkeypatch.setattr(
@@ -1048,6 +1050,27 @@ def test_file_failures_exit_non_zero_after_summary(fake_discovery: FakeDiscovery
 
     assert result.exit_code == 1, result.output
     assert "1 items failed to migrate." in result.output
+
+
+def test_feed_failures_exit_non_zero_with_resume_hint(fake_discovery: FakeDiscovery) -> None:
+    """Failed packages fail the run, and feeds pending recovery suggest resuming."""
+    fake_discovery.feeds = FeedMigration(
+        feeds=(
+            FeedOutcome(
+                feed_id="feed",
+                source_workspace="Lab",
+                planned_action="create",
+                status="retryable",
+                packages=(PackageOutcome(package_id="p", file_name="p.nipkg", status="retryable"),),
+            ),
+        )
+    )
+
+    result = _migrate("run", "--source-profile", "source", "--destination-profile", "destination")
+
+    assert result.exit_code == 1, result.output
+    assert "1 items failed to migrate." in result.output
+    assert "Resume with: slcli migrate run --migration-id" in result.output
 
 
 def test_conflicts_alone_succeed(fake_discovery: FakeDiscovery) -> None:

@@ -12,12 +12,14 @@ from slcli.migration.assets.models import (
 from slcli.migration.feeds.models import (
     DiscoveredFeed,
     FeedDiscovery,
+    FeedMigration,
     FeedReconciliation,
     FeedWarning,
 )
 from slcli.migration.feeds.reconciliation import MAX_DESTINATION_FEEDS
 from slcli.migration.feeds.validation import MAX_DESCRIPTION_UTF16_UNITS
 from slcli.migration.files.models import FileDiscovery
+from slcli.migration.interrupt import resume_hint
 from slcli.migration.testmonitor.models import BatchResult, FailedItem, TestMonitorDiscovery
 from slcli.migration.testmonitor.models import TestMonitorMigration
 from slcli.migration.workspaces import WorkspaceMapping
@@ -335,4 +337,51 @@ def format_migration_summary(migration: TestMonitorMigration) -> str:
         lines.append(f"    Failed {kind} {item.source_id}: {' '.join(details)}")
     if len(failures) > MAX_LISTED_ITEMS:
         lines.append(f"    +{len(failures) - MAX_LISTED_ITEMS} more failures (see log)")
+    return "\n".join(lines)
+
+
+def format_feed_migration_summary(migration: FeedMigration, migration_id: str) -> str:
+    """Return feed apply counts, the first feed and package problems, and a resume hint."""
+    counts = migration.status_counts
+    packages = [package for feed in migration.feeds for package in feed.packages]
+    problems = [
+        f"Feed {feed.feed_id}: {feed.status}"
+        + (f" error={feed.error_type}" if feed.error_type else "")
+        + (f" conflicts={','.join(c.value for c in feed.conflicts)}" if feed.conflicts else "")
+        for feed in migration.feeds
+        if feed.status == "conflict" or feed.error_type is not None
+    ] + [
+        f"Package {package.file_name} in feed {feed.feed_id}: {package.status}"
+        + (f" error={package.error_type}" if package.error_type else "")
+        + (f" conflict={package.conflict.value}" if package.conflict else "")
+        for feed in migration.feeds
+        for package in feed.packages
+        if package.status in ("conflict", "failed", "retryable")
+    ]
+    lines = [
+        "Feed migration:",
+        *(
+            f"  Feeds {status.replace('_', ' ')}: {counts.get(status, 0)}"
+            for status in (
+                "migrated",
+                "accepted_existing",
+                "incomplete",
+                "conflict",
+                "failed",
+                "retryable",
+            )
+        ),
+        f"  Feeds created: {sum(feed.created for feed in migration.feeds)}",
+        f"  Packages migrated: {sum(p.status == 'migrated' for p in packages)}",
+        f"  Packages already present: {sum(p.status == 'accepted_existing' for p in packages)}",
+        f"  Package conflicts: {sum(p.status == 'conflict' for p in packages)}",
+        f"  Packages failed: {sum(p.status in ('failed', 'retryable') for p in packages)}",
+        f"  Transferred: {_format_bytes(migration.bytes_transferred)}",
+        *_limited(problems, "(see log)"),
+    ]
+    if migration.pending_recovery:
+        lines.append(
+            f"  Feeds pending recovery: {len(migration.pending_recovery)}. "
+            f"{resume_hint(migration_id, 'run')}"
+        )
     return "\n".join(lines)
