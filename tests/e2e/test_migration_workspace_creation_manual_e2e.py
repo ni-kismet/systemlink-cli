@@ -25,7 +25,7 @@ from tests.e2e.migration_endpoints import (
 from tests.e2e.workspaces import E2EWorkspace
 
 SOURCE_WORKSPACE = E2EWorkspace.SOURCE.value
-WORKSPACE_CREATE_ACK = "DESTINATION_VALINOR_IS_TEMPORARY_AND_DISPOSABLE"
+WORKSPACE_CREATE_ACK = "DESTINATION_IS_TEMPORARY_AND_DISPOSABLE"
 
 pytestmark = [pytest.mark.e2e_migration_manual]
 

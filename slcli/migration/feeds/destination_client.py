@@ -1,4 +1,4 @@
-"""Profile-bound Valinor feed and package queries for migration reconciliation."""
+"""Profile-bound destination feed and package queries for migration reconciliation."""
 
 import logging
 import time
@@ -18,7 +18,7 @@ _logger = logging.getLogger(__name__)
 
 
 class DestinationFeed(ApiModel):
-    """A Valinor feed, limited to the fields reconciliation uses."""
+    """A destination feed, limited to the fields reconciliation uses."""
 
     id: str
     name: str
@@ -28,7 +28,7 @@ class DestinationFeed(ApiModel):
 
 
 class DestinationPackage(ApiModel):
-    """A Valinor package with its name, size, and computed MD5."""
+    """A destination package with its name, size, and computed MD5."""
 
     id: str
     file_name: str
@@ -65,7 +65,7 @@ class _PackageList(ApiModel):
 
 
 class DestinationFeedClient:
-    """List Valinor feeds and packages using one profile-bound connection.
+    """List destination feeds and packages using one profile-bound connection.
 
     Each request sends a distinct ``X-Request-Id`` and logs it for correlation
     with destination service logs. This client deliberately exposes only GETs.
@@ -79,7 +79,7 @@ class DestinationFeedClient:
         """Initialize a destination feed query client.
 
         Args:
-            connection: Profile-bound connection to Valinor.
+            connection: Profile-bound connection to the destination.
             session: Session for every request; a profile-bound session when None.
         """
         self._base_url = f"{connection.base_url.rstrip('/')}/nifeed/v1"

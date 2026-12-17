@@ -219,7 +219,7 @@ def test_reconcile_feed_handles_workspace_and_feed_candidates() -> None:
 
 
 def test_reconcile_feed_treats_null_and_empty_descriptions_as_equal() -> None:
-    """Valinor's null and empty descriptions have the same configuration meaning."""
+    """The destination's null and empty descriptions have the same configuration meaning."""
     result = reconcile_feed(
         _planned_feed(description=None),
         "workspace-id",
