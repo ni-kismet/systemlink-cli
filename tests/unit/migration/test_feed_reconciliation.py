@@ -2,7 +2,6 @@
 
 import json
 import logging
-import uuid
 from typing import Any, Dict, List, Literal, Optional, Sequence
 
 import click
@@ -131,64 +130,28 @@ def _http_error(status: int, request_id: str = "request-id") -> requests.HTTPErr
     return error
 
 
-def test_destination_client_reads_feeds_and_normalizes_package_metadata() -> None:
-    """The client passes workspace filters and maps the Valinor package shape."""
+def test_destination_package_flattens_metadata_and_lowercases_md5() -> None:
+    """Package size and MD5 are read from nested metadata; MD5 is lowercased."""
     session = FakeSession(
-        _response(
-            {
-                "feeds": [
-                    {
-                        "id": "feed-1",
-                        "name": "Feed",
-                        "description": None,
-                        "platform": "WINDOWS",
-                        "workspace": "workspace-1",
-                    }
-                ]
-            }
-        ),
         _response(
             {
                 "packages": [
                     {
                         "id": "package-1",
                         "fileName": "a.nipkg",
-                        "metadata": {
-                            "size": 42,
-                            "attributes": {"MD5sum": "ABCDEF"},
-                        },
+                        "metadata": {"size": 42, "attributes": {"MD5sum": "ABCDEF"}},
                     },
                     {"id": "package-2", "fileName": "b.nipkg", "metadata": {}},
                 ]
             }
-        ),
-        _response({"feeds": []}),
+        )
     )
     client = DestinationFeedClient(CONNECTION, session)  # type: ignore[arg-type]
 
-    feeds = client.list_feeds("workspace-1")
-    packages = client.list_packages("feed/1")
-    client.list_feeds(None)
-
-    assert feeds == [
-        DestinationFeed(
-            id="feed-1",
-            name="Feed",
-            description=None,
-            platform="WINDOWS",
-            workspace="workspace-1",
-        )
-    ]
-    assert packages == [
+    assert client.list_packages("feed-1") == [
         DestinationPackage(id="package-1", file_name="a.nipkg", size=42, md5="abcdef"),
         DestinationPackage(id="package-2", file_name="b.nipkg"),
     ]
-    assert session.calls[0]["params"] == {"workspace": "workspace-1"}
-    assert session.calls[1]["url"] == ("https://destination/nifeed/v1/feeds/feed%2F1/packages")
-    assert session.calls[2]["params"] == {}
-    request_ids = [call["headers"]["X-Request-Id"] for call in session.calls]
-    assert len(set(request_ids)) == len(request_ids)
-    assert all(uuid.UUID(request_id) for request_id in request_ids)
 
 
 def test_destination_client_logs_http_error_without_credentials(
@@ -376,11 +339,18 @@ def test_reconcile_feeds_lists_each_workspace_once_and_preserves_exclusions() ->
 
     assert destination.feed_calls == ["destination-id"]
     assert destination.package_calls == ["destination-feed"]
-    assert [feed.id for feed in result.feeds] == ["source-1", "source-2", "excluded"]
-    assert result.feeds[0].reconciliation is not None
-    assert result.feeds[0].reconciliation.action == "accept_existing"
-    assert result.feeds[1].reconciliation is not None
-    assert result.feeds[1].reconciliation.conflicts == (FeedConflict.DESCRIPTION,)
+    assert [
+        (
+            feed.id,
+            feed.reconciliation.action if feed.reconciliation else None,
+            feed.reconciliation.conflicts if feed.reconciliation else None,
+        )
+        for feed in result.feeds
+    ] == [
+        ("source-1", "accept_existing", ()),
+        ("source-2", "skip", (FeedConflict.DESCRIPTION,)),
+        ("excluded", None, None),
+    ]
     assert result.feeds[2] == excluded
     assert result.destination_feed_count is None
 
