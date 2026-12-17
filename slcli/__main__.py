@@ -9,6 +9,16 @@ Environment controls:
 
 from __future__ import annotations
 
+import os
+import sys
+
+if not __package__:
+    # Run as a directory script (`python slcli`): the package directory is first on
+    # sys.path, so modules such as slcli/platform.py would shadow the standard library.
+    _package_dir = os.path.dirname(os.path.abspath(__file__))
+    sys.path[:] = [p for p in sys.path if os.path.abspath(p or ".") != _package_dir]
+    sys.path.insert(0, os.path.dirname(_package_dir))
+
 # Use absolute import to remain robust when executed as a standalone script
 # (e.g. PyInstaller / Homebrew launcher contexts)
 from slcli.ssl_trust import inject_os_trust  # noqa: E402,I100,I202
