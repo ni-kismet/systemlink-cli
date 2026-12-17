@@ -115,6 +115,14 @@ class _DeleteResponse(ApiModel):
     error: Optional[AssetApiError] = None
 
 
+def is_already_exists(description: str) -> bool:
+    """Return whether an error says an asset's identification is already in use.
+
+    Asset Service names the create error ``CreateAssetsAlreadyExistingAsset``.
+    """
+    return "alreadyexist" in description.lower()
+
+
 @dataclass(frozen=True)
 class ItemFailure:
     """Why Asset Service did not write one asset of a request."""
@@ -125,9 +133,7 @@ class ItemFailure:
     @property
     def already_exists(self) -> bool:
         """Return whether the asset's identification is already in use."""
-        return (
-            "alreadyexists" in self.name.lower() or "already exists" in (self.message or "").lower()
-        )
+        return is_already_exists(self.description)
 
     @property
     def description(self) -> str:

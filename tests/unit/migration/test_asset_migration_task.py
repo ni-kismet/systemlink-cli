@@ -310,3 +310,25 @@ def test_migration_rejects_a_readonly_destination_before_scheduling_batches(
 
     with pytest.raises(ValueError, match="destination.*readonly"):
         _migrate_assets(AssetDiscovery(assets=(_planned("a1", "sn-1"),)))
+
+
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "Skyline.AlreadyExists: taken",
+        "CreateAssetsAlreadyExistingAsset: Unable to create asset, because the asset already "
+        "exists on the server with id d1.",
+    ],
+)
+def test_conflicts_naming_an_existing_asset_are_retryable(reason: str) -> None:
+    """An in-use identification keeps its batch out of the cache."""
+    application = AssetApplication(source_id="a1", action="conflict", reason=reason)
+
+    assert migration_task._is_retryable(application)
+
+
+def test_other_conflicts_are_not_retryable() -> None:
+    """A conflict with the destination's own state is final for this plan."""
+    application = AssetApplication(source_id="a1", action="conflict", reason="changed")
+
+    assert not migration_task._is_retryable(application)

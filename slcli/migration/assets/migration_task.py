@@ -21,7 +21,7 @@ from slcli.migration.assets.models import (
 )
 from slcli.migration.assets.reconciliation import reconcile_candidates
 from slcli.migration.assets.transform import TransformContext
-from slcli.migration.assets.writer import AssetWriter
+from slcli.migration.assets.writer import AssetWriter, is_already_exists
 from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.flows.batching import failed_batch_error_type, partition
 from slcli.migration.flows.service import service_task
@@ -214,5 +214,5 @@ def _is_retryable(application: AssetApplication) -> bool:
     if application.action == "failed":
         return True
     if application.action == "conflict":
-        return "alreadyexists" in (application.reason or "").lower()
+        return is_already_exists(application.reason or "")
     return "file-links" in application.conflicts
