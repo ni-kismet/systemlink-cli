@@ -102,7 +102,7 @@ class _Batch:
     plan: FeedReconciliation
     destination_workspace_id: str
     generation: int
-    carried_bytes: Dict[str, int]
+    previous_packages: Dict[str, PackageOutcome]
     created: bool
     destination_feed_id: Optional[str] = None
 
@@ -143,8 +143,8 @@ def apply_feed(
         plan=plan,
         destination_workspace_id=destination_workspace_id,
         generation=generation,
-        carried_bytes=(
-            {package.package_id: package.bytes_transferred for package in previous.packages}
+        previous_packages=(
+            {package.package_id: package for package in previous.packages}
             if previous is not None
             else {}
         ),
@@ -364,14 +364,14 @@ def _found_package(
             conflict=result.conflict,
         )
     planned = _planned_package_action(batch.plan, package.id)
+    previous = batch.previous_packages.get(package.id)
+    if previous is not None and previous.status in ("migrated", "accepted_existing"):
+        return previous.model_copy(update={"destination_package_id": result.destination_package_id})
     return PackageOutcome(
         package_id=package.id,
         file_name=package.file_name,
         status="accepted_existing" if planned == "accept_existing" else "migrated",
         destination_package_id=result.destination_package_id,
-        bytes_transferred=(
-            0 if planned == "accept_existing" else batch.carried_bytes.get(package.id, 0)
-        ),
     )
 
 

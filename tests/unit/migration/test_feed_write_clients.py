@@ -2,7 +2,9 @@
 
 import io
 from contextlib import contextmanager
-from typing import Any, Iterator, List
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Thread
+from typing import Any, Iterator, List, Tuple
 from unittest.mock import MagicMock
 
 import pytest
@@ -46,6 +48,74 @@ def slots(monkeypatch: pytest.MonkeyPatch) -> List[str]:
 
     monkeypatch.setattr(destination_module, "concurrency", concurrency)
     return taken
+
+
+@pytest.fixture
+def upload_server() -> Iterator[Tuple[str, List[bytes], List[int]]]:
+    """Serve one back-pressure response followed by successful uploads."""
+    bodies: List[bytes] = []
+    statuses = [503, 200]
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, format: str, *args: Any) -> None:
+            pass
+
+        def do_POST(self) -> None:  # noqa: N802 - BaseHTTPRequestHandler naming
+            length = int(self.headers["Content-Length"])
+            self.connection.settimeout(0.5)
+            body = bytearray()
+            try:
+                while len(body) < length:
+                    chunk = self.rfile.read1(length - len(body))
+                    if not chunk:
+                        break
+                    body.extend(chunk)
+            except TimeoutError:
+                pass
+            bodies.append(bytes(body))
+            self.send_response(statuses[min(len(bodies) - 1, len(statuses) - 1)])
+            self.send_header("Retry-After", "0")
+            response = b'{"id": "p", "fileName": "a.nipkg"}'
+            self.send_header("Content-Length", str(len(response)))
+            self.end_headers()
+            self.wfile.write(response)
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = Thread(target=server.serve_forever)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}", bodies, statuses
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_upload_surfaces_back_pressure_without_replaying_body(
+    status: int,
+    upload_server: Tuple[str, List[bytes], List[int]],
+    slots: List[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Even Retry-After responses reach apply without replaying the consumed body."""
+    url, bodies, statuses = upload_server
+    statuses[0] = status
+    monkeypatch.setattr(limits, "rate_limit", lambda *args, **kwargs: None)
+    client = DestinationFeedClient(MigrationConnection("destination", url, {}))
+
+    @contextmanager
+    def open_content() -> Iterator[FileContent]:
+        yield FileContent(chunks=iter([b"package-content"]), length=15)
+
+    with pytest.raises(FeedApiError) as raised:
+        client.upload_package("feed", "a.nipkg", open_content)
+
+    assert raised.value.status == status
+    assert len(bodies) == 1
+    assert client.upload_package("feed", "a.nipkg", open_content).id == "p"
+    assert len(bodies) == 2
+    assert all(b"package-content" in body for body in bodies)
 
 
 def test_create_feed_posts_mapped_values_and_omits_empty_description() -> None:

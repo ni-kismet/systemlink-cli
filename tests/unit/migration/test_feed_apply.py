@@ -202,6 +202,58 @@ def test_repeated_ambiguous_upload_is_retryable() -> None:
     assert outcome.retryable and not outcome.final
 
 
+@pytest.mark.parametrize("status", [429, 503])
+def test_throttled_upload_retries_with_a_fresh_download(status: int) -> None:
+    """Apply reconciles back-pressure responses and opens a new source stream."""
+    destination = FakeDestination()
+    feed = _planned(destination, _package("a.nipkg"))
+    source = FakeSource()
+    destination.upload_errors = [FeedApiError(status, "BackPressure", "r")]
+
+    outcome = apply_feed(source, destination, feed, WORKSPACE, 0)
+
+    assert outcome.status == "migrated"
+    assert outcome.bytes_transferred == 4
+    assert source.downloads == ["a.nipkg", "a.nipkg"]
+
+
+def test_recovery_preserves_upload_of_a_planned_existing_package() -> None:
+    """A package uploaded after planning retains its attribution across recoveries."""
+    destination = FakeDestination()
+    existing = destination.add_feed("Feed")
+    destination.store(existing.id, "a.nipkg")
+    destination.store(existing.id, "existing.nipkg")
+    feed = _planned(
+        destination, _package("a.nipkg"), _package("existing.nipkg"), _package("b.nipkg")
+    )
+    destination.packages[existing.id] = [
+        p for p in destination.packages[existing.id] if p.file_name != "a.nipkg"
+    ]
+    source = FakeSource({"b.nipkg": SourcePackageError("Timeout", False, "r")})
+
+    first = apply_feed(source, destination, feed, WORKSPACE, 0)
+    second = apply_feed(source, destination, feed, WORKSPACE, 1, first)
+    source.errors.clear()
+    third = apply_feed(source, destination, feed, WORKSPACE, 2, second)
+
+    assert (first.status, second.status, third.status) == ("retryable", "retryable", "migrated")
+    for outcome in (first, second, third):
+        packages = {p.file_name: p for p in outcome.packages}
+        assert (packages["a.nipkg"].status, packages["a.nipkg"].bytes_transferred) == (
+            "migrated",
+            4,
+        )
+        assert (
+            packages["existing.nipkg"].status,
+            packages["existing.nipkg"].bytes_transferred,
+        ) == (
+            "accepted_existing",
+            0,
+        )
+    assert third.bytes_transferred == 8
+    assert destination.uploads.count("a.nipkg") == 1
+
+
 def test_missing_source_package_fails_without_stopping_the_feed() -> None:
     """A terminal source error fails one package; later packages still upload."""
     destination = FakeDestination()

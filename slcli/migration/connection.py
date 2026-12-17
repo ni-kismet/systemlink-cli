@@ -129,9 +129,17 @@ class MigrationConnection:
             session.mount(f"{base}/{path.lstrip('/')}", HTTPAdapter(max_retries=_QUERY_RETRY))
         return session
 
-    def create_write_session(self) -> requests.Session:
-        """Return a session for non-idempotent writes that never replays ambiguous failures."""
-        return self._session(_WRITE_RETRY)
+    def create_write_session(self, *, retry_status: bool = True) -> requests.Session:
+        """Return a session for non-idempotent writes.
+
+        Args:
+            retry_status: Retry explicit back-pressure responses. Disable for streamed
+                bodies that cannot be replayed; connection failures remain retryable.
+        """
+        retry = _WRITE_RETRY
+        if not retry_status:
+            retry = retry.new(status=0, status_forcelist=(), respect_retry_after_header=False)
+        return self._session(retry)
 
     def _session(self, retry: Retry) -> requests.Session:
         session = _ProfileSession(self.ssl_verify)

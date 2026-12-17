@@ -111,6 +111,7 @@ class DestinationFeedClient:
         self._base_url = f"{connection.base_url.rstrip('/')}/nifeed/v1"
         self._session = session or connection.create_session()
         self._write_session = write_session
+        self._upload_session = write_session
 
     def create_feed(
         self,
@@ -141,7 +142,8 @@ class DestinationFeedClient:
 
         An upload slot is taken before ``open_content`` opens the source download,
         so a download never waits idle for a slot and memory stays bounded by the
-        slot count times the chunk size.
+        slot count times the chunk size. HTTP status retries are left to apply,
+        which reconciles the package and opens a fresh download for each retry.
 
         Args:
             feed_id: Destination feed ID.
@@ -164,6 +166,7 @@ class DestinationFeedClient:
                 response = self._post(
                     path,
                     200,
+                    streaming=True,
                     params={"shouldOverwrite": "false"},
                     data=multipart_body(boundary, {}, file_name, content, field_name="package"),
                     headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
@@ -185,6 +188,7 @@ class DestinationFeedClient:
         path: str,
         expected_status: int,
         headers: Optional[Dict[str, str]] = None,
+        streaming: bool = False,
         **kwargs: Any,
     ) -> requests.Response:
         if self._connection.readonly:
@@ -192,12 +196,18 @@ class DestinationFeedClient:
                 f"Cannot write feeds: profile '{self._connection.profile_name}' "
                 "is in readonly mode"
             )
-        if self._write_session is None:
-            self._write_session = self._connection.create_write_session()
+        if streaming:
+            if self._upload_session is None:
+                self._upload_session = self._connection.create_write_session(retry_status=False)
+            session = self._upload_session
+        else:
+            if self._write_session is None:
+                self._write_session = self._connection.create_write_session()
+            session = self._write_session
         request_id = str(uuid.uuid4())
         started = time.monotonic()
         try:
-            response = self._write_session.post(
+            response = session.post(
                 f"{self._base_url}{path}",
                 headers={**(headers or {}), REQUEST_ID_HEADER: request_id},
                 timeout=REQUEST_TIMEOUT_SECONDS,
