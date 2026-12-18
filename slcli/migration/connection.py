@@ -70,7 +70,7 @@ _QUERY_RETRY = _DEFAULT_RETRY.new(allowed_methods=frozenset({"GET", "POST"}))
 # request are retried: refused connections and explicit 429/503 back-pressure. Read
 # timeouts and other 5xx responses are ambiguous and are never replayed.
 _WRITE_RETRY = LoggingRetry(
-    total=5,
+    total=8,
     connect=5,
     read=0,
     other=0,
