@@ -399,7 +399,7 @@ def _batch_steps(result_steps: Sequence[ResultSteps]) -> List[List[_RequestBody]
     """Split the steps of all results into size-bounded batches, parents before children."""
     step_requests = [request for item in result_steps for request in item.step_requests]
     parents_first = sorted(step_requests, key=lambda request: request.depth)
-    return _size_bounded_chunks([request.body for request in parents_first], lambda body: body)
+    return size_bounded_chunks([request.body for request in parents_first], lambda body: body)
 
 
 def _create_steps(
@@ -482,7 +482,7 @@ def _create_results(
     """
     created: List[CreatedResult] = []
     not_created: List[FailedItem] = []
-    for source_ids in _size_bounded_chunks(list(creation_requests), creation_requests.__getitem__):
+    for source_ids in size_bounded_chunks(list(creation_requests), creation_requests.__getitem__):
         response = destination.create_results([creation_requests[s] for s in source_ids])
         destination_ids = _created_ids(Result, response)
         created.extend(
@@ -493,7 +493,7 @@ def _create_results(
     return created, not_created
 
 
-def _size_bounded_chunks(
+def size_bounded_chunks(
     items: Sequence[_T], get_request_body: Callable[[_T], _RequestBody]
 ) -> List[List[_T]]:
     """Split items into chunks whose create requests fit the byte limit, then the item limit."""

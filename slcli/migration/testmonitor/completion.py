@@ -4,10 +4,9 @@ from datetime import datetime, timezone
 from typing import List, Sequence
 
 from slcli.migration.annotations import COMPLETE, COMPLETED_AT, STATUS
+from slcli.migration.testmonitor.migration import size_bounded_chunks
 from slcli.migration.testmonitor.models import TestMonitorMigration
 from slcli.migration.testmonitor.writer import DestinationWriter, Record
-
-_CHUNK_SIZE = 100
 
 
 def _update_results(writer: DestinationWriter, updates: Sequence[Record], *, replace: bool) -> None:
@@ -28,10 +27,13 @@ def complete_results(writer: DestinationWriter, migration: TestMonitorMigration)
         ValueError: If any completion update is rejected or not acknowledged.
     """
     result_ids = [item.destination_id for batch in migration.results for item in batch.migrated]
-    for offset in range(0, len(result_ids), _CHUNK_SIZE):
-        completed_at = datetime.now(timezone.utc).isoformat()
-        updates: List[Record] = [
-            {"id": result_id, "properties": {STATUS: COMPLETE, COMPLETED_AT: completed_at}}
-            for result_id in result_ids[offset : offset + _CHUNK_SIZE]
-        ]
+    for updates in size_bounded_chunks(_completion_updates(result_ids), lambda update: update):
         _update_results(writer, updates, replace=False)
+
+
+def _completion_updates(result_ids: Sequence[str]) -> List[Record]:
+    completed_at = datetime.now(timezone.utc).isoformat()
+    return [
+        {"id": result_id, "properties": {STATUS: COMPLETE, COMPLETED_AT: completed_at}}
+        for result_id in result_ids
+    ]

@@ -46,7 +46,7 @@ def _migration(*items: MigratedItem) -> TestMonitorMigration:
 
 
 def test_completion_is_batched_and_excludes_partial_results() -> None:
-    items = tuple(MigratedItem(source_id=f"s{i}", destination_id=f"d{i}") for i in range(201))
+    items = tuple(MigratedItem(source_id=f"s{i}", destination_id=f"d{i}") for i in range(1001))
     migration = TestMonitorMigration(
         results=(
             BatchResult(
@@ -68,7 +68,7 @@ def test_completion_is_batched_and_excludes_partial_results() -> None:
 
     complete_results(writer, migration)
 
-    assert writer.batch_sizes == [100, 100, 1]
+    assert writer.batch_sizes == [500, 500, 1]
     assert writer.replace_values == [False, False, False]
     assert {update["id"] for update in writer.updates} == {item.destination_id for item in items}
     for update in writer.updates:
