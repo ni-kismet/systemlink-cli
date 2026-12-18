@@ -4,7 +4,7 @@ import functools
 import sys
 from typing import Any, Callable, List, Optional, ParamSpec, TypeVar, cast
 
-from prefect import Task, task
+from prefect import Task, flow, task
 from prefect.cache_policies import NO_CACHE
 from prefect.futures import PrefectFuture
 from prefect.task_runners import TaskRunner, ThreadPoolTaskRunner
@@ -14,7 +14,7 @@ _P = ParamSpec("_P")
 _R = TypeVar("_R")
 
 SERVICE_TASKS: List[Task] = []  # type: ignore[type-arg]
-# Batch tasks running at once; bounds concurrent destination writers and client memory.
+# Batch tasks running at once per service; bounds destination writers and client memory.
 DEFAULT_BATCH_WORKERS = 16
 
 
@@ -36,8 +36,18 @@ def service_task(name: str) -> Callable[[Callable[_P, _R]], Task[_P, _R]]:
     def decorate(fn: Callable[_P, _R]) -> Task[_P, _R]:
         @functools.wraps(fn)
         def run_eagerly(*args: _P.args, **kwargs: _P.kwargs) -> _R:
-            with transaction(commit_mode=CommitMode.EAGER):
-                return fn(*args, **kwargs)
+            # Each service's batches run in its own subflow pool so one resource type's
+            # queued batches do not hold back another's. The subflow takes no parameters
+            # because Prefect limits parameter size.
+            def run_batches() -> _R:
+                with transaction(commit_mode=CommitMode.EAGER):
+                    return fn(*args, **kwargs)
+
+            batches = flow(
+                name=f"{name}-batches",
+                task_runner=migration_task_runner(DEFAULT_BATCH_WORKERS, services=0),
+            )(run_batches)
+            return batches()
 
         # Batch tasks are the unit of caching; the service only composes them.
         service: Task[_P, _R] = task(name=name, cache_policy=NO_CACHE)(run_eagerly)
@@ -47,7 +57,9 @@ def service_task(name: str) -> Callable[[Callable[_P, _R]], Task[_P, _R]]:
     return decorate
 
 
-def migration_task_runner(batch_workers: Optional[int] = None) -> TaskRunner[PrefectFuture[Any]]:
+def migration_task_runner(
+    batch_workers: Optional[int] = None, services: Optional[int] = None
+) -> TaskRunner[PrefectFuture[Any]]:
     """Return the thread pool for the migration flow.
 
     Each running service task holds a worker while it waits for its batches, so
@@ -57,12 +69,13 @@ def migration_task_runner(batch_workers: Optional[int] = None) -> TaskRunner[Pre
     Args:
         batch_workers: Batch tasks that may run at once; unbounded when None,
             regardless of Prefect's thread pool setting.
+        services: Service workers to reserve; every registered service when None.
     """
     if batch_workers is None:
         max_workers = sys.maxsize
     elif batch_workers < 1:
         raise ValueError("batch_workers must be at least 1")
     else:
-        max_workers = len(SERVICE_TASKS) + batch_workers
+        max_workers = (len(SERVICE_TASKS) if services is None else services) + batch_workers
     # The flow decorator's annotation does not accept ThreadPoolTaskRunner's future type.
     return cast(TaskRunner[PrefectFuture[Any]], ThreadPoolTaskRunner(max_workers=max_workers))

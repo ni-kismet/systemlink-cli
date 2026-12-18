@@ -42,6 +42,7 @@ def test_pool_reserves_a_worker_per_service(registry: List[object]) -> None:
     registry.extend([object(), object()])
 
     assert _max_workers(service.migration_task_runner(3)) == 5
+    assert _max_workers(service.migration_task_runner(3, services=0)) == 3
 
 
 def test_unbounded_pool_ignores_prefect_thread_pool_setting(
