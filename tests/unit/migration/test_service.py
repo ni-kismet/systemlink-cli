@@ -60,6 +60,8 @@ def test_batch_workers_must_be_positive(registry: List[object]) -> None:
 
 
 def test_application_services_are_registered() -> None:
-    """Every service task the migration flow submits reserves a worker."""
+    """Every service task reserves a worker on top of the default batch bound."""
     assert migrate_test_monitor_task in service.SERVICE_TASKS
-    assert _max_workers(migrate_flow.task_runner) > len(service.SERVICE_TASKS)
+    assert _max_workers(migrate_flow.task_runner) == (
+        len(service.SERVICE_TASKS) + service.DEFAULT_BATCH_WORKERS
+    )

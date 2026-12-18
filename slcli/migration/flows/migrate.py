@@ -15,7 +15,7 @@ from slcli.migration.auth.requirements import check_permissions_needed_for_user_
 from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.files.models import FileTransfer
 from slcli.migration.files.transfer_task import transfer_files_task
-from slcli.migration.flows.service import migration_task_runner
+from slcli.migration.flows.service import DEFAULT_BATCH_WORKERS, migration_task_runner
 from slcli.migration.interrupt import raise_if_interrupted, wait_for_task
 from slcli.migration.schema import VersionedModel
 from slcli.migration.state import MigrationDiscovery
@@ -66,7 +66,7 @@ def format_file_transfer_summary(transfer: FileTransfer) -> str:
     flow_run_name="migration-{migration_id}",
     persist_result=True,
     result_serializer="json",
-    task_runner=migration_task_runner(),
+    task_runner=migration_task_runner(DEFAULT_BATCH_WORKERS),
 )
 def migrate_flow(
     migration_id: str,

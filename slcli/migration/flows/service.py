@@ -14,6 +14,8 @@ _P = ParamSpec("_P")
 _R = TypeVar("_R")
 
 SERVICE_TASKS: List[Task] = []  # type: ignore[type-arg]
+# Batch tasks running at once; bounds concurrent destination writers and client memory.
+DEFAULT_BATCH_WORKERS = 16
 
 
 def service_task(name: str) -> Callable[[Callable[_P, _R]], Task[_P, _R]]:
