@@ -98,9 +98,7 @@ class MigrationContext:
 
 _T = TypeVar("_T")
 _R = TypeVar("_R", bound=TestMonitorRecord)
-_Request = Dict[str, object]
-_DepthRequest = Tuple[int, _Request]
-"""A step create request paired with its path depth."""
+_RequestBody = Dict[str, object]
 
 
 def _chunks(items: Sequence[_T], size: int) -> Iterator[Sequence[_T]]:
@@ -258,10 +256,12 @@ def migrate_results(
             result, workspaces, context, extra_annotations, extra_overrides
         )
 
-    created, not_created = _create_results(destination, creation_requests)
-    steps_result = _migrate_result_steps(
-        source, destination, context, created, unresolved_by_result
-    )
+    destination_ids, not_created = _create_results(destination, creation_requests)
+    created_results = [
+        CreatedResult(source_id, destination_id, unresolved_by_result[source_id])
+        for source_id, destination_id in destination_ids.items()
+    ]
+    steps_result = _migrate_result_steps(source, destination, context, created_results)
     failed = (
         *_missing(workspaces, records),
         *not_created,
@@ -335,89 +335,127 @@ class ResultStepsOutput(NamedTuple):
     failed: tuple[FailedItem, ...]
 
 
+class CreatedResult(NamedTuple):
+    """A result created on the destination, still waiting for its steps."""
+
+    source_id: str
+    destination_id: str
+    unresolved_file_ids: tuple[str, ...]
+
+
+class StepCreateRequest(NamedTuple):
+    """A step create request and the step's depth in its result's step tree."""
+
+    depth: int
+    body: _RequestBody
+
+
+class ResultWithStepRequests(NamedTuple):
+    """A created result and the create requests for all of its steps."""
+
+    result: CreatedResult
+    step_requests: List[StepCreateRequest]
+
+
+class StepQueryFailure(NamedTuple):
+    """A created result whose steps could not be read from the source."""
+
+    result: CreatedResult
+    error: Exception
+
+
 def _migrate_result_steps(
     source: TestMonitorSource,
     destination: DestinationWriter,
     context: MigrationContext,
-    created: Mapping[str, str],
-    unresolved_by_result: Mapping[str, tuple[str, ...]],
+    created_results: Sequence[CreatedResult],
 ) -> ResultStepsOutput:
     """Create the steps of every created result in shared, size-bounded requests.
 
     The destination rate-limits requests rather than steps, so steps from many
     results are combined. A rejected step fails only the result it belongs to.
     """
-    prepared = {
-        source_id: _prepare_step_requests(source, context, source_id, destination_id)
-        for source_id, destination_id in created.items()
-    }
-    requests_by_result = {s: r for s, r in prepared.items() if not isinstance(r, Exception)}
-    errors = {
-        **{s: r for s, r in prepared.items() if isinstance(r, Exception)},
-        **_create_steps(destination, _depth_ordered(requests_by_result.values()), created),
-    }
-    migrated = tuple(
-        MigratedItem(
-            source_id=source_id,
-            destination_id=created[source_id],
-            steps=len(requests),
-            unresolved_file_ids=unresolved_by_result[source_id],
-        )
-        for source_id, requests in requests_by_result.items()
-        if source_id not in errors
+    results_with_step_requests, step_query_failures = _query_step_requests(
+        source, context, created_results
     )
-    failed = tuple(
-        _failed(source_id, "steps", exc, created[source_id]).model_copy(
-            update={"unresolved_file_ids": unresolved_by_result[source_id]}
-        )
-        for source_id, exc in errors.items()
+    step_create_errors = _create_steps(destination, results_with_step_requests)
+    return ResultStepsOutput(
+        migrated=tuple(
+            _migrated_result(result_with_step_requests)
+            for result_with_step_requests in results_with_step_requests
+            if result_with_step_requests.result.source_id not in step_create_errors
+        ),
+        failed=(
+            *(_step_failure(failure.result, failure.error) for failure in step_query_failures),
+            *(
+                _step_failure(result_with_step_requests.result, error)
+                for result_with_step_requests in results_with_step_requests
+                if (error := step_create_errors.get(result_with_step_requests.result.source_id))
+            ),
+        ),
     )
-    return ResultStepsOutput(migrated=migrated, failed=failed)
 
 
-def _prepare_step_requests(
-    source: TestMonitorSource,
-    context: MigrationContext,
-    source_id: str,
-    destination_id: str,
-) -> List[_DepthRequest] | Exception:
-    """Return a result's step requests, or the error that stops only that result."""
-    try:
-        steps = [
-            Step.model_validate(record)
-            for record in source.query_records("steps", "resultId == @0", [source_id])
-        ]
-        return _step_requests(context, destination_id, steps)
-    except Exception as exc:
-        return exc
+def _query_step_requests(
+    source: TestMonitorSource, context: MigrationContext, created_results: Sequence[CreatedResult]
+) -> Tuple[List[ResultWithStepRequests], List[StepQueryFailure]]:
+    """Read each result's steps and build their create requests.
 
-
-def _depth_ordered(requests_by_result: Iterable[List[_DepthRequest]]) -> List[_Request]:
-    """Order step requests by path depth so parents precede their children."""
-    pooled = (item for requests in requests_by_result for item in requests)
-    return [request for _, request in sorted(pooled, key=lambda item: item[0])]
+    A failure fails only the result whose steps could not be read.
+    """
+    results_with_step_requests: List[ResultWithStepRequests] = []
+    step_query_failures: List[StepQueryFailure] = []
+    for result in created_results:
+        try:
+            steps = [
+                Step.model_validate(record)
+                for record in source.query_records("steps", "resultId == @0", [result.source_id])
+            ]
+            step_requests = _step_requests(context, result.destination_id, steps)
+        except Exception as exc:
+            step_query_failures.append(StepQueryFailure(result, exc))
+            continue
+        results_with_step_requests.append(ResultWithStepRequests(result, step_requests))
+    return results_with_step_requests, step_query_failures
 
 
 def _create_steps(
-    destination: DestinationWriter,
-    requests: Sequence[_Request],
-    created: Mapping[str, str],
+    destination: DestinationWriter, results_with_step_requests: Sequence[ResultWithStepRequests]
 ) -> Dict[str, Exception]:
-    """Create step requests in bounded chunks and return the errors by source result ID."""
-    source_ids = {destination_id: source_id for source_id, destination_id in created.items()}
+    """Create all step requests in size-bounded chunks, parents before children.
+
+    Returns:
+        The create error for each source result ID with a rejected step.
+    """
+    step_request_bodies = _parents_first(results_with_step_requests)
+    source_result_ids = {
+        item.result.destination_id: item.result.source_id for item in results_with_step_requests
+    }
     return {
-        source_id: error
-        for chunk in _request_chunks(requests, lambda request: request)
-        for source_id, error in _rejected_step_results(
-            destination.create_steps(chunk), chunk, source_ids
+        source_result_id: error
+        for chunk in _size_bounded_chunks(step_request_bodies, lambda body: body)
+        for source_result_id, error in _rejected_results(
+            destination.create_steps(chunk), chunk, source_result_ids
         ).items()
     }
 
 
-def _rejected_step_results(
-    response: WriteResponse, chunk: Sequence[_Request], source_ids: Mapping[str, str]
+def _parents_first(
+    results_with_step_requests: Sequence[ResultWithStepRequests],
+) -> List[_RequestBody]:
+    """Combine the step requests of all results, ordered so parents precede their children."""
+    step_requests = [
+        step_request for item in results_with_step_requests for step_request in item.step_requests
+    ]
+    return [step_request.body for step_request in sorted(step_requests, key=lambda r: r.depth)]
+
+
+def _rejected_results(
+    response: WriteResponse,
+    chunk: Sequence[_RequestBody],
+    source_result_ids: Mapping[str, str],
 ) -> Dict[str, Exception]:
-    """Attribute a step request's rejections to the results whose steps were rejected.
+    """Return the source result IDs whose steps the destination rejected.
 
     When the response does not identify rejected steps, every result in the chunk fails.
     """
@@ -426,49 +464,79 @@ def _rejected_step_results(
     error = NotCreated(
         "Steps not created; " + ", ".join(response.error.names() if response.error else [])
     )
-    in_chunk = {source_ids[str(request["resultId"])] for request in chunk}
-    rejected = {source_ids.get(str(step.get("resultId")), "") for step in response.failed}
-    return {source_id: error for source_id in (rejected & in_chunk or in_chunk)}
+    results_in_chunk = {source_result_ids[str(body["resultId"])] for body in chunk}
+    rejected_results = {
+        source_result_ids.get(str(step.get("resultId")), "") for step in response.failed
+    }
+    return {
+        source_result_id: error
+        for source_result_id in (rejected_results & results_in_chunk or results_in_chunk)
+    }
+
+
+def _migrated_result(result_with_step_requests: ResultWithStepRequests) -> MigratedItem:
+    result = result_with_step_requests.result
+    return MigratedItem(
+        source_id=result.source_id,
+        destination_id=result.destination_id,
+        steps=len(result_with_step_requests.step_requests),
+        unresolved_file_ids=result.unresolved_file_ids,
+    )
+
+
+def _step_failure(result: CreatedResult, error: Exception) -> FailedItem:
+    return _failed(result.source_id, "steps", error, result.destination_id).model_copy(
+        update={"unresolved_file_ids": result.unresolved_file_ids}
+    )
 
 
 def _create_results(
-    destination: DestinationWriter, requests: Mapping[str, _Request]
+    destination: DestinationWriter, result_request_bodies: Mapping[str, _RequestBody]
 ) -> Tuple[Dict[str, str], List[FailedItem]]:
-    """Create result requests in bounded chunks.
+    """Create results in size-bounded chunks.
 
     Returns:
         Destination IDs by source ID, and the results that were not created.
     """
-    source_ids_by_chunk = _request_chunks(list(requests), requests.__getitem__)
-    responses = [
-        (source_ids, destination.create_results([requests[s] for s in source_ids]))
-        for source_ids in source_ids_by_chunk
+    source_id_chunks = _size_bounded_chunks(
+        list(result_request_bodies), result_request_bodies.__getitem__
+    )
+    chunk_responses = [
+        (
+            source_ids,
+            destination.create_results([result_request_bodies[s] for s in source_ids]),
+        )
+        for source_ids in source_id_chunks
     ]
-    created = {s: d for _, response in responses for s, d in _created_ids(Result, response).items()}
+    destination_ids = {
+        source_id: destination_id
+        for _, response in chunk_responses
+        for source_id, destination_id in _created_ids(Result, response).items()
+    }
     not_created = [
         failure
-        for source_ids, response in responses
-        for failure in _not_created(source_ids, created, response.error)
+        for source_ids, response in chunk_responses
+        for failure in _not_created(source_ids, destination_ids, response.error)
     ]
-    return created, not_created
+    return destination_ids, not_created
 
 
-def _request_chunks(items: Sequence[_T], request_of: Callable[[_T], _Request]) -> List[List[_T]]:
-    """Split create requests by serialized size, then by count.
-
-    Requests stay under common 1 MB proxy body limits; the count limit only applies
-    to many small requests.
-    """
+def _size_bounded_chunks(
+    items: Sequence[_T], request_body: Callable[[_T], _RequestBody]
+) -> List[List[_T]]:
+    """Split items into chunks whose create requests fit the byte limit, then the item limit."""
     chunks: List[List[_T]] = [[]]
-    size = 0
+    chunk_bytes = 0
     for item in items:
-        item_size = len(json.dumps(request_of(item), separators=(",", ":"))) + 1
-        full = len(chunks[-1]) >= CREATE_MAX_ITEMS or size + item_size > CREATE_MAX_BYTES
-        if chunks[-1] and full:
+        item_bytes = len(json.dumps(request_body(item), separators=(",", ":"))) + 1
+        chunk_full = (
+            len(chunks[-1]) >= CREATE_MAX_ITEMS or chunk_bytes + item_bytes > CREATE_MAX_BYTES
+        )
+        if chunks[-1] and chunk_full:
             chunks.append([])
-            size = 0
+            chunk_bytes = 0
         chunks[-1].append(item)
-        size += item_size
+        chunk_bytes += item_bytes
     return [chunk for chunk in chunks if chunk]
 
 
@@ -476,7 +544,7 @@ def _step_requests(
     context: MigrationContext,
     destination_result_id: str,
     steps: Sequence[Step],
-) -> List[_DepthRequest]:
+) -> List[StepCreateRequest]:
     """Build create requests for a result's steps with derived step IDs.
 
     Step IDs are derived from the migration, destination result, and source step,
@@ -498,9 +566,9 @@ def _step_requests(
         },
     }
     return [
-        (
-            len(step.path_ids),
-            step.create_request(
+        StepCreateRequest(
+            depth=len(step.path_ids),
+            body=step.create_request(
                 {
                     "stepId": step_ids[step.step_id],
                     "parentId": step_ids[step.parent_id],
