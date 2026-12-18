@@ -424,13 +424,38 @@ def test_step_requests_are_split_by_payload_size(monkeypatch: pytest.MonkeyPatch
     one_step = migration._step_requests(CONTEXT, "new-r1", [Step.model_validate(_step("p0", "r1"))])
     monkeypatch.setattr(
         migration,
-        "STEP_CHUNK_MAX_BYTES",
+        "CREATE_MAX_BYTES",
         2 * len(json.dumps(one_step[0][1], separators=(",", ":"))) + 10,
     )
 
     migrate_results(source, destination, CONTEXT, 0, [_result("r1")], {})
 
     assert [len(call) for call in destination.step_calls] == [2, 1]
+
+
+def test_result_requests_are_split_by_payload_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Result creates share the byte limit, and a rejected chunk fails only its results."""
+    monkeypatch.setattr(migration, "CREATE_MAX_BYTES", 1)
+    calls: List[int] = []
+
+    class CountingDestination(FakeDestination):
+        def create_results(self, results: Sequence[Record]) -> WriteResponse:
+            calls.append(len(results))
+            return super().create_results(results)
+
+    records = [_source_result(f"r{i}") for i in range(3)]
+    batch = migrate_results(
+        FakeSource({"results": records}),
+        CountingDestination(reject={"r2"}),
+        CONTEXT,
+        0,
+        [_result(f"r{i}") for i in range(3)],
+        {},
+    )
+
+    assert calls == [1, 1, 1]
+    assert [item.source_id for item in batch.migrated] == ["r0", "r1"]
+    assert [(item.source_id, item.stage) for item in batch.failed] == [("r2", "create")]
 
 
 def test_step_query_errors_are_reported() -> None:
@@ -460,7 +485,7 @@ def test_step_with_unknown_parent_fails_the_result() -> None:
 
 def test_steps_are_created_in_chunks(monkeypatch: pytest.MonkeyPatch) -> None:
     """Steps are split into bounded requests with parents in earlier chunks."""
-    monkeypatch.setattr(migration, "STEP_CHUNK_SIZE", 2)
+    monkeypatch.setattr(migration, "CREATE_MAX_ITEMS", 2)
     source = FakeSource(
         {
             "results": [_source_result("r1")],
