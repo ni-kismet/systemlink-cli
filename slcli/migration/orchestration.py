@@ -102,27 +102,37 @@ def run_migration(
         run: Migration run that provides the client home and result storage.
         api_url: Prefect API URL from :func:`prefect_server`.
     """
-    return _execute_plan(run, api_url, finish_plan(run, api_url))
+    _verify_plan_permissions(run, finish_plan(run, api_url))
+    return _apply_plan(run, api_url)
 
 
 def apply_saved_plan(run: MigrationRun, api_url: str) -> MigrationOutcome:
     """Apply a completed plan from disk, never running discovery."""
+    _verify_plan_permissions(run, _read_saved_plan(run))
+    return _apply_plan(run, api_url)
+
+
+def _read_saved_plan(run: MigrationRun) -> MigrationPlan:
     try:
-        plan = _read_plan(run)
+        return _read_plan(run)
     except FileNotFoundError as exc:
         raise click.ClickException(
             f"Migration '{run.migration_id}' has no completed plan."
         ) from exc
-    return _execute_plan(run, api_url, plan)
 
 
-def _execute_plan(run: MigrationRun, api_url: str, plan: MigrationPlan) -> MigrationOutcome:
+def _verify_plan_permissions(run: MigrationRun, plan: MigrationPlan) -> None:
     raise_if_interrupted()
     inputs = run.inputs
     click.echo("Checking migration permissions...")
     _verify_migration_permissions(
         inputs.source_profile, inputs.destination_profile, plan.discovery, inputs.workspace_mappings
     )
+
+
+def _apply_plan(run: MigrationRun, api_url: str) -> MigrationOutcome:
+    # The flow reads its own copy of the plan; callers must not hold one while it runs.
+    inputs = run.inputs
     with _run_settings(run, api_url):
         try:
             return migrate_flow(
