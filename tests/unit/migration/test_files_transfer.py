@@ -217,6 +217,17 @@ def test_oversized_file_forms_its_own_batch() -> None:
     assert [[file.id for file in batch] for batch in batches] == [["big"], ["small"]]
 
 
+def test_small_files_are_split_by_count() -> None:
+    """Many small files spread across batches so every batch worker has work."""
+    discovery = _discovery(
+        *(DiscoveredFile(id=str(i), workspace="Lab", size_bytes=1) for i in range(5))
+    )
+
+    batches = split_into_batches(discovery, max_bytes=100, max_files=2)
+
+    assert [[file.id for file in batch] for batch in batches] == [["0", "1"], ["2", "3"], ["4"]]
+
+
 def test_failed_transfer_is_retried_once() -> None:
     """A transient download failure is retried and the file still transfers."""
     files = FakeFiles(download_failures={"f1": 1})
