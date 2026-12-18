@@ -42,6 +42,7 @@ def test_pool_reserves_a_worker_per_service(registry: List[object]) -> None:
     registry.extend([object(), object()])
 
     assert _max_workers(service.migration_task_runner(3)) == 5
+    assert _max_workers(service.migration_task_runner(3, services=0)) == 3
 
 
 def test_unbounded_pool_ignores_prefect_thread_pool_setting(
@@ -60,6 +61,8 @@ def test_batch_workers_must_be_positive(registry: List[object]) -> None:
 
 
 def test_application_services_are_registered() -> None:
-    """Every service task the migration flow submits reserves a worker."""
+    """Every service task reserves a worker on top of the default batch bound."""
     assert migrate_test_monitor_task in service.SERVICE_TASKS
-    assert _max_workers(migrate_flow.task_runner) > len(service.SERVICE_TASKS)
+    assert _max_workers(migrate_flow.task_runner) == (
+        len(service.SERVICE_TASKS) + service.DEFAULT_BATCH_WORKERS
+    )
