@@ -1,8 +1,13 @@
 """Transfer discovered files to their mapped destination workspaces in batches."""
 
 import logging
+import time
 from contextlib import AbstractContextManager
 from typing import Any, List, Mapping, Protocol, Sequence
+
+import requests
+from urllib3.exceptions import InvalidHeader
+from urllib3.util.retry import Retry
 
 from slcli.migration.annotations import MIGRATION_ID, SOURCE_HOSTNAME, SOURCE_ID
 from slcli.migration.files.client import FileContent
@@ -11,7 +16,10 @@ from slcli.migration.flows.batching import partition_by_weight
 from slcli.migration.workspaces import WorkspaceMapping
 
 _logger = logging.getLogger(__name__)
-UPLOAD_ATTEMPTS = 2
+UPLOAD_ATTEMPTS = 6
+UPLOAD_BACKOFF_SECONDS = 2.0
+UPLOAD_MAX_DELAY_SECONDS = 60.0
+_sleep = time.sleep
 DEFAULT_FILE_BATCH_BYTES = 256 * 1024 * 1024  # 256 MB
 
 
@@ -65,7 +73,7 @@ def transfer_batch(
     """Upload one batch of files, each to the workspace mapped from its source workspace.
 
     The batch holds only files that reconciliation left to migrate.
-    A failed upload is retried once. A file that still fails is recorded without
+    A failed upload is retried with backoff. A file that still fails is recorded without
     stopping the others.
 
     Args:
@@ -121,7 +129,12 @@ def _upload_with_retry(
     workspace_id: str,
     properties: Mapping[str, Any],
 ) -> str:
-    """Retry once with a fresh download."""
+    """Upload with a fresh download per attempt, backing off between attempts.
+
+    Backoff gives an overloaded or restarting destination time to recover. The
+    server's ``Retry-After`` delay is honored when present. A replay cannot
+    duplicate a file because the requested ID is fixed.
+    """
     for attempt in range(1, UPLOAD_ATTEMPTS + 1):
         try:
             with source.download_file(file.id) as content:
@@ -134,14 +147,35 @@ def _upload_with_retry(
                 )
         except Exception as exc:
             _logger.warning(
-                "File %s in workspace %s failed to transfer (attempt %d of %d): %s: %s",
+                "File %s in workspace %s failed to transfer (attempt %d of %d): %s: %s%s",
                 file.id,
                 file.workspace,
                 attempt,
                 UPLOAD_ATTEMPTS,
                 type(exc).__name__,
                 exc,
+                _response_detail(exc),
             )
             if attempt == UPLOAD_ATTEMPTS:
                 raise
+            _sleep(_retry_delay(exc, attempt))
     raise AssertionError("unreachable")
+
+
+def _response_detail(exc: Exception) -> str:
+    """Return the start of an HTTP error's response body for diagnostics."""
+    if isinstance(exc, requests.HTTPError) and exc.response is not None and exc.response.text:
+        return f" ({exc.response.text[:300]})"
+    return ""
+
+
+def _retry_delay(exc: Exception, attempt: int) -> float:
+    """Return the server's Retry-After delay, or capped exponential backoff."""
+    response = exc.response if isinstance(exc, requests.HTTPError) else None
+    retry_after = response.headers.get("Retry-After") if response is not None else None
+    if retry_after:
+        try:
+            return Retry().parse_retry_after(retry_after)
+        except InvalidHeader:
+            pass
+    return min(UPLOAD_BACKOFF_SECONDS * 2 ** (attempt - 1), UPLOAD_MAX_DELAY_SECONDS)

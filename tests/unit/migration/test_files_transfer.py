@@ -2,20 +2,26 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 import pytest
+import requests
 from prefect import flow
 from prefect.settings import temporary_settings
 from prefect.testing.utilities import prefect_test_harness
+from requests.structures import CaseInsensitiveDict
 
 from slcli.migration.annotations import MIGRATION_ID, SOURCE_HOSTNAME, SOURCE_ID
 from slcli.migration.connection import MigrationConnection
+from slcli.migration.files import transfer as transfer_module
 from slcli.migration.files.client import FileContent, SourceFile
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
 from slcli.migration.files.reconciliation import FileReconciliation, reconcile_files
 from slcli.migration.files.transfer import (
+    UPLOAD_ATTEMPTS,
     split_into_batches,
     transfer_batch,
 )
@@ -217,7 +223,15 @@ def test_oversized_file_forms_its_own_batch() -> None:
     assert [[file.id for file in batch] for batch in batches] == [["big"], ["small"]]
 
 
-def test_failed_transfer_is_retried_once() -> None:
+@pytest.fixture(autouse=True)
+def sleeps(monkeypatch: pytest.MonkeyPatch) -> List[float]:
+    """Record upload backoff instead of sleeping."""
+    recorded: List[float] = []
+    monkeypatch.setattr(transfer_module, "_sleep", recorded.append)
+    return recorded
+
+
+def test_failed_transfer_is_retried() -> None:
     """A transient download failure is retried and the file still transfers."""
     files = FakeFiles(download_failures={"f1": 1})
     batch = [DiscoveredFile(id="f1", workspace="Lab")]
@@ -240,6 +254,37 @@ def test_failed_upload_reopens_download_for_retry() -> None:
     assert [upload["data"] for upload in files.uploads] == [b"f1", b"f1"]
 
 
+def test_failed_upload_backs_off_honoring_retry_after(sleeps: List[float]) -> None:
+    """Every failure is replayed after the server's Retry-After or an exponential backoff."""
+    in_30_seconds = format_datetime(datetime.now(timezone.utc) + timedelta(seconds=30), usegmt=True)
+    statuses = [
+        (429, {"Retry-After": "120"}),
+        (429, {"Retry-After": in_30_seconds}),
+        (503, {}),
+        (400, {}),
+    ]
+
+    class FlakyFiles(FakeFiles):
+        def upload_file(self, *args: Any, **kwargs: Any) -> str:
+            if not statuses:
+                return super().upload_file(*args, **kwargs)
+            status, headers = statuses.pop(0)
+            response = requests.Response()
+            response.status_code, response.headers = status, CaseInsensitiveDict(headers)
+            raise requests.HTTPError(response=response)
+
+    files = FlakyFiles()
+    batch = [DiscoveredFile(id="f1", workspace="Lab")]
+
+    transfer = _transfer(files, batch, {"f1": "new-f1"})
+
+    assert transfer == FileTransfer(transferred=1)
+    assert sleeps[0] == 120.0
+    assert 25.0 < sleeps[1] <= 30.0
+    assert sleeps[2:] == [8.0, 16.0]
+    assert files.downloads == ["f1"] * 5
+
+
 def test_server_assigned_different_id_fails_the_file() -> None:
     """A destination that ignores the requested ID cannot be matched later, so it is a failure."""
     files = FakeFiles(assigned_ids={"new-f1": "server-id"})
@@ -254,8 +299,8 @@ def test_server_assigned_different_id_fails_the_file() -> None:
 
 
 def test_failed_file_is_isolated_from_the_others() -> None:
-    """A file failing both attempts is recorded while the remaining files still transfer."""
-    files = FakeFiles(download_failures={"f1": 2})
+    """A file failing every attempt is recorded while the remaining files still transfer."""
+    files = FakeFiles(download_failures={"f1": UPLOAD_ATTEMPTS})
     batch = [DiscoveredFile(id="f1", workspace="Lab"), DiscoveredFile(id="f2", workspace="Lab")]
 
     transfer = _transfer(files, batch, {"f1": "new-f1", "f2": "new-f2"})
@@ -264,7 +309,7 @@ def test_failed_file_is_isolated_from_the_others() -> None:
         transferred=1,
         failures=(FileFailure(id="f1", workspace="Lab", error_type="RuntimeError"),),
     )
-    assert files.downloads == ["f1", "f1", "f2"]
+    assert files.downloads == ["f1"] * UPLOAD_ATTEMPTS + ["f2"]
     assert [upload["id"] for upload in files.uploads] == ["new-f2"]
 
 
@@ -308,7 +353,7 @@ def test_batch_task_merges_already_migrated_files_with_transfers(task_files: Fak
 def test_batch_task_preserves_reconciliation_and_transfer_failures(task_files: FakeFiles) -> None:
     """A conflicting ID is never uploaded, and does not hide another file's upload failure."""
     task_files.existing = {"new-f1": {}}
-    task_files.download_failures = {"bad": 2}
+    task_files.download_failures = {"bad": UPLOAD_ATTEMPTS}
     result = transfer_file_batch_task.fn(
         MIGRATION,
         "source",
@@ -325,7 +370,7 @@ def test_batch_task_preserves_reconciliation_and_transfer_failures(task_files: F
             FileFailure(id="bad", workspace="Lab", error_type="RuntimeError"),
         )
     )
-    assert task_files.downloads == ["bad", "bad"]
+    assert task_files.downloads == ["bad"] * UPLOAD_ATTEMPTS
     assert task_files.uploads == []
 
 
@@ -349,7 +394,7 @@ def test_partial_file_batches_are_reported_and_reused_on_resume(
     task_files: FakeFiles, file_batch_cache: None
 ) -> None:
     """An exhausted file error permits other transfers and is not retried on resume."""
-    task_files.download_failures = {"bad": 2}
+    task_files.download_failures = {"bad": UPLOAD_ATTEMPTS}
     discovery = _discovery(
         DiscoveredFile(id="bad", workspace="Lab"), DiscoveredFile(id="good", workspace="Lab")
     )
@@ -362,7 +407,7 @@ def test_partial_file_batches_are_reported_and_reused_on_resume(
         failures=(FileFailure(id="bad", workspace="Lab", error_type="RuntimeError"),),
     )
     assert [first, resumed] == [expected, expected]
-    assert task_files.downloads == ["bad", "bad", "good"]
+    assert task_files.downloads == ["bad"] * UPLOAD_ATTEMPTS + ["good"]
     assert [upload["id"] for upload in task_files.uploads] == ["new-good"]
 
 
