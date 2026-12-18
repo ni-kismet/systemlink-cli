@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Dict, List
 
 import pytest
-from prefect.settings import PREFECT_API_URL, temporary_settings
 
 from slcli.migration.connection import MigrationConnection, resolve_migration_connection
 from slcli.migration.feeds.apply import apply_feed
@@ -22,7 +21,6 @@ from slcli.migration.feeds.destination_client import DestinationFeedClient
 from slcli.migration.feeds.discovery import discover_feeds
 from slcli.migration.feeds.planning import plan_feeds
 from slcli.migration.feeds.reconciliation import reconcile_feeds
-from slcli.migration.limits import ensure_migration_limits
 from slcli.ssl_trust import inject_os_trust
 from tests.e2e.feed_service import FeedServiceClient
 from tests.e2e.migration_endpoints import (
@@ -49,7 +47,7 @@ class SeededFeed:
 
 
 @pytest.fixture(scope="module")
-def seeded() -> Generator[SeededFeed, None, None]:
+def seeded(migration_limits: str) -> Generator[SeededFeed, None, None]:
     """Create the source feed and upload the packages, then delete the feed afterward."""
     profile = os.getenv(SOURCE_PROFILE_ENV)
     if not profile:
@@ -86,7 +84,7 @@ def _delete_destination_feeds(
 
 
 def test_planned_feed_is_created_with_its_packages_and_reapplied_without_uploads(
-    seeded: SeededFeed, test_prefect_server: str
+    seeded: SeededFeed,
 ) -> None:
     """Apply creates the feed and uploads every package; a rerun finds them all."""
     profile = os.getenv(DESTINATION_PROFILE_ENV)
@@ -99,31 +97,29 @@ def test_planned_feed_is_created_with_its_packages_and_reapplied_without_uploads
     )
     source = SourceFeedClient(seeded.connection)
 
-    with temporary_settings(updates={PREFECT_API_URL: test_prefect_server}):
-        ensure_migration_limits()
-        destination = DestinationFeedClient(destination_connection)
-        _delete_destination_feeds(destination_connection, destination, destination_workspace_id)
-        try:
-            discovery = discover_feeds(
-                source,
-                {seeded.workspace_id: E2EWorkspace.SOURCE.value},
-                {E2EWorkspace.SOURCE.value: DESTINATION_WORKSPACE},
-            )
-            planned = reconcile_feeds(
-                destination,
-                plan_feeds(discovery),
-                {DESTINATION_WORKSPACE: destination_workspace_id},
-            )
-            [feed] = [feed for feed in planned.feeds if feed.id == seeded.feed_id]
-            assert feed.reconciliation is not None
-            assert feed.reconciliation.action == "create"
+    destination = DestinationFeedClient(destination_connection)
+    _delete_destination_feeds(destination_connection, destination, destination_workspace_id)
+    try:
+        discovery = discover_feeds(
+            source,
+            {seeded.workspace_id: E2EWorkspace.SOURCE.value},
+            {E2EWorkspace.SOURCE.value: DESTINATION_WORKSPACE},
+        )
+        planned = reconcile_feeds(
+            destination,
+            plan_feeds(discovery),
+            {DESTINATION_WORKSPACE: destination_workspace_id},
+        )
+        [feed] = [feed for feed in planned.feeds if feed.id == seeded.feed_id]
+        assert feed.reconciliation is not None
+        assert feed.reconciliation.action == "create"
 
-            first = apply_feed(source, destination, feed, destination_workspace_id, 0)
-            assert first.destination_feed_id is not None
-            listed = destination.list_packages(first.destination_feed_id)
-            second = apply_feed(source, destination, feed, destination_workspace_id, 1, first)
-        finally:
-            _delete_destination_feeds(destination_connection, destination, destination_workspace_id)
+        first = apply_feed(source, destination, feed, destination_workspace_id, 0)
+        assert first.destination_feed_id is not None
+        listed = destination.list_packages(first.destination_feed_id)
+        second = apply_feed(source, destination, feed, destination_workspace_id, 1, first)
+    finally:
+        _delete_destination_feeds(destination_connection, destination, destination_workspace_id)
 
     assert (first.status, first.created) == ("migrated", True)
     assert sorted((p.file_name, p.status) for p in first.packages) == [

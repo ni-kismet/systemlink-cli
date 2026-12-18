@@ -60,8 +60,11 @@ class FakeDestination:
         self.store_before_error = False
         self.uploads: List[str] = []
         self.created: List[str] = []
+        self.list_error: Optional[requests.RequestException] = None
 
     def list_feeds(self, workspace_id: Optional[str]) -> Sequence[DestinationFeed]:
+        if self.list_error is not None:
+            raise self.list_error
         return [feed for feed in self.feeds if feed.workspace == workspace_id]
 
     def list_packages(self, feed_id: str) -> Sequence[DestinationPackage]:
@@ -252,6 +255,42 @@ def test_recovery_preserves_upload_of_a_planned_existing_package() -> None:
         )
     assert third.bytes_transferred == 8
     assert destination.uploads.count("a.nipkg") == 1
+
+
+def test_recovery_keeps_an_upload_made_with_a_stale_source_md5() -> None:
+    """A package uploaded despite stale source MD5 metadata is not a conflict on recovery."""
+    destination = FakeDestination()
+    feed = _planned(destination, _package("a.nipkg", b"stale"), _package("b.nipkg"))
+    source = FakeSource({"b.nipkg": SourcePackageError("Timeout", False, "r")})
+
+    first = apply_feed(source, destination, feed, WORKSPACE, 0)
+    source.errors.clear()
+    second = apply_feed(source, destination, feed, WORKSPACE, 1, first)
+
+    assert (first.status, second.status) == ("retryable", "migrated")
+    assert [(p.file_name, p.status) for p in second.packages] == [
+        ("a.nipkg", "migrated"),
+        ("b.nipkg", "migrated"),
+    ]
+    assert second.bytes_transferred == 8
+
+
+def test_failed_recovery_read_keeps_earlier_package_outcomes() -> None:
+    """A recovery that cannot read the destination keeps what earlier generations recorded."""
+    destination = FakeDestination()
+    feed = _planned(destination, _package("a.nipkg"), _package("b.nipkg"))
+    source = FakeSource({"b.nipkg": SourcePackageError("Timeout", False, "r")})
+    first = apply_feed(source, destination, feed, WORKSPACE, 0)
+    destination.list_error = requests.ConnectionError()
+
+    second = apply_feed(source, destination, feed, WORKSPACE, 1, first)
+    destination.list_error = None
+    source.errors.clear()
+    third = apply_feed(source, destination, feed, WORKSPACE, 2, second)
+
+    assert second.status == "retryable"
+    assert second.packages == first.packages
+    assert (third.status, third.bytes_transferred) == ("migrated", 8)
 
 
 def test_missing_source_package_fails_without_stopping_the_feed() -> None:

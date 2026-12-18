@@ -162,8 +162,10 @@ def apply_feed(
         planned_uploads,
     )
     packages: List[PackageOutcome] = []
+    reconciled = False
     try:
         results = _reconcile_batch(destination, batch)
+        reconciled = True
         to_upload: List[DiscoveredPackage] = []
         for package, result in zip(feed.packages, results):
             if result.action == "upload":
@@ -187,6 +189,9 @@ def apply_feed(
             raise_if_interrupted()
             packages.append(_upload(source, destination, batch, batch.destination_feed_id, package))
     except _FeedStopped as stop:
+        if not reconciled:
+            # No new package evidence; keep the earlier generation's results.
+            packages = list(batch.previous_packages.values())
         return _finish(batch, started, packages, stop)
     return _finish(batch, started, packages)
 
@@ -355,6 +360,18 @@ def _found_package(
     batch: _Batch, package: DiscoveredPackage, result: PackageReconciliation
 ) -> PackageOutcome:
     """Return the outcome of a planned package that batch-wise reconciliation found."""
+    previous = batch.previous_packages.get(package.id)
+    # An earlier generation's upload stays migrated even if the source MD5 was stale,
+    # as long as the destination still holds that same package.
+    if (
+        previous is not None
+        and previous.status in ("migrated", "accepted_existing")
+        and (
+            result.action != "content_conflict"
+            or previous.destination_package_id == result.destination_package_id
+        )
+    ):
+        return previous.model_copy(update={"destination_package_id": result.destination_package_id})
     if result.action == "content_conflict":
         return PackageOutcome(
             package_id=package.id,
@@ -364,9 +381,6 @@ def _found_package(
             conflict=result.conflict,
         )
     planned = _planned_package_action(batch.plan, package.id)
-    previous = batch.previous_packages.get(package.id)
-    if previous is not None and previous.status in ("migrated", "accepted_existing"):
-        return previous.model_copy(update={"destination_package_id": result.destination_package_id})
     return PackageOutcome(
         package_id=package.id,
         file_name=package.file_name,

@@ -748,3 +748,19 @@ def test_prefect_server(tmp_path_factory: pytest.TempPathFactory) -> Generator[s
 
     with ManagedPrefectServer(Path(tmp_path_factory.mktemp("prefect-home"))) as api_url:
         yield api_url
+
+
+@pytest.fixture(scope="module")
+def migration_limits(test_prefect_server: str) -> Generator[str, None, None]:
+    """Point Prefect at the test server and create the migration's global limits.
+
+    Migration sessions take a strict Prefect rate-limit slot for every feed
+    service request, so any test that sends one through them needs these limits.
+    """
+    from prefect.settings import PREFECT_API_URL, temporary_settings
+
+    from slcli.migration.limits import ensure_migration_limits
+
+    with temporary_settings(updates={PREFECT_API_URL: test_prefect_server}):
+        ensure_migration_limits()
+        yield test_prefect_server

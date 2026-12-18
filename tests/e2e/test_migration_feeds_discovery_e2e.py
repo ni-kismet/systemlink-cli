@@ -73,7 +73,7 @@ class SeededFeeds:
 
 
 @pytest.fixture(scope="module")
-def seeded() -> Generator[SeededFeeds, None, None]:
+def seeded(migration_limits: str) -> Generator[SeededFeeds, None, None]:
     """Create the fixture feeds and upload their packages, then delete the feeds afterward."""
     profile = os.getenv(SOURCE_PROFILE_ENV)
     if not profile:
