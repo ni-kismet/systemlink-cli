@@ -1,7 +1,8 @@
 """Versioned compact models for SLS feed discovery and planning."""
 
+from collections import Counter
 from enum import Enum
-from typing import Literal, Optional, Tuple
+from typing import Dict, Literal, Optional, Tuple
 
 from pydantic import BaseModel, ConfigDict, computed_field
 
@@ -10,6 +11,12 @@ from slcli.migration.schema import VersionedModel
 FeedDecision = Literal["include", "exclude"]
 FeedAction = Literal["create", "reuse", "accept_existing", "skip"]
 PackageAction = Literal["upload", "accept_existing", "content_conflict"]
+PackageStatus = Literal["migrated", "accepted_existing", "conflict", "failed", "retryable"]
+FeedStatus = Literal[
+    "migrated", "accepted_existing", "incomplete", "conflict", "failed", "retryable"
+]
+FINAL_FEED_STATUSES = frozenset({"migrated", "accepted_existing", "conflict"})
+"""Statuses that end a feed's recovery chain; every other status is resumed."""
 
 
 class FeedExclusionReason(str, Enum):
@@ -199,3 +206,109 @@ class FeedDiscovery(_Persisted, VersionedModel):
     def unknown_size_count(self) -> int:
         """Return the number of packages without a known size in included feeds."""
         return sum(feed.unknown_size_count for feed in self.included)
+
+
+class PackageOutcome(_Persisted):
+    """The apply outcome of one planned package."""
+
+    package_id: str
+    file_name: str
+    status: PackageStatus
+    destination_package_id: Optional[str] = None
+    bytes_transferred: int = 0
+    conflict: Optional[PackageConflict] = None
+    error_type: Optional[str] = None
+    """For example ``IncompatiblePackageError`` or ``Timeout``."""
+    request_id: Optional[str] = None
+
+
+class FeedOutcome(_Persisted):
+    """The apply outcome of one included feed, from its latest batch or from the plan."""
+
+    feed_id: str
+    source_workspace: str
+    planned_action: FeedAction
+    """The global reconciliation action from the plan."""
+    destination_workspace_id: Optional[str] = None
+    destination_feed_id: Optional[str] = None
+    created: bool = False
+    """True when a migration of this feed created the destination feed (creation record)."""
+    status: FeedStatus
+    conflicts: Tuple[FeedConflict, ...] = ()
+    matching_feed_ids: Tuple[str, ...] = ()
+    error_type: Optional[str] = None
+    request_id: Optional[str] = None
+    packages: Tuple[PackageOutcome, ...] = ()
+    generation: int = 0
+    """0 for the original batch, or for a feed without a batch; n for the n-th recovery."""
+    elapsed_seconds: float = 0.0
+
+    @property
+    def final(self) -> bool:
+        """Return whether no later recovery generation is needed."""
+        return self.status in FINAL_FEED_STATUSES
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def bytes_transferred(self) -> int:
+        """Return the bytes uploaded for this feed's packages."""
+        return sum(package.bytes_transferred for package in self.packages)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def retryable(self) -> bool:
+        """Return whether the feed or any package failed for a likely transient reason."""
+        return self.status == "retryable" or any(
+            package.status == "retryable" for package in self.packages
+        )
+
+    @property
+    def failure_count(self) -> int:
+        """Return the feed's own failure, if any, plus its failed or retryable packages."""
+        feed_failed = self.status == "failed" or (
+            self.status == "retryable" and self.error_type is not None
+        )
+        return int(feed_failed) + sum(
+            package.status in ("failed", "retryable") for package in self.packages
+        )
+
+
+class FeedMigration(VersionedModel):
+    """Latest apply outcome per included feed; recovery outcomes replace earlier ones."""
+
+    model_config = ConfigDict(frozen=True)
+
+    feeds: Tuple[FeedOutcome, ...] = ()
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def source_to_destination_feed_ids(self) -> Dict[str, str]:
+        """Return the destination feed ID of every feed that has one."""
+        return {
+            feed.feed_id: feed.destination_feed_id
+            for feed in self.feeds
+            if feed.destination_feed_id is not None
+        }
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def status_counts(self) -> Dict[str, int]:
+        """Return the number of feeds with each status."""
+        return dict(Counter(feed.status for feed in self.feeds))
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def bytes_transferred(self) -> int:
+        """Return the bytes uploaded across every feed."""
+        return sum(feed.bytes_transferred for feed in self.feeds)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def pending_recovery(self) -> Tuple[str, ...]:
+        """Return the IDs of feeds whose latest outcome is not final."""
+        return tuple(feed.feed_id for feed in self.feeds if not feed.final)
+
+    @property
+    def failure_count(self) -> int:
+        """Return failed feeds and packages; conflicts are not failures."""
+        return sum(feed.failure_count for feed in self.feeds)

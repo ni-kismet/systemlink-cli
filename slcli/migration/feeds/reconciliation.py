@@ -109,29 +109,7 @@ def reconcile_feed(
             conflicts=tuple(conflicts),
         )
 
-    destination_packages = {package.file_name: package for package in list_packages(candidate.id)}
-    package_results: List[PackageReconciliation] = []
-    for package in feed.packages:
-        destination_package = destination_packages.get(package.file_name)
-        package_result = _reconcile_package(package, destination_package)
-        package_results.append(package_result)
-        if package_result.action == "content_conflict" and destination_package is not None:
-            _logger.warning(
-                "Feed package content conflict: feed=%s package=%s file_name=%s "
-                "destination_feed=%s destination_package=%s reason=%s "
-                "source_md5=%s source_size=%s destination_md5=%s destination_size=%s",
-                feed.id,
-                package.id,
-                package.file_name,
-                candidate.id,
-                destination_package.id,
-                package_result.conflict.value if package_result.conflict else None,
-                package.md5,
-                package.size_bytes,
-                destination_package.md5,
-                destination_package.size,
-            )
-    packages = tuple(package_results)
+    packages = reconcile_packages(feed, list_packages(candidate.id), candidate.id)
     action: FeedAction = (
         "accept_existing"
         if all(package.action == "accept_existing" for package in packages)
@@ -144,6 +122,46 @@ def reconcile_feed(
         matching_feed_ids=matching_ids,
         packages=packages,
     )
+
+
+def reconcile_packages(
+    feed: DiscoveredFeed,
+    destination_packages: Sequence[DestinationPackage],
+    destination_feed_id: Optional[str] = None,
+) -> Tuple[PackageReconciliation, ...]:
+    """Compare every planned package of a feed with one destination feed's packages.
+
+    Args:
+        feed: The planned source feed.
+        destination_packages: Packages listed by the matching destination feed.
+        destination_feed_id: The destination feed's ID, for logs.
+
+    Returns:
+        One result per planned package, in planned order.
+    """
+    by_name = {package.file_name: package for package in destination_packages}
+    package_results: List[PackageReconciliation] = []
+    for package in feed.packages:
+        destination_package = by_name.get(package.file_name)
+        package_result = reconcile_package(package, destination_package)
+        package_results.append(package_result)
+        if package_result.action == "content_conflict" and destination_package is not None:
+            _logger.warning(
+                "Feed package content conflict: feed=%s package=%s file_name=%s "
+                "destination_feed=%s destination_package=%s reason=%s "
+                "source_md5=%s source_size=%s destination_md5=%s destination_size=%s",
+                feed.id,
+                package.id,
+                package.file_name,
+                destination_feed_id,
+                destination_package.id,
+                package_result.conflict.value if package_result.conflict else None,
+                package.md5,
+                package.size_bytes,
+                destination_package.md5,
+                destination_package.size,
+            )
+    return tuple(package_results)
 
 
 def reconcile_feeds(
@@ -238,9 +256,10 @@ def raise_authorization_failure(scope: str) -> Iterator[None]:
         ) from exc
 
 
-def _reconcile_package(
+def reconcile_package(
     source: DiscoveredPackage, destination: Optional[DestinationPackage]
 ) -> PackageReconciliation:
+    """Compare one planned package with the same-name destination package, if any."""
     if destination is None:
         return PackageReconciliation(package_id=source.id, action="upload")
 

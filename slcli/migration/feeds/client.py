@@ -3,6 +3,8 @@
 import logging
 import time
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any, Dict, List, Mapping, Optional
 from urllib.parse import quote
 
@@ -11,9 +13,31 @@ from pydantic import model_validator
 
 from slcli.migration.api import REQUEST_TIMEOUT_SECONDS, ApiModel
 from slcli.migration.connection import MigrationConnection
+from slcli.migration.feeds.models import DiscoveredPackage
+from slcli.migration.streaming import CHUNK_SIZE, FileContent, content_length
 
 _logger = logging.getLogger(__name__)
 REQUEST_ID_HEADER = "X-Request-Id"
+SOURCE_MISSING = "source_missing"
+UNKNOWN_LENGTH = "unknown_length"
+
+
+class SourcePackageError(Exception):
+    """A source package download that failed.
+
+    Attributes:
+        error_type: ``source_missing``, ``unknown_length``, or the HTTP or
+            connection error name.
+        terminal: Whether retrying the download cannot succeed without operator action.
+        request_id: The ``X-Request-Id`` sent with the download.
+    """
+
+    def __init__(self, error_type: str, terminal: bool, request_id: str) -> None:
+        """Initialize a source package download failure."""
+        super().__init__(f"{error_type} (request_id={request_id})")
+        self.error_type = error_type
+        self.terminal = terminal
+        self.request_id = request_id
 
 
 class SourceFeed(ApiModel):
@@ -90,7 +114,8 @@ class SourceFeedClient:
             connection: Profile-bound connection to the SLS repository service.
             session: Session for every request; a profile-bound session when None.
         """
-        self._base_url = f"{connection.base_url}/nirepo/v1"
+        self._server_url = connection.base_url.rstrip("/")
+        self._base_url = f"{self._server_url}/nirepo/v1"
         self._session = session or connection.create_session()
 
     def list_feeds(self) -> List[SourceFeed]:
@@ -106,6 +131,68 @@ class SourceFeedClient:
             feed_id,
         )
         return _PackageList.model_validate(body).packages
+
+    @contextmanager
+    def download_package(self, package: DiscoveredPackage) -> Iterator[FileContent]:
+        """Stream one package's content; the download is closed when the context exits.
+
+        The length comes from ``Content-Length``, falling back to the planned size,
+        because a streamed multipart upload needs a fixed length.
+
+        Raises:
+            SourcePackageError: If the package is missing (terminal), its length is
+                unknown (terminal), another 4xx is returned (terminal), or the
+                server or connection fails (retryable).
+        """
+        path = package.download_path or (
+            f"/nirepo/v1/files/packages/{quote(package.file_name, safe='')}"
+        )
+        request_id = str(uuid.uuid4())
+        try:
+            response = self._session.get(
+                f"{self._server_url}{path}",
+                headers={REQUEST_ID_HEADER: request_id, "Accept-Encoding": "identity"},
+                stream=True,
+                timeout=REQUEST_TIMEOUT_SECONDS,
+            )
+        except requests.RequestException as exc:
+            _logger.error(
+                "SLS request failed: GET %s package=%s error=%s request_id=%s",
+                path,
+                package.id,
+                type(exc).__name__,
+                request_id,
+            )
+            raise SourcePackageError(type(exc).__name__, False, request_id) from exc
+        try:
+            if not response.ok:
+                _logger.error(
+                    "SLS request failed: GET %s package=%s status=%d request_id=%s",
+                    path,
+                    package.id,
+                    response.status_code,
+                    request_id,
+                )
+                status = response.status_code
+                if status == 404:
+                    raise SourcePackageError(SOURCE_MISSING, True, request_id)
+                raise SourcePackageError(f"HTTP{status}", status < 500, request_id)
+            length = content_length(response)
+            if length is None:
+                length = package.size_bytes
+            if length is None:
+                raise SourcePackageError(UNKNOWN_LENGTH, True, request_id)
+            _logger.debug(
+                "SLS request: GET %s status=%d package=%s bytes=%d request_id=%s",
+                path,
+                response.status_code,
+                package.id,
+                length,
+                request_id,
+            )
+            yield FileContent(chunks=response.iter_content(CHUNK_SIZE), length=length)
+        finally:
+            response.close()
 
     def _get(self, path: str, params: Dict[str, str], feed_id: Optional[str] = None) -> Any:
         request_id = str(uuid.uuid4())

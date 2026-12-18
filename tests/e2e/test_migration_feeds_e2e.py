@@ -34,7 +34,7 @@ class SeededFeed:
 
 
 @pytest.fixture(scope="module")
-def seeded() -> Generator[SeededFeed, None, None]:
+def seeded(migration_limits: str) -> Generator[SeededFeed, None, None]:
     """Create the feed and upload the packages, then delete the feed afterward.
 
     Uploads overwrite, so the fixed packages never accumulate in the package pool.

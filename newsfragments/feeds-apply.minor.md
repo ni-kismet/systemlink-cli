@@ -1,0 +1,1 @@
+Migration creates feeds and transfers their packages, and resuming a migration recovers feeds it left incomplete. Throttled package uploads retry with fresh source streams, and recovery preserves earlier upload attribution and transferred-byte counts.

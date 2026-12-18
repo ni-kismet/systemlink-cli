@@ -13,6 +13,7 @@ from urllib3.connectionpool import ConnectionPool
 from urllib3.response import BaseHTTPResponse
 from urllib3.util.retry import Retry
 
+from slcli.migration.limits import FEED_REQUEST_RATE_LIMIT, FEED_SERVICE_PATH, LimitedAdapter
 from slcli.profiles import Profile, ProfileConfig
 from slcli.ssl_trust import use_standard_ssl_context
 from slcli.utils import get_auth_headers, profile_ssl_verify, resolve_profile_auth
@@ -128,9 +129,17 @@ class MigrationConnection:
             session.mount(f"{base}/{path.lstrip('/')}", HTTPAdapter(max_retries=_QUERY_RETRY))
         return session
 
-    def create_write_session(self) -> requests.Session:
-        """Return a session for non-idempotent writes that never replays ambiguous failures."""
-        return self._session(_WRITE_RETRY)
+    def create_write_session(self, *, retry_status: bool = True) -> requests.Session:
+        """Return a session for non-idempotent writes.
+
+        Args:
+            retry_status: Retry explicit back-pressure responses. Disable for streamed
+                bodies that cannot be replayed; connection failures remain retryable.
+        """
+        retry = _WRITE_RETRY
+        if not retry_status:
+            retry = retry.new(status=0, status_forcelist=(), respect_retry_after_header=False)
+        return self._session(retry)
 
     def _session(self, retry: Retry) -> requests.Session:
         session = _ProfileSession(self.ssl_verify)
@@ -138,6 +147,11 @@ class MigrationConnection:
         adapter = HTTPAdapter(max_retries=retry)
         session.mount("https://", adapter)
         session.mount("http://", adapter)
+        # Every destination feed service request shares one Prefect rate limit.
+        session.mount(
+            f"{self.base_url.rstrip('/')}/{FEED_SERVICE_PATH}",
+            LimitedAdapter(FEED_REQUEST_RATE_LIMIT, max_retries=retry),
+        )
         return session
 
 

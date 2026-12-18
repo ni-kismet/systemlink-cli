@@ -110,7 +110,7 @@ def _discovered_feed(
 
 
 def test_feed_reconciliation_matches_configuration_and_package_content(
-    unique_id: str,
+    unique_id: str, migration_limits: str
 ) -> None:
     """Matching feeds are reused; configuration and content conflicts are preserved."""
     profile = os.getenv(DESTINATION_PROFILE_ENV)

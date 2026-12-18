@@ -3,23 +3,21 @@
 import json
 import re
 import uuid
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Union
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
 from urllib.parse import quote, urlsplit
 
 import requests
 from pydantic import AwareDatetime
-from urllib3.fields import RequestField
 
 from slcli.migration.annotations import SOURCE_HOSTNAME
 from slcli.migration.api import REQUEST_TIMEOUT_SECONDS, ApiModel
 from slcli.migration.connection import MigrationConnection
+from slcli.migration.streaming import CHUNK_SIZE, FileContent, content_length, multipart_body
 
 PAGE_SIZE = 1000
 ID_QUERY_SIZE = 100
-CHUNK_SIZE = 1024 * 1024
 
 
 class SourceFile(ApiModel):
@@ -56,52 +54,6 @@ class _UploadResponse(ApiModel):
     uri: str
 
 
-@dataclass(frozen=True)
-class FileContent:
-    """Streamed file bytes and their length, when the server reported it."""
-
-    chunks: Iterable[bytes]
-    length: Optional[int] = None
-
-
-class _SizedBody:
-    """An iterable request body whose length lets requests send Content-Length."""
-
-    def __init__(self, parts: Iterable[bytes], length: int) -> None:
-        self._parts = parts
-        self._length = length
-
-    def __iter__(self) -> Iterator[bytes]:
-        return iter(self._parts)
-
-    def __len__(self) -> int:
-        return self._length
-
-
-def _multipart_body(
-    boundary: str, fields: Mapping[str, str], filename: str, content: FileContent
-) -> Union[_SizedBody, Iterator[bytes]]:
-    """Stream form fields followed by the file part, without buffering the file."""
-    preamble = b""
-    for name, value in fields.items():
-        field = RequestField(name=name, data=value)
-        field.make_multipart()
-        preamble += f"--{boundary}\r\n{field.render_headers()}{value}\r\n".encode("utf-8")
-    file_field = RequestField(name="file", data=b"", filename=filename)
-    file_field.make_multipart(content_type="application/octet-stream")
-    preamble += f"--{boundary}\r\n{file_field.render_headers()}".encode("utf-8")
-    epilogue = f"\r\n--{boundary}--\r\n".encode("utf-8")
-
-    def parts() -> Iterator[bytes]:
-        yield preamble
-        yield from content.chunks
-        yield epilogue
-
-    if content.length is None:
-        return parts()
-    return _SizedBody(parts(), len(preamble) + content.length + len(epilogue))
-
-
 class FilesClient:
     """Query, download, and upload files using one profile-bound migration connection."""
 
@@ -135,7 +87,7 @@ class FilesClient:
             response.raise_for_status()
             yield FileContent(
                 chunks=response.iter_content(CHUNK_SIZE),
-                length=_content_length(response),
+                length=content_length(response),
             )
         finally:
             response.close()
@@ -175,7 +127,7 @@ class FilesClient:
         response = self._session.post(
             f"{self._base_url}/upload-files",
             params={"workspace": workspace_id},
-            data=_multipart_body(boundary, fields, filename, content),
+            data=multipart_body(boundary, fields, filename, content),
             headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
             timeout=REQUEST_TIMEOUT_SECONDS,
         )
@@ -245,12 +197,3 @@ class FilesClient:
         IDs are looked up in chunks of ``ID_QUERY_SIZE`` so each request stays bounded.
         """
         return {file.id for file in self.query_files_by_ids(ids)}
-
-
-def _content_length(response: requests.Response) -> Optional[int]:
-    """Return the length of the bytes iter_content yields, when known."""
-    # iter_content decodes compressed bodies, so an encoded Content-Length would be wrong.
-    if response.headers.get("Content-Encoding", "identity").lower() != "identity":
-        return None
-    value = response.headers.get("Content-Length", "")
-    return int(value) if value.isdigit() else None
