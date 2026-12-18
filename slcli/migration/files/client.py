@@ -4,9 +4,10 @@ import json
 import re
 import uuid
 from collections.abc import Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Union
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Union
 from urllib.parse import quote, urlsplit
 
 import requests
@@ -18,6 +19,7 @@ from slcli.migration.api import REQUEST_TIMEOUT_SECONDS, ApiModel
 from slcli.migration.connection import MigrationConnection
 
 PAGE_SIZE = 1000
+PAGE_QUERY_WORKERS = 4
 ID_QUERY_SIZE = 100
 CHUNK_SIZE = 1024 * 1024
 
@@ -50,6 +52,7 @@ class SourceFile(ApiModel):
 
 class _FilePage(ApiModel):
     available_files: List[SourceFile] = []
+    total_count: Optional[int] = None
 
 
 class _UploadResponse(ApiModel):
@@ -201,29 +204,55 @@ class FilesClient:
     def _query_workspace(self, workspace_id: str, query: Dict[str, Any]) -> Iterator[SourceFile]:
         """Yield the files in one workspace that match a query, paging with skip/take.
 
-        The server caps ``take`` at ``PAGE_SIZE`` and returns no continuation
-        token, so a page shorter than ``PAGE_SIZE`` marks the last page.
+        The server caps ``take`` at ``PAGE_SIZE`` and returns no continuation token.
+        Deep skip offsets are slow on some servers, so once the first page reports
+        ``totalCount`` the remaining pages are fetched in parallel and yielded in order.
+        Without ``totalCount``, pages are fetched one at a time until a short page.
         """
-        skip = 0
-        while True:
-            params: Dict[str, Any] = {
-                "skip": skip,
-                "take": PAGE_SIZE,
-                "workspace": workspace_id,
-            }
-            response = self._session.post(
-                f"{self._base_url}/query-files",
-                params=params,
-                json=query,
-                timeout=REQUEST_TIMEOUT_SECONDS,
+        first_page = self._query_page(workspace_id, query, 0, PAGE_SIZE)
+        yield from first_page.available_files
+        if len(first_page.available_files) < PAGE_SIZE:
+            return
+        if first_page.total_count is None:
+            yield from self._query_pages_until_short(workspace_id, query)
+        else:
+            yield from self._query_pages_in_parallel(
+                workspace_id, query, _remaining_page_bounds(first_page.total_count)
             )
-            response.raise_for_status()
-            page = _FilePage.model_validate(response.json())
-            yield from page.available_files
 
+    def _query_pages_in_parallel(
+        self, workspace_id: str, query: Dict[str, Any], page_bounds: List[Tuple[int, int]]
+    ) -> Iterator[SourceFile]:
+        with ThreadPoolExecutor(max_workers=PAGE_QUERY_WORKERS) as executor:
+            pages = executor.map(
+                lambda bounds: self._query_page(workspace_id, query, *bounds), page_bounds
+            )
+            for page in pages:
+                yield from page.available_files
+
+    def _query_pages_until_short(
+        self, workspace_id: str, query: Dict[str, Any]
+    ) -> Iterator[SourceFile]:
+        skip = PAGE_SIZE
+        while True:
+            page = self._query_page(workspace_id, query, skip, PAGE_SIZE)
+            yield from page.available_files
             if len(page.available_files) < PAGE_SIZE:
                 return
             skip += PAGE_SIZE
+
+    def _query_page(
+        self, workspace_id: str, query: Dict[str, Any], skip: int, take: int
+    ) -> "_FilePage":
+        params: Dict[str, Any] = {"skip": skip, "take": take, "workspace": workspace_id}
+        response = self._session.post(
+            f"{self._base_url}/query-files",
+            params=params,
+            json=query,
+            timeout=REQUEST_TIMEOUT_SECONDS,
+        )
+        response.raise_for_status()
+        return _FilePage.model_validate(response.json())
 
     def query_files_by_ids(self, ids: Sequence[str]) -> Iterator[SourceFile]:
         """Yield metadata for the requested file IDs, in bounded chunks."""
@@ -245,6 +274,17 @@ class FilesClient:
         IDs are looked up in chunks of ``ID_QUERY_SIZE`` so each request stays bounded.
         """
         return {file.id for file in self.query_files_by_ids(ids)}
+
+
+def _remaining_page_bounds(total_count: int) -> List[Tuple[int, int]]:
+    """Return the (skip, take) of every page after the first.
+
+    Some servers stall when a page extends past ``totalCount``, so the last take is clamped.
+    """
+    return [
+        (skip, min(PAGE_SIZE, total_count - skip))
+        for skip in range(PAGE_SIZE, total_count, PAGE_SIZE)
+    ]
 
 
 def _content_length(response: requests.Response) -> Optional[int]:
