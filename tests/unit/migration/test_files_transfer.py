@@ -1,6 +1,8 @@
 """Tests for transferring discovered files to destination workspaces."""
 
 from collections.abc import Iterator
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence
@@ -254,7 +256,13 @@ def test_failed_upload_reopens_download_for_retry() -> None:
 
 def test_failed_upload_backs_off_honoring_retry_after(sleeps: List[float]) -> None:
     """Every failure is replayed after the server's Retry-After or an exponential backoff."""
-    statuses = [(429, {"Retry-After": "3"}), (503, {}), (400, {})]
+    in_30_seconds = format_datetime(datetime.now(timezone.utc) + timedelta(seconds=30), usegmt=True)
+    statuses = [
+        (429, {"Retry-After": "120"}),
+        (429, {"Retry-After": in_30_seconds}),
+        (503, {}),
+        (400, {}),
+    ]
 
     class FlakyFiles(FakeFiles):
         def upload_file(self, *args: Any, **kwargs: Any) -> str:
@@ -271,8 +279,10 @@ def test_failed_upload_backs_off_honoring_retry_after(sleeps: List[float]) -> No
     transfer = _transfer(files, batch, {"f1": "new-f1"})
 
     assert transfer == FileTransfer(transferred=1)
-    assert sleeps == [3.0, 4.0, 8.0]
-    assert files.downloads == ["f1"] * 4
+    assert sleeps[0] == 120.0
+    assert 25.0 < sleeps[1] <= 30.0
+    assert sleeps[2:] == [8.0, 16.0]
+    assert files.downloads == ["f1"] * 5
 
 
 def test_server_assigned_different_id_fails_the_file() -> None:

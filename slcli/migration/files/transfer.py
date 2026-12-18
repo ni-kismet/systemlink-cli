@@ -6,6 +6,8 @@ from contextlib import AbstractContextManager
 from typing import Any, List, Mapping, Protocol, Sequence
 
 import requests
+from urllib3.exceptions import InvalidHeader
+from urllib3.util.retry import Retry
 
 from slcli.migration.annotations import MIGRATION_ID, SOURCE_HOSTNAME, SOURCE_ID
 from slcli.migration.files.client import FileContent
@@ -168,11 +170,12 @@ def _response_detail(exc: Exception) -> str:
 
 
 def _retry_delay(exc: Exception, attempt: int) -> float:
-    """Return the server's Retry-After delay, or exponential backoff."""
-    delay = UPLOAD_BACKOFF_SECONDS * 2 ** (attempt - 1)
-    if isinstance(exc, requests.HTTPError) and exc.response is not None:
+    """Return the server's Retry-After delay, or capped exponential backoff."""
+    response = exc.response if isinstance(exc, requests.HTTPError) else None
+    retry_after = response.headers.get("Retry-After") if response is not None else None
+    if retry_after:
         try:
-            delay = float(exc.response.headers.get("Retry-After", ""))
-        except ValueError:
+            return Retry().parse_retry_after(retry_after)
+        except InvalidHeader:
             pass
-    return min(max(delay, 0.0), UPLOAD_MAX_DELAY_SECONDS)
+    return min(UPLOAD_BACKOFF_SECONDS * 2 ** (attempt - 1), UPLOAD_MAX_DELAY_SECONDS)
