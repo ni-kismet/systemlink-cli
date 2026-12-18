@@ -6,6 +6,7 @@ references are not migrated yet. Results remain incomplete until the separate
 completion stage runs after file transfer.
 """
 
+import json
 import logging
 import re
 import uuid
@@ -21,6 +22,7 @@ from typing import (
     Optional,
     Sequence,
     Set,
+    Tuple,
     Type,
     TypeVar,
 )
@@ -50,6 +52,8 @@ from slcli.migration.workspaces import MappedWorkspace, WorkspaceMapping
 _logger = logging.getLogger(__name__)
 
 STEP_CHUNK_SIZE = 500
+# Keeps step requests under common 1 MB proxy body limits.
+STEP_CHUNK_MAX_BYTES = 768 * 1024
 ROOT_STEP_ID = "root"
 FILTER_CHUNK_SIZE = 100
 _SERVER_ID = re.compile(r"^[A-Za-z0-9-]+$")
@@ -334,69 +338,104 @@ def _migrate_result_steps(
     created: Mapping[str, str],
     unresolved_by_result: Mapping[str, tuple[str, ...]],
 ) -> ResultStepsOutput:
-    migrated: List[MigratedItem] = []
-    failed: List[FailedItem] = []
+    """Create the steps of every created result in shared, size-bounded requests.
+
+    The destination rate-limits requests rather than steps, so steps from many
+    results are combined. A failed request fails every result with a step in it,
+    and later steps of a failed result are not sent.
+    """
+    step_counts: Dict[str, int] = {}
+    requests_by_result: Dict[str, List[Tuple[int, Dict[str, object]]]] = {}
+    errors: Dict[str, Exception] = {}
     for source_id, destination_id in created.items():
         try:
-            steps = _migrate_result_steps_for_result(
-                source, destination, context, source_id, destination_id
-            )
+            steps = [
+                Step.model_validate(record)
+                for record in source.query_records("steps", "resultId == @0", [source_id])
+            ]
+            requests_by_result[source_id] = _step_requests(context, destination_id, steps)
+            step_counts[source_id] = len(steps)
         except Exception as exc:
-            failed.append(
-                _failed(source_id, "steps", exc, destination_id).model_copy(
-                    update={"unresolved_file_ids": unresolved_by_result[source_id]}
-                )
-            )
-        else:
-            migrated.append(
-                MigratedItem(
-                    source_id=source_id,
-                    destination_id=destination_id,
-                    steps=steps,
-                    unresolved_file_ids=unresolved_by_result[source_id],
-                )
-            )
+            errors[source_id] = exc
+
+    source_by_destination = {created[s]: s for s in requests_by_result}
+    to_create = [
+        request
+        for _, request in sorted(
+            (item for items in requests_by_result.values() for item in items),
+            key=lambda item: item[0],
+        )
+    ]
+    for chunk in _step_chunks(to_create):
+        chunk = [r for r in chunk if source_by_destination[str(r["resultId"])] not in errors]
+        if not chunk:
+            continue
+        chunk_results = {source_by_destination[str(r["resultId"])] for r in chunk}
+        try:
+            response = destination.create_steps(chunk)
+        except Exception as exc:
+            errors.update({source_id: exc for source_id in chunk_results})
+            continue
+        if response.failed or response.error:
+            names = ", ".join(response.error.names() if response.error else [])
+            failed_results = {
+                source_by_destination.get(str(step.get("resultId")), "") for step in response.failed
+            } & chunk_results or chunk_results
+            for source_id in failed_results:
+                errors[source_id] = NotCreated(f"Steps not created; {names}")
+
+    migrated = [
+        MigratedItem(
+            source_id=source_id,
+            destination_id=destination_id,
+            steps=step_counts[source_id],
+            unresolved_file_ids=unresolved_by_result[source_id],
+        )
+        for source_id, destination_id in created.items()
+        if source_id not in errors
+    ]
+    failed = [
+        _failed(source_id, "steps", exc, created[source_id]).model_copy(
+            update={"unresolved_file_ids": unresolved_by_result[source_id]}
+        )
+        for source_id, exc in errors.items()
+    ]
     return ResultStepsOutput(migrated=tuple(migrated), failed=tuple(failed))
 
 
-def _migrate_result_steps_for_result(
-    source: TestMonitorSource,
-    destination: DestinationWriter,
-    context: MigrationContext,
-    source_id: str,
-    destination_id: str,
-) -> int:
-    """Migrate the steps of a created result.
-
-    Returns:
-        The number of steps migrated.
-    """
-    steps = [
-        Step.model_validate(record)
-        for record in source.query_records("steps", "resultId == @0", [source_id])
-    ]
-    _migrate_steps(destination, context, destination_id, steps)
-    return len(steps)
+def _step_chunks(requests: Sequence[Dict[str, object]]) -> Iterator[List[Dict[str, object]]]:
+    """Split step requests by count and by serialized size."""
+    chunk: List[Dict[str, object]] = []
+    size = 0
+    for request in requests:
+        request_size = len(json.dumps(request, separators=(",", ":"))) + 1
+        if chunk and (len(chunk) >= STEP_CHUNK_SIZE or size + request_size > STEP_CHUNK_MAX_BYTES):
+            _logger.debug("Step request: steps=%d bytes=%d", len(chunk), size)
+            yield chunk
+            chunk, size = [], 0
+        chunk.append(request)
+        size += request_size
+    if chunk:
+        _logger.debug("Step request: steps=%d bytes=%d", len(chunk), size)
+        yield chunk
 
 
-def _migrate_steps(
-    destination: DestinationWriter,
+def _step_requests(
     context: MigrationContext,
     destination_result_id: str,
     steps: Sequence[Step],
-) -> None:
-    """Create every step under the destination result with derived step IDs.
+) -> List[Tuple[int, Dict[str, object]]]:
+    """Build create requests for a result's steps with derived step IDs.
 
     Step IDs are derived from the migration, destination result, and source step,
     so they are reproducible and a retried batch reuses the IDs it sent before.
     The destination accepts client-supplied step IDs and orders parents within a
-    request, but a parent must exist before a later request references it. Sorting
-    by path depth keeps each parent in the same or an earlier chunk than its children.
-    Top-level steps keep the ``root`` pseudo-parent.
+    request, but a parent must exist before a later request references it. Each
+    request is paired with its path depth so sorting keeps a parent in the same or an
+    earlier chunk than its children. Top-level steps keep the ``root`` pseudo-parent.
 
     Raises:
         KeyError: If a step's parent is not ``root`` or another step of the result.
-        NotCreated: If the destination did not create every step.
     """
     namespace = uuid.UUID(context.migration_id)
     step_ids = {
@@ -406,24 +445,20 @@ def _migrate_steps(
             for step in steps
         },
     }
-    to_create = [
-        step.create_request(
-            {
-                "stepId": step_ids[step.step_id],
-                "parentId": step_ids[step.parent_id],
-                "resultId": destination_result_id,
-                "properties": context.annotate(step),
-            }
+    return [
+        (
+            len(step.path_ids),
+            step.create_request(
+                {
+                    "stepId": step_ids[step.step_id],
+                    "parentId": step_ids[step.parent_id],
+                    "resultId": destination_result_id,
+                    "properties": context.annotate(step),
+                }
+            ),
         )
-        for step in sorted(steps, key=lambda step: len(step.path_ids))
+        for step in steps
     ]
-    created = 0
-    for chunk in _chunks(to_create, STEP_CHUNK_SIZE):
-        response = destination.create_steps(chunk)
-        created += len(response.created)
-        if response.failed or response.error:
-            errors = ", ".join(response.error.names() if response.error else [])
-            raise NotCreated(f"{created} of {len(steps)} steps created; {errors}")
 
 
 def log_batch(result: BatchResult) -> None:

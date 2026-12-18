@@ -1,5 +1,6 @@
 """Unit tests for Test Monitor batch migration logic."""
 
+import json
 import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -25,7 +26,7 @@ from slcli.migration.testmonitor.migration import (
     literal_id_filter,
 )
 from slcli.migration.testmonitor.models import BatchResult, DiscoveredProduct, DiscoveredResult
-from slcli.migration.testmonitor.records import Result
+from slcli.migration.testmonitor.records import Result, Step
 from slcli.migration.testmonitor.writer import ApiError, Record, WriteResponse
 from slcli.migration.workspaces import MappedWorkspace, WorkspaceMapping
 
@@ -390,9 +391,46 @@ def test_step_failure_leaves_result_incomplete() -> None:
         "NotCreated",
         "new-r1",
     )
-    assert failure.detail == "1 of 2 steps created; StepRejected"
+    assert failure.detail == "Steps not created; StepRejected"
     assert len(destination.step_calls) == 1
     assert not destination.updates
+
+
+def test_steps_of_many_results_share_requests_and_failures_stay_with_their_result() -> None:
+    """Steps from a batch's results go out together; a rejected step fails only its result."""
+    source = FakeSource(
+        {
+            "results": [_source_result("r1"), _source_result("r2")],
+            "steps": [_step("s1", "r1"), _step("s2", "r2"), _step("c2", "r2", "root", "s2")],
+        }
+    )
+    destination = FakeDestination(reject={"s1"})
+
+    batch = migrate_results(source, destination, CONTEXT, 0, [_result("r1"), _result("r2")], {})
+
+    assert [[s["properties"][SOURCE_ID] for s in call] for call in destination.step_calls] == [
+        ["s1", "s2", "c2"]
+    ]
+    assert [(item.source_id, item.steps) for item in batch.migrated] == [("r2", 2)]
+    assert [item.source_id for item in batch.failed] == ["r1"]
+
+
+def test_step_requests_are_split_by_payload_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A byte limit splits step requests before the count limit is reached."""
+    source = FakeSource(
+        {"results": [_source_result("r1")], "steps": [_step(f"p{i}", "r1") for i in range(3)]}
+    )
+    destination = FakeDestination()
+    one_step = migration._step_requests(CONTEXT, "new-r1", [Step.model_validate(_step("p0", "r1"))])
+    monkeypatch.setattr(
+        migration,
+        "STEP_CHUNK_MAX_BYTES",
+        2 * len(json.dumps(one_step[0][1], separators=(",", ":"))) + 10,
+    )
+
+    migrate_results(source, destination, CONTEXT, 0, [_result("r1")], {})
+
+    assert [len(call) for call in destination.step_calls] == [2, 1]
 
 
 def test_step_query_errors_are_reported() -> None:
