@@ -358,6 +358,24 @@ def test_query_files_by_ids_returns_metadata_in_bounded_chunks(
     ]
 
 
+def test_query_generated_ids_in_use_uses_larger_chunks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Generated IDs rarely match, so they are checked in larger chunks than lookups."""
+    monkeypatch.setattr("slcli.migration.files.client.ID_QUERY_SIZE", 1)
+    monkeypatch.setattr("slcli.migration.files.client.GENERATED_ID_QUERY_SIZE", 2)
+    session = FakeSession([{"availableFiles": [{"id": "g2"}]}, {"availableFiles": []}])
+    client = FilesClient(CONNECTION, session)  # type: ignore[arg-type]
+
+    in_use = client.query_generated_ids_in_use(["g1", "g2", "g3"])
+
+    assert in_use == {"g2"}
+    assert [(call["params"], call["json"]["idsQuery"]["ids"]) for call in session.calls] == [
+        ({"take": 2}, ["g1", "g2"]),
+        ({"take": 1}, ["g3"]),
+    ]
+
+
 def test_files_client_enables_post_retries_only_for_query_files_route() -> None:
     """The client's default session safely retries read-only query POSTs."""
     client = FilesClient(CONNECTION)
