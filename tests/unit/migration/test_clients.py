@@ -309,6 +309,29 @@ def test_query_files_fetches_empty_page_after_exact_full_page() -> None:
     assert [call["params"]["skip"] for call in session.calls] == [0, FILES_PAGE_SIZE]
 
 
+def test_query_files_fetches_remaining_pages_in_order_with_clamped_take(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Pages after the first are fetched by skip; the last take never exceeds totalCount."""
+    monkeypatch.setattr("slcli.migration.files.client.PAGE_SIZE", 2)
+    files = [{"id": f"f{i}"} for i in range(5)]
+    calls: List[Dict[str, Any]] = []
+
+    class SkipSession:
+        def post(self, url: str, **kwargs: Any) -> FakeResponse:
+            params = kwargs["params"]
+            calls.append(params)
+            page = files[params["skip"] : params["skip"] + params["take"]]
+            return FakeResponse({"availableFiles": page, "totalCount": len(files)})
+
+    client = FilesClient(CONNECTION, SkipSession())  # type: ignore[arg-type]
+
+    result = list(client.query_files("lab-id"))
+
+    assert [file.id for file in result] == [f"f{i}" for i in range(5)]
+    assert sorted((call["skip"], call["take"]) for call in calls) == [(0, 2), (2, 2), (4, 1)]
+
+
 def test_query_files_migrated_from_filters_one_workspace_by_source_hostname() -> None:
     session = FakeSession([{"availableFiles": [{"id": "f1", "created": "2026-01-01T00:00:00Z"}]}])
     client = FilesClient(CONNECTION, session)  # type: ignore[arg-type]
