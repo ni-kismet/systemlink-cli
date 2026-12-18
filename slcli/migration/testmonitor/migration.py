@@ -407,7 +407,7 @@ def _create_steps(
     step_batches: Sequence[List[_RequestBody]],
     created_results: Sequence[CreatedResult],
 ) -> Dict[str, Exception]:
-    """Create each batch of steps.
+    """Create each batch of steps, skipping steps of results that already failed.
 
     Returns:
         The create error for each source result ID with a rejected step.
@@ -415,15 +415,19 @@ def _create_steps(
     source_ids = {result.destination_id: result.source_id for result in created_results}
     errors: Dict[str, Exception] = {}
     for step_batch in step_batches:
-        response = destination.create_steps(step_batch)
-        errors.update(_rejected_results(response, step_batch, source_ids))
+        remaining_steps = [
+            body for body in step_batch if source_ids[str(body["resultId"])] not in errors
+        ]
+        if remaining_steps:
+            response = destination.create_steps(remaining_steps)
+            errors.update(_fail_results_with_rejected_steps(response, remaining_steps, source_ids))
     return errors
 
 
-def _rejected_results(
+def _fail_results_with_rejected_steps(
     response: WriteResponse, step_batch: Sequence[_RequestBody], source_ids: Mapping[str, str]
 ) -> Dict[str, Exception]:
-    """Return the source result IDs whose steps the destination rejected.
+    """Fail each source result that owns a step the destination rejected.
 
     When the response does not identify rejected steps, every result in the batch fails.
     """
@@ -490,13 +494,13 @@ def _create_results(
 
 
 def _size_bounded_chunks(
-    items: Sequence[_T], request_body: Callable[[_T], _RequestBody]
+    items: Sequence[_T], get_request_body: Callable[[_T], _RequestBody]
 ) -> List[List[_T]]:
     """Split items into chunks whose create requests fit the byte limit, then the item limit."""
     chunks: List[List[_T]] = [[]]
     chunk_bytes = 0
     for item in items:
-        item_bytes = len(json.dumps(request_body(item), separators=(",", ":"))) + 1
+        item_bytes = len(json.dumps(get_request_body(item)).encode("utf-8")) + 2
         chunk_full = (
             len(chunks[-1]) >= CREATE_MAX_ITEMS or chunk_bytes + item_bytes > CREATE_MAX_BYTES
         )

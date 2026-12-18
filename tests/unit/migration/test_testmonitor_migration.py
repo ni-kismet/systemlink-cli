@@ -415,6 +415,32 @@ def test_steps_of_many_results_share_requests_and_failures_stay_with_their_resul
     assert [item.source_id for item in batch.failed] == ["r1"]
 
 
+def test_steps_of_a_failed_result_are_not_sent_in_later_requests(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Once a result has a rejected step, its remaining steps are skipped."""
+    monkeypatch.setattr(migration, "CREATE_MAX_ITEMS", 1)
+    source = FakeSource(
+        {
+            "results": [_source_result("r1"), _source_result("r2")],
+            "steps": [
+                _step("parent", "r1"),
+                _step("child", "r1", "root", "parent"),
+                _step("s2", "r2"),
+            ],
+        }
+    )
+    destination = FakeDestination(reject={"parent"})
+
+    batch = migrate_results(source, destination, CONTEXT, 0, [_result("r1"), _result("r2")], {})
+
+    assert [[s["properties"][SOURCE_ID] for s in call] for call in destination.step_calls] == [
+        ["parent"],
+        ["s2"],
+    ]
+    assert [item.source_id for item in batch.failed] == ["r1"]
+
+
 def test_step_requests_are_split_by_payload_size(monkeypatch: pytest.MonkeyPatch) -> None:
     """A byte limit splits step requests before the count limit is reached."""
     source = FakeSource(
@@ -425,7 +451,7 @@ def test_step_requests_are_split_by_payload_size(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(
         migration,
         "CREATE_MAX_BYTES",
-        2 * len(json.dumps(one_step[0][1], separators=(",", ":"))) + 10,
+        2 * len(json.dumps(one_step[0].body)) + 10,
     )
 
     migrate_results(source, destination, CONTEXT, 0, [_result("r1")], {})
