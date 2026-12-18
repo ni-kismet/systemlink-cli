@@ -18,7 +18,7 @@ from slcli.migration.files.transfer_task import transfer_files_task
 from slcli.migration.flows.service import migration_task_runner
 from slcli.migration.interrupt import raise_if_interrupted, wait_for_task
 from slcli.migration.schema import VersionedModel
-from slcli.migration.state import MigrationDiscovery
+from slcli.migration.state import MigrationDiscovery, open_migration_run
 from slcli.migration.summary import MAX_LISTED_ITEMS
 from slcli.migration.testmonitor.migration_task import migrate_test_monitor_task
 from slcli.migration.testmonitor.models import TestMonitorMigration
@@ -61,6 +61,15 @@ def format_file_transfer_summary(transfer: FileTransfer) -> str:
     return "\n".join(lines)
 
 
+def read_plan_discovery(migration_id: str) -> MigrationDiscovery:
+    """Return the discovery of the run's completed plan.
+
+    Discovery grows with the migrated data, so it is read from the run instead of being passed
+    as a flow parameter, which Prefect limits in size.
+    """
+    return open_migration_run(migration_id).read_plan().discovery
+
+
 @flow(
     name="systemlink-migration",
     flow_run_name="migration-{migration_id}",
@@ -75,7 +84,6 @@ def migrate_flow(
     workspace_mappings: Optional[Dict[str, str]],
     product_batch_size: int,
     result_batch_size: int,
-    discovery: MigrationDiscovery,
     asset_batch_size: int,
 ) -> MigrationOutcome:
     """Apply previously discovered resources to the destination.
@@ -90,10 +98,10 @@ def migrate_flow(
         workspace_mappings: Source to destination workspace names; all by name when None.
         product_batch_size: Products per migration task.
         result_batch_size: Results, with their steps, per migration task.
-        discovery: Completed discovery results, including the planned file IDs.
         asset_batch_size: Assets per reconciliation task.
     """
     raise_if_interrupted()
+    discovery = read_plan_discovery(migration_id)
     click.echo("Creating missing destination workspaces...")
     mapping = synchronize_workspaces_task(
         migration_id, destination_profile, discovery.workspaces, workspace_mappings

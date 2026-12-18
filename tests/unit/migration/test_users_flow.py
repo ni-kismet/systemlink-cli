@@ -42,6 +42,7 @@ def test_flow_reviews_users_after_workspace_synchronization(
         feeds=FeedDiscovery(),
         assets=AssetDiscovery(),
     )
+    monkeypatch.setattr("slcli.migration.flows.migrate.read_plan_discovery", lambda _id: discovery)
     migration = TestMonitorMigration()
     future = MagicMock()
     future.result.return_value = migration
@@ -92,7 +93,7 @@ def test_flow_reviews_users_after_workspace_synchronization(
     )
     monkeypatch.setattr("slcli.migration.flows.migrate.migrate_assets_task", _AssetTask())
 
-    outcome = migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery, 10)
+    outcome = migration_flow.fn("migration", "source", "destination", None, 10, 10, 10)
 
     assert events == ["workspaces", "review", "users", "files", "test monitor", "assets"]
     users_future.result.assert_called_once()
@@ -122,9 +123,10 @@ def test_flow_does_not_start_migrations_if_review_aborts(
         feeds=FeedDiscovery(),
         assets=AssetDiscovery(),
     )
+    monkeypatch.setattr("slcli.migration.flows.migrate.read_plan_discovery", lambda _id: discovery)
 
     with pytest.raises(click.Abort):
-        migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery, 10)
+        migration_flow.fn("migration", "source", "destination", None, 10, 10, 10)
 
     users.submit.assert_not_called()
     synchronize.assert_called_once()
@@ -171,9 +173,10 @@ def test_missing_selected_user_permission_stops_after_workspace_synchronization(
         feeds=FeedDiscovery(),
         assets=AssetDiscovery(),
     )
+    monkeypatch.setattr("slcli.migration.flows.migrate.read_plan_discovery", lambda _id: discovery)
 
     with pytest.raises(click.ClickException, match="required permissions are missing"):
-        migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery, 10)
+        migration_flow.fn("migration", "source", "destination", None, 10, 10, 10)
 
     synchronize.assert_called_once()
     users.submit.assert_not_called()
@@ -252,9 +255,10 @@ def test_resume_after_missing_user_permissions_reuses_workspaces_and_review(
         feeds=FeedDiscovery(),
         assets=AssetDiscovery(),
     )
+    monkeypatch.setattr("slcli.migration.flows.migrate.read_plan_discovery", lambda _id: discovery)
 
     def apply() -> None:
-        migration_flow("migration", "source", "destination", None, 10, 10, discovery, 10)
+        migration_flow("migration", "source", "destination", None, 10, 10, 10)
 
     with pytest.raises(click.ClickException, match="required permissions are missing"):
         apply()
@@ -313,9 +317,10 @@ def test_flow_reports_first_failure_without_joining_later_migrations(
         feeds=FeedDiscovery(),
         assets=AssetDiscovery(),
     )
+    monkeypatch.setattr("slcli.migration.flows.migrate.read_plan_discovery", lambda _id: discovery)
 
     with pytest.raises(RuntimeError, match="users failed"):
-        migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery, 10)
+        migration_flow.fn("migration", "source", "destination", None, 10, 10, 10)
 
     files.result.assert_not_called()
     test_monitor.result.assert_not_called()
@@ -359,6 +364,7 @@ def test_flow_resume_after_resource_failure_keeps_user_review(
         feeds=FeedDiscovery(),
         assets=AssetDiscovery(),
     )
+    monkeypatch.setattr("slcli.migration.flows.migrate.read_plan_discovery", lambda _id: discovery)
     file_future = MagicMock()
     file_future.result.return_value = FileTransfer()
     test_future = MagicMock()
@@ -385,7 +391,6 @@ def test_flow_resume_after_resource_failure_keeps_user_review(
             {"Lab2": "New Lab2"},
             10,
             10,
-            discovery,
             10,
         )
 

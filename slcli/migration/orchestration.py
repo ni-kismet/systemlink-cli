@@ -132,7 +132,6 @@ def _execute_plan(run: MigrationRun, api_url: str, plan: MigrationPlan) -> Migra
                 inputs.workspace_mappings,
                 inputs.product_batch_size,
                 inputs.result_batch_size,
-                plan.discovery,
                 inputs.asset_batch_size,
             )
         except ValueError as exc:
