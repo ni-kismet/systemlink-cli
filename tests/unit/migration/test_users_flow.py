@@ -1,5 +1,6 @@
 """Tests for user migration flow orchestration."""
 
+from pathlib import Path
 from types import SimpleNamespace
 from typing import List
 from unittest.mock import MagicMock
@@ -13,19 +14,21 @@ from slcli.migration.connection import MigrationConnection
 from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.models import FileDiscovery, FileTransfer
 from slcli.migration.flows.migrate import migrate_flow as migration_flow
-from slcli.migration.state import MigrationDiscovery
+from slcli.migration.flows.migrate import read_plan_discovery
+from slcli.migration.state import MigrationDiscovery, MigrationPlan, create_migration_run
 from slcli.migration.testmonitor.models import TestMonitorDiscovery, TestMonitorMigration
 from slcli.migration.users.models import UserMigrationSelections, UserToMigrate
 from slcli.migration.workspace_client import Workspace
 from slcli.migration.workspaces import DiscoveredWorkspaces, WorkspaceMapping, discover_workspaces
+from tests.migration_servers import SERVERS
 from tests.unit.migration.users_test_helpers import (
     FakeClient,
     make_mapping,
     make_policies,
     make_source_user,
     patch_clients,
-    prefect_results as _prefect_results,
 )
+from tests.unit.migration.users_test_helpers import prefect_results as _prefect_results
 
 prefect_results = _prefect_results
 
@@ -42,7 +45,7 @@ def test_flow_reviews_users_after_workspace_synchronization(
         feeds=FeedDiscovery(),
         assets=AssetDiscovery(),
     )
-    monkeypatch.setattr("slcli.migration.flows.migrate.read_plan_discovery", lambda _id: discovery)
+    monkeypatch.setattr("slcli.migration.flows.migrate.read_plan_discovery", lambda *_: discovery)
     migration = TestMonitorMigration()
     future = MagicMock()
     future.result.return_value = migration
@@ -93,7 +96,7 @@ def test_flow_reviews_users_after_workspace_synchronization(
     )
     monkeypatch.setattr("slcli.migration.flows.migrate.migrate_assets_task", _AssetTask())
 
-    outcome = migration_flow.fn("migration", "source", "destination", None, 10, 10, 10)
+    outcome = migration_flow.fn("migration", "source", "destination", None, 10, 10, "run", 10)
 
     assert events == ["workspaces", "review", "users", "files", "test monitor", "assets"]
     users_future.result.assert_called_once()
@@ -123,10 +126,10 @@ def test_flow_does_not_start_migrations_if_review_aborts(
         feeds=FeedDiscovery(),
         assets=AssetDiscovery(),
     )
-    monkeypatch.setattr("slcli.migration.flows.migrate.read_plan_discovery", lambda _id: discovery)
+    monkeypatch.setattr("slcli.migration.flows.migrate.read_plan_discovery", lambda *_: discovery)
 
     with pytest.raises(click.Abort):
-        migration_flow.fn("migration", "source", "destination", None, 10, 10, 10)
+        migration_flow.fn("migration", "source", "destination", None, 10, 10, "run", 10)
 
     users.submit.assert_not_called()
     synchronize.assert_called_once()
@@ -173,10 +176,10 @@ def test_missing_selected_user_permission_stops_after_workspace_synchronization(
         feeds=FeedDiscovery(),
         assets=AssetDiscovery(),
     )
-    monkeypatch.setattr("slcli.migration.flows.migrate.read_plan_discovery", lambda _id: discovery)
+    monkeypatch.setattr("slcli.migration.flows.migrate.read_plan_discovery", lambda *_: discovery)
 
     with pytest.raises(click.ClickException, match="required permissions are missing"):
-        migration_flow.fn("migration", "source", "destination", None, 10, 10, 10)
+        migration_flow.fn("migration", "source", "destination", None, 10, 10, "run", 10)
 
     synchronize.assert_called_once()
     users.submit.assert_not_called()
@@ -255,10 +258,10 @@ def test_resume_after_missing_user_permissions_reuses_workspaces_and_review(
         feeds=FeedDiscovery(),
         assets=AssetDiscovery(),
     )
-    monkeypatch.setattr("slcli.migration.flows.migrate.read_plan_discovery", lambda _id: discovery)
+    monkeypatch.setattr("slcli.migration.flows.migrate.read_plan_discovery", lambda *_: discovery)
 
     def apply() -> None:
-        migration_flow("migration", "source", "destination", None, 10, 10, 10)
+        migration_flow("migration", "source", "destination", None, 10, 10, "run", 10)
 
     with pytest.raises(click.ClickException, match="required permissions are missing"):
         apply()
@@ -317,10 +320,10 @@ def test_flow_reports_first_failure_without_joining_later_migrations(
         feeds=FeedDiscovery(),
         assets=AssetDiscovery(),
     )
-    monkeypatch.setattr("slcli.migration.flows.migrate.read_plan_discovery", lambda _id: discovery)
+    monkeypatch.setattr("slcli.migration.flows.migrate.read_plan_discovery", lambda *_: discovery)
 
     with pytest.raises(RuntimeError, match="users failed"):
-        migration_flow.fn("migration", "source", "destination", None, 10, 10, 10)
+        migration_flow.fn("migration", "source", "destination", None, 10, 10, "run", 10)
 
     files.result.assert_not_called()
     test_monitor.result.assert_not_called()
@@ -364,7 +367,7 @@ def test_flow_resume_after_resource_failure_keeps_user_review(
         feeds=FeedDiscovery(),
         assets=AssetDiscovery(),
     )
-    monkeypatch.setattr("slcli.migration.flows.migrate.read_plan_discovery", lambda _id: discovery)
+    monkeypatch.setattr("slcli.migration.flows.migrate.read_plan_discovery", lambda *_: discovery)
     file_future = MagicMock()
     file_future.result.return_value = FileTransfer()
     test_future = MagicMock()
@@ -391,6 +394,7 @@ def test_flow_resume_after_resource_failure_keeps_user_review(
             {"Lab2": "New Lab2"},
             10,
             10,
+            "run",
             10,
         )
 
@@ -413,3 +417,18 @@ def test_flow_resume_after_resource_failure_keeps_user_review(
         ("created-user", "destination-lab1", "collaborator-template"),
         ("created-user", "destination-lab2", "collaborator-template"),
     ]
+
+
+def test_plan_discovery_is_read_from_a_run_under_a_custom_root(tmp_path: Path) -> None:
+    """The flow reads the plan from the run directory it is given, not the default root."""
+    run = create_migration_run("source", "destination", None, tmp_path / "custom", **SERVERS)
+    discovery = MigrationDiscovery(
+        workspaces=DiscoveredWorkspaces(),
+        files=FileDiscovery(),
+        test_monitor=TestMonitorDiscovery(),
+        feeds=FeedDiscovery(),
+        assets=AssetDiscovery(),
+    )
+    run.write_plan(MigrationPlan(migration_id=run.migration_id, discovery=discovery))
+
+    assert read_plan_discovery(run.migration_id, str(run.directory)) == discovery
