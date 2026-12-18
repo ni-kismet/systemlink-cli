@@ -1,5 +1,7 @@
 """Tests for migration permission preflight."""
 
+import weakref
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from typing import Any, Dict, List
 from unittest.mock import MagicMock
@@ -802,6 +804,7 @@ def test_destination_preflight_failure_stops_before_workspace_sync(
     run.inputs.workspace_mappings = None
     plan = MagicMock()
     plan.discovery = _discovery()
+    monkeypatch.setattr(orchestration, "_read_plan", lambda _run: plan)
 
     expected_error, error_type = {
         "missing-permission": ("required permissions are missing", click.ClickException),
@@ -809,8 +812,31 @@ def test_destination_preflight_failure_stops_before_workspace_sync(
         "workspace-lookup": (None, requests.ConnectionError),
     }[failure]
     with pytest.raises(error_type, match=expected_error):
-        orchestration._execute_plan(run, "unused", plan)
+        orchestration.apply_saved_plan(run, "unused")
     migrate_flow.assert_not_called()
+
+
+def test_apply_saved_plan_releases_the_reviewed_plan_before_the_flow_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Plan:
+        discovery = _discovery()
+
+    plan_refs: List["weakref.ref[Plan]"] = []
+
+    def read_plan(_run: Any) -> Plan:
+        plan = Plan()
+        plan_refs.append(weakref.ref(plan))
+        return plan
+
+    monkeypatch.setattr(orchestration, "_read_plan", read_plan)
+    monkeypatch.setattr(orchestration, "_verify_migration_permissions", lambda *_args: None)
+    monkeypatch.setattr(orchestration, "_run_settings", lambda *_args: nullcontext())
+    monkeypatch.setattr(orchestration, "migrate_flow", lambda *_args: [ref() for ref in plan_refs])
+
+    live_plans = orchestration.apply_saved_plan(MagicMock(), "unused")
+
+    assert live_plans == [None]
 
 
 @pytest.mark.parametrize(("mappings", "warn"), [(None, True), ({"Lab": "Lab"}, False)])
