@@ -19,6 +19,7 @@ from slcli.migration.connection import MigrationConnection
 
 PAGE_SIZE = 1000
 ID_QUERY_SIZE = 100
+GENERATED_ID_QUERY_SIZE = 1000
 CHUNK_SIZE = 1024 * 1024
 
 
@@ -227,8 +228,11 @@ class FilesClient:
 
     def query_files_by_ids(self, ids: Sequence[str]) -> Iterator[SourceFile]:
         """Yield metadata for the requested file IDs, in bounded chunks."""
-        for start in range(0, len(ids), ID_QUERY_SIZE):
-            chunk = list(ids[start : start + ID_QUERY_SIZE])
+        return self._query_ids(ids, ID_QUERY_SIZE)
+
+    def _query_ids(self, ids: Sequence[str], chunk_size: int) -> Iterator[SourceFile]:
+        for start in range(0, len(ids), chunk_size):
+            chunk = list(ids[start : start + chunk_size])
             response = self._session.post(
                 f"{self._base_url}/query-files",
                 params={"take": len(chunk)},
@@ -245,6 +249,15 @@ class FilesClient:
         IDs are looked up in chunks of ``ID_QUERY_SIZE`` so each request stays bounded.
         """
         return {file.id for file in self.query_files_by_ids(ids)}
+
+    def query_generated_ids_in_use(self, ids: Sequence[str]) -> Set[str]:
+        """Return which freshly generated file IDs already exist on the server.
+
+        Random IDs almost never match, so larger chunks stay fast. Lookups that
+        mostly match use ``query_existing_ids``: some servers stall on large ID
+        queries with many matches.
+        """
+        return {file.id for file in self._query_ids(ids, GENERATED_ID_QUERY_SIZE)}
 
 
 def _content_length(response: requests.Response) -> Optional[int]:

@@ -37,14 +37,14 @@ class FakeDestination:
     ) -> List[SourceFile]:
         return self._migrated if workspace_id == "lab-dest" else []
 
-    def query_existing_ids(self, ids: Sequence[str]) -> Set[str]:
+    def query_generated_ids_in_use(self, ids: Sequence[str]) -> Set[str]:
         return set(ids) & self._existing
 
 
 class AlwaysConflicting(FakeDestination):
     """Reports every queried ID as already in use."""
 
-    def query_existing_ids(self, ids: Sequence[str]) -> Set[str]:
+    def query_generated_ids_in_use(self, ids: Sequence[str]) -> Set[str]:
         return set(ids)
 
 
