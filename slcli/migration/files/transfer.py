@@ -13,6 +13,7 @@ from slcli.migration.workspaces import WorkspaceMapping
 _logger = logging.getLogger(__name__)
 UPLOAD_ATTEMPTS = 2
 DEFAULT_FILE_BATCH_BYTES = 256 * 1024 * 1024  # 256 MB
+DEFAULT_FILE_BATCH_COUNT = 250
 
 
 class FileSource(Protocol):
@@ -41,16 +42,21 @@ class FileDestination(Protocol):
 def split_into_batches(
     discovery: FileDiscovery,
     max_bytes: int = DEFAULT_FILE_BATCH_BYTES,
+    max_files: int = DEFAULT_FILE_BATCH_COUNT,
 ) -> List[List[DiscoveredFile]]:
-    """Split files into batches of at most ``max_bytes``.
+    """Split files into batches of at most ``max_bytes`` and ``max_files``.
 
-    A file larger than ``max_bytes`` forms a batch of its own.
+    A file larger than ``max_bytes`` forms a batch of its own. The file cap spreads
+    many small files across enough batches to keep every batch worker busy.
     """
-    return partition_by_weight(
-        discovery.files,
-        max_bytes,
-        lambda file: file.size_bytes or 0,
+    batches_by_size = partition_by_weight(
+        discovery.files, max_bytes, lambda file: file.size_bytes or 0
     )
+    return [
+        batch[start : start + max_files]
+        for batch in batches_by_size
+        for start in range(0, len(batch), max_files)
+    ]
 
 
 def transfer_batch(
