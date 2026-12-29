@@ -273,12 +273,18 @@ def format_asset_plan(plan: AssetDiscovery) -> str:
     return "\n".join(lines)
 
 
-def format_asset_reconciliation(migration: AssetMigration) -> str:
-    """Return what this migration already wrote for the planned assets, and failed batches."""
-    incomplete = [
-        f"{migrated.source_id}: destination {migrated.destination_id}"
-        for batch in migration.batches
-        for migrated in batch.incomplete
+def format_asset_migration(migration: AssetMigration) -> str:
+    """Return what the asset migration wrote, the assets it left alone, and failed batches."""
+    actions = Counter(application.action for application in migration.applications)
+    unresolved = [
+        f"{application.source_id}: {application.action}, {application.reason}"
+        for application in migration.applications
+        if application.action in ("conflict", "failed")
+    ]
+    differing = [
+        f"{application.source_id}: {', '.join(application.conflicts)}"
+        for application in migration.applications
+        if application.conflicts
     ]
     failures = [
         f"batch {failure.batch} ({len(failure.source_ids)} assets): {failure.error_type}"
@@ -286,13 +292,17 @@ def format_asset_reconciliation(migration: AssetMigration) -> str:
     ]
     return "\n".join(
         [
-            "Asset reconciliation:",
-            "  Assets are not created or changed yet; this shows what this migration already "
-            "wrote.",
+            "Asset migration:",
+            "  Written assets stay incomplete until their calibration history is migrated.",
             f"  Already migrated: {sum(len(b.already_migrated) for b in migration.batches)}",
-            f"  To migrate: {sum(len(b.to_migrate) for b in migration.batches)}",
-            f"  Incomplete from an earlier attempt: {len(incomplete)}",
-            *_limited(incomplete, "(see log)"),
+            f"  Created: {actions['created']}",
+            f"  Created again after an earlier attempt: {actions['recreated']}",
+            f"  Accepted existing assets: {actions['accepted-existing']}",
+            f"  Accepted existing assets resumed after an earlier attempt: {actions['resumed']}",
+            f"  Conflicts or failures: {actions['conflict'] + actions['failed']}",
+            *_limited(unresolved, "(see log)"),
+            f"  Accepted existing assets left unchanged where they differ: {len(differing)}",
+            *_limited(differing, "(see log)"),
             f"  Failed batches: {len(failures)}",
             *_limited(failures, "failures (see log)"),
         ]

@@ -42,7 +42,7 @@ from slcli.migration.state import (
 from slcli.migration.summary import (
     failed_items,
     format_asset_plan,
-    format_asset_reconciliation,
+    format_asset_migration,
     format_migration_summary,
     format_summary,
     format_workspace_mapping,
@@ -382,7 +382,7 @@ def _apply(
     click.echo(format_workspace_mapping(outcome.mapping))
     click.echo(format_summary(test_monitor, files, feeds))
     click.echo(format_migration_summary(migration))
-    click.echo(format_asset_reconciliation(outcome.assets))
+    click.echo(format_asset_migration(outcome.assets))
     click.echo(f"Log: {log_path}")
     if _all_workspaces_failed(test_monitor, files):
         raise click.ClickException("Discovery failed for every workspace.")

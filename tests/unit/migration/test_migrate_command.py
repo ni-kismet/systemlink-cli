@@ -19,6 +19,7 @@ from slcli import migrate_click
 from slcli.migrate_click import register_migrate_command
 from slcli.migration import command, orchestration, trust
 from slcli.migration.assets.models import (
+    AssetApplication,
     AssetBatchFailure,
     AssetBatchReconciliation,
     AssetDiscovery,
@@ -1060,8 +1061,8 @@ def test_conflicts_alone_succeed(fake_discovery: FakeDiscovery) -> None:
     assert "Product conflicts: 1" in result.output
 
 
-def test_incomplete_assets_are_reported_without_failing(fake_discovery: FakeDiscovery) -> None:
-    """Assets left incomplete by an earlier attempt are reported and do not fail the run."""
+def test_asset_applications_are_reported_without_failing(fake_discovery: FakeDiscovery) -> None:
+    """Assets that were written, and conflicts with existing assets, do not fail the run."""
     fake_discovery.assets = AssetMigration(
         batches=(
             AssetBatchReconciliation(
@@ -1069,14 +1070,20 @@ def test_incomplete_assets_are_reported_without_failing(fake_discovery: FakeDisc
                 to_migrate=("a1", "a2"),
                 incomplete=(MigratedAsset(source_id="a2", destination_id="d2"),),
             ),
-        )
+        ),
+        applications=(
+            AssetApplication(source_id="a1", action="created", destination_id="n1"),
+            AssetApplication(
+                source_id="a2", action="conflict", destination_id="d2", reason="changed"
+            ),
+        ),
     )
 
     result = _migrate("run", "--source-profile", "source", "--destination-profile", "destination")
 
     assert result.exit_code == 0, result.output
-    assert "  To migrate: 2" in result.output
-    assert "    a2: destination d2" in result.output
+    assert "  Created: 1" in result.output
+    assert "    a2: conflict, changed" in result.output
 
 
 def test_failed_asset_batches_exit_non_zero_after_summary(fake_discovery: FakeDiscovery) -> None:

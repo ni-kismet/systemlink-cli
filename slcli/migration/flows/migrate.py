@@ -91,7 +91,7 @@ def migrate_flow(
         product_batch_size: Products per migration task.
         result_batch_size: Results, with their steps, per migration task.
         discovery: Completed discovery results, including the planned file IDs.
-        asset_batch_size: Assets per reconciliation task.
+        asset_batch_size: Assets per reconciliation and apply task.
     """
     raise_if_interrupted()
     click.echo("Creating missing destination workspaces...")
@@ -121,8 +121,11 @@ def migrate_flow(
     )
     assets_future = migrate_assets_task.submit(
         migration_id,
+        source_profile,
         destination_profile,
+        mapping,
         discovery.assets,
+        discovery.files.source_to_destination_id_map,
         asset_batch_size,
     )
     join("User", users_future)

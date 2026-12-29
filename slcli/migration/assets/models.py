@@ -8,6 +8,10 @@ from slcli.migration.schema import VersionedModel
 
 AssetDecision = Literal["include", "exclude"]
 UnmappedFileLinkCause = Literal["workspace-not-selected", "source-file-missing"]
+ApplicationAction = Literal[
+    "created", "recreated", "accepted-existing", "resumed", "conflict", "failed"
+]
+ApplicationConflict = Literal["custom-calibration-interval", "file-links"]
 
 
 class _Persisted(BaseModel):
@@ -120,15 +124,35 @@ class AssetBatchReconciliation(_Persisted):
 
 
 class AssetBatchFailure(_Persisted):
-    """A batch of planned assets that could not be reconciled."""
+    """A batch, or subset of its assets, that needs another reconcile/apply attempt."""
 
     batch: int
     source_ids: Tuple[str, ...]
     error_type: str
 
 
+class AssetApplication(_Persisted):
+    """What applying the plan did to one planned asset."""
+
+    source_id: str
+    action: ApplicationAction
+    destination_id: Optional[str] = None
+    conflicts: Tuple[ApplicationConflict, ...] = ()
+    """Destination configuration the migration left unchanged because it differs."""
+    reason: Optional[str] = None
+    """The destination error that made the asset a conflict or a failure."""
+
+
+class AssetBatchResult(_Persisted):
+    """How one batch of planned assets reconciled with the destination and was applied."""
+
+    reconciliation: AssetBatchReconciliation
+    applications: Tuple[AssetApplication, ...] = ()
+
+
 class AssetMigration(_Persisted):
     """Outcomes of migrating the planned assets."""
 
     batches: Tuple[AssetBatchReconciliation, ...] = ()
+    applications: Tuple[AssetApplication, ...] = ()
     failures: Tuple[AssetBatchFailure, ...] = ()
