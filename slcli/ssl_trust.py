@@ -72,7 +72,10 @@ __all__ = [
     "OS_TRUST_INJECTED",
     "OS_TRUST_REASON",
     "ServerCertificate",
+    "check_managed_origin",
     "create_explicit_tls_context",
+    "create_request_tls_context",
+    "get_managed_origin",
     "get_managed_trust_path",
     "get_managed_trust_records",
     "get_ssl_server_origin",
@@ -101,6 +104,70 @@ def get_ssl_server_origin(api_url: str) -> str:
         hostname = f"[{hostname}]"
     port = parsed.port or 443
     return f"https://{hostname}:{port}"
+
+
+class _StandardTlsContext(_STANDARD_SSL_CONTEXT):
+    """Standard TLS context that keeps working while OS trust injection is active.
+
+    The standard property setters look up ``ssl.SSLContext`` by name, so they recurse
+    forever once injection replaces that name. These call the base setters directly,
+    as ``truststore.SSLContext`` does for the context it wraps.
+    """
+
+    @property  # type: ignore[override]
+    def verify_mode(self) -> ssl.VerifyMode:
+        return super().verify_mode
+
+    @verify_mode.setter
+    def verify_mode(self, value: ssl.VerifyMode) -> None:
+        _STANDARD_SSL_CONTEXT.__base__.verify_mode.__set__(self, value)  # type: ignore
+
+    @property  # type: ignore[override]
+    def verify_flags(self) -> ssl.VerifyFlags:
+        return super().verify_flags
+
+    @verify_flags.setter
+    def verify_flags(self, value: ssl.VerifyFlags) -> None:
+        _STANDARD_SSL_CONTEXT.__base__.verify_flags.__set__(self, value)  # type: ignore
+
+
+def create_request_tls_context(managed_origin: Optional[str]) -> ssl.SSLContext:
+    """Build a context for one session's explicit CA bundle, without global patches.
+
+    Unlike ``use_standard_ssl_context``, this is safe for concurrent requests. The
+    bundle is not loaded here: ``requests`` loads the session's ``verify`` path.
+
+    Args:
+        managed_origin: Origin of a managed certificate, which may be a leaf or an
+            intermediate and so needs partial-chain trust; None for other bundles.
+    """
+    context = _StandardTlsContext(ssl.PROTOCOL_TLS_CLIENT)
+    if managed_origin is not None:
+        context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+    return context
+
+
+def check_managed_origin(managed_origin: str, url: str) -> None:
+    """Reject a request that would use managed trust outside its origin.
+
+    Args:
+        managed_origin: Origin the managed certificate was accepted for.
+        url: URL about to be requested, including redirect targets.
+
+    Raises:
+        requests.exceptions.SSLError: The URL belongs to a different origin.
+    """
+    import requests
+
+    try:
+        request_origin = get_ssl_server_origin(url)
+    except ValueError:
+        request_origin = None
+    if request_origin != managed_origin:
+        raise requests.exceptions.SSLError(
+            f"Managed certificate trust is restricted to {managed_origin}; "
+            "cross-origin redirects are not allowed."
+        )
 
 
 @contextmanager
@@ -137,7 +204,7 @@ def create_explicit_tls_context(cafile: str) -> ssl.SSLContext:
     """
     with use_standard_ssl_context(cafile):
         context = ssl.create_default_context(cafile=cafile)
-        if _get_managed_origin(cafile) is not None:
+        if get_managed_origin(cafile) is not None:
             context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
         return context
 
@@ -153,21 +220,13 @@ def _use_standard_ssl_context(ssl_verify: str) -> Iterator[None]:
     has_preloaded_context = hasattr(requests.adapters, "_preloaded_ssl_context")
     patched_preloaded_context = getattr(requests.adapters, "_preloaded_ssl_context", None)
     original_send = requests.sessions.Session.send
-    managed_origin = _get_managed_origin(ssl_verify)
+    managed_origin = get_managed_origin(ssl_verify)
 
     def send(
         session: requests.Session, request: requests.PreparedRequest, **kwargs: Any
     ) -> requests.Response:
         if managed_origin and kwargs.get("verify") == ssl_verify:
-            try:
-                request_origin = get_ssl_server_origin(request.url or "")
-            except ValueError:
-                request_origin = None
-            if request_origin != managed_origin:
-                raise requests.exceptions.SSLError(
-                    f"Managed certificate trust is restricted to {managed_origin}; "
-                    "cross-origin redirects are not allowed."
-                )
+            check_managed_origin(managed_origin, request.url or "")
         return original_send(session, request, **kwargs)
 
     def create_context(protocol: int) -> ssl.SSLContext:
@@ -329,7 +388,7 @@ def _restrict_managed_trust_bundle(pem_path: Path, metadata: Dict[str, Any]) -> 
     return True
 
 
-def _get_managed_origin(pem_path: str) -> Optional[str]:
+def get_managed_origin(pem_path: str) -> Optional[str]:
     """Identify an explicit PEM that belongs to the origin-scoped managed store."""
     try:
         path = Path(pem_path)

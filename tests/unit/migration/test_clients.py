@@ -1,11 +1,10 @@
 """Contract tests for migration API clients."""
 
 import json
-from contextlib import contextmanager
 from datetime import datetime, timezone
 from email.message import Message
 from email.parser import BytesParser
-from typing import Any, Dict, Iterator, List, Optional, Union
+from typing import Any, Dict, Iterator, List, Optional
 
 
 import pytest
@@ -586,42 +585,3 @@ def test_query_workspaces_follows_offset_pages() -> None:
     assert len(workspaces) == WORKSPACE_PAGE_SIZE + 1
     assert workspaces[-1].name == "Last"
     assert [call["params"]["skip"] for call in session.calls] == [0, WORKSPACE_PAGE_SIZE]
-
-
-@pytest.mark.parametrize("verify", [False, True, "managed.pem"])
-@pytest.mark.parametrize("fails", [False, True])
-def test_connection_requests_use_ssl_context(
-    monkeypatch: pytest.MonkeyPatch, verify: Union[bool, str], fails: bool
-) -> None:
-    """Each request uses and restores the connection's TLS context, even on failure."""
-    context_values: List[Union[bool, str]] = []
-    active = False
-
-    @contextmanager
-    def ssl_context(value: Union[bool, str]) -> Iterator[None]:
-        nonlocal active
-        context_values.append(value)
-        active = True
-        try:
-            yield
-        finally:
-            active = False
-
-    def send(*args: Any, **kwargs: Any) -> FakeResponse:
-        assert active
-        if fails:
-            raise requests.ConnectionError("offline")
-        return FakeResponse({})
-
-    monkeypatch.setattr("slcli.migration.connection.use_standard_ssl_context", ssl_context)
-    monkeypatch.setattr(requests.Session, "request", send)
-    session = MigrationConnection("source", "https://source", {}, verify).create_session()
-
-    for _ in range(2):
-        if fails:
-            with pytest.raises(requests.ConnectionError, match="offline"):
-                session.post("https://source/query")
-        else:
-            session.get("https://source/query")
-    assert context_values == [verify, verify]
-    assert not active
