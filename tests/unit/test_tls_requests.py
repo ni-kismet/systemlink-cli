@@ -25,7 +25,6 @@ from cryptography.x509.oid import NameOID
 from slcli import ssl_trust
 from slcli.migration.connection import MigrationConnection
 from slcli.ssl_trust import (
-    _PYTHON_SSL_CONTEXT,
     get_accepted_certificate_path,
     inspect_server_certificate,
     load_ca_certificate,
@@ -172,10 +171,8 @@ def start_server(tmp_path: Path) -> Generator[StartServer, None, None]:
                 raise AttributeError(name)
 
         httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        tls = _PYTHON_SSL_CONTEXT(ssl.PROTOCOL_TLS_SERVER)
-        _PYTHON_SSL_CONTEXT.__base__.minimum_version.__set__(  # type: ignore
-            tls, ssl.TLSVersion.TLSv1_2
-        )
+        tls = ssl_trust._NonOsTlsContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.minimum_version = ssl.TLSVersion.TLSv1_2
         tls.load_cert_chain(chain_path)
         httpd.socket = tls.wrap_socket(
             httpd.socket, server_side=True, do_handshake_on_connect=False
