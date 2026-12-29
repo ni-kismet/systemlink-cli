@@ -25,10 +25,10 @@ from cryptography.x509.oid import NameOID
 from slcli.migration.connection import MigrationConnection
 from slcli.ssl_trust import (
     _PYTHON_SSL_CONTEXT,
-    get_managed_trust_path,
+    get_accepted_certificate_path,
     inspect_server_certificate,
     load_ca_certificate,
-    save_managed_certificate,
+    save_accepted_certificate,
 )
 from slcli.tls_requests import send_request
 from slcli.utils import make_api_request
@@ -92,12 +92,12 @@ class TlsServer:
 
     def accept_certificate(self) -> str:
         """Trust the server's own certificate, as accepting it at login does."""
-        save_managed_certificate(inspect_server_certificate(self.url))
-        return str(get_managed_trust_path(self.url))
+        save_accepted_certificate(inspect_server_certificate(self.url))
+        return str(get_accepted_certificate_path(self.url))
 
     def import_root(self) -> str:
         """Trust the server's root for this server, as ``config trust add`` does."""
-        return str(save_managed_certificate(load_ca_certificate(self.url, self.root_path)))
+        return str(save_accepted_certificate(load_ca_certificate(self.url, self.root_path)))
 
 
 StartServer = Callable[..., TlsServer]
@@ -235,7 +235,7 @@ def get(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> Get:
 
 
 @pytest.mark.parametrize("trust", [TlsServer.accept_certificate, TlsServer.import_root])
-def test_managed_certificate_verifies_only_its_server(
+def test_accepted_certificate_verifies_only_its_server(
     get: Get, start_server: StartServer, trust: Callable[[TlsServer], str]
 ) -> None:
     """A server is reachable once its certificate or root is trusted, and not before."""
@@ -291,7 +291,7 @@ def test_requests_overlap_without_changing_global_tls(get: Get, start_server: St
 def test_ca_bundle_covers_every_server_in_it(
     get: Get, start_server: StartServer, tmp_path: Path
 ) -> None:
-    """A CA bundle, unlike a managed certificate, is not limited to one server."""
+    """A CA bundle, unlike an accepted certificate, is not limited to one server."""
     server, other, outsider = (start_server(strict=True) for _ in range(3))
     bundle = tmp_path / "bundle.pem"
     bundle.write_bytes(server.root_path.read_bytes() + other.root_path.read_bytes())
@@ -302,7 +302,7 @@ def test_ca_bundle_covers_every_server_in_it(
         get(outsider, str(bundle))
 
 
-def test_managed_certificate_takes_precedence_over_environment_bundle(
+def test_accepted_certificate_takes_precedence_over_environment_bundle(
     get: Get, start_server: StartServer, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """REQUESTS_CA_BUNDLE does not replace the certificate accepted for a server."""
@@ -312,7 +312,7 @@ def test_managed_certificate_takes_precedence_over_environment_bundle(
     assert get(server, server.accept_certificate()) == 200
 
 
-def test_managed_certificate_rejects_redirect_to_another_server(
+def test_accepted_certificate_rejects_redirect_to_another_server(
     get: Get, start_server: StartServer
 ) -> None:
     """Redirects stay on the server whose certificate was accepted."""
@@ -325,7 +325,7 @@ def test_managed_certificate_rejects_redirect_to_another_server(
     assert other.requests == []
 
 
-def test_managed_certificate_applies_through_a_proxy(
+def test_accepted_certificate_applies_through_a_proxy(
     get: Get, start_server: StartServer, proxied_hosts: List[str]
 ) -> None:
     """A proxied connection verifies the server with the same certificate."""
@@ -357,7 +357,7 @@ def test_streamed_body_is_readable_after_the_request_returns(start_server: Start
         ("DELETE", {}),
     ],
 )
-def test_api_requests_use_the_managed_certificate(
+def test_api_requests_use_the_accepted_certificate(
     start_server: StartServer, method: str, options: Any
 ) -> None:
     """Every method of the shared API helper verifies with the accepted certificate."""
@@ -392,7 +392,9 @@ def test_concurrent_first_use_of_an_accepted_certificate(start_server: StartServ
 
     with ThreadPoolExecutor(16) as executor:
         for _ in range(20):
-            path = save_managed_certificate(details)
-            found = list(executor.map(lambda _: get_managed_trust_path(server.url), range(16)))
+            path = save_accepted_certificate(details)
+            found = list(
+                executor.map(lambda _: get_accepted_certificate_path(server.url), range(16))
+            )
             assert found == [path] * 16
     assert x509.load_pem_x509_certificates(path.read_bytes()) == [server.certificate]

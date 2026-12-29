@@ -79,7 +79,7 @@ class Fakes:
 def _upstream(side: Side) -> Upstream:
     """Resolve the real server to record from, before profiles are redirected.
 
-    Managed certificate trust is looked up relative to the slcli config, which
+    Accepted certificates are looked up relative to the slcli config, which
     recording redirects to the generated profiles. The session resolves it when
     created, so it is created now, while the real config is in effect.
     """

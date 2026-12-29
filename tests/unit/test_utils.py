@@ -464,7 +464,7 @@ def test_api_key_resolution_raises_single_click_exception_when_missing(monkeypat
 def test_ssl_verify_uses_managed_certificate(monkeypatch: Any, tmp_path: Path) -> None:
     """The request verification setting should use an accepted server certificate."""
     from cryptography.hazmat.primitives import hashes, serialization
-    from slcli.ssl_trust import ServerCertificate, save_managed_certificate
+    from slcli.ssl_trust import ServerCertificate, save_accepted_certificate
     from slcli.utils import active_profile_ssl_verify
 
     from .test_ssl_trust import _make_ca
@@ -488,7 +488,7 @@ def test_ssl_verify_uses_managed_certificate(monkeypatch: Any, tmp_path: Path) -
         self_signed=True,
         trust_type="ca",
     )
-    path = save_managed_certificate(certificate)
+    path = save_accepted_certificate(certificate)
 
     assert active_profile_ssl_verify("https://example.com") == str(path)
 
@@ -517,7 +517,7 @@ def test_ssl_verify_profile_opt_out_is_limited_to_its_hosts(monkeypatch: Any) ->
 
     monkeypatch.delenv("REQUESTS_CA_BUNDLE", raising=False)
     monkeypatch.delenv("SSL_CERT_FILE", raising=False)
-    monkeypatch.setattr("slcli.ssl_trust.get_managed_trust_path", lambda _url: None)
+    monkeypatch.setattr("slcli.ssl_trust.get_accepted_certificate_path", lambda _url: None)
     profile = Profile(
         "insecure", server="https://api.old", web_url="https://web.old", ssl_verify=False
     )
@@ -535,7 +535,7 @@ def test_build_ssl_verify_ignores_profiles(monkeypatch: Any, tmp_path: Path) -> 
 
     managed = tmp_path / "managed.pem"
     monkeypatch.delenv("SLCLI_SSL_VERIFY", raising=False)
-    monkeypatch.setattr("slcli.ssl_trust.get_managed_trust_path", lambda _url: managed)
+    monkeypatch.setattr("slcli.ssl_trust.get_accepted_certificate_path", lambda _url: managed)
     monkeypatch.setattr(
         "slcli.profiles.get_active_profile",
         lambda: pytest.fail("operation TLS must not consult the active profile"),

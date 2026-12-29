@@ -28,13 +28,13 @@ from .platform import (
 from .profiles import Profile, ProfileConfig, check_config_file_permissions
 from .rich_output import render_table
 from .ssl_trust import (
-    get_managed_trust_path,
-    get_managed_trust_records,
+    get_accepted_certificate_path,
+    get_accepted_certificate_records,
     get_ssl_server_origin,
     inspect_server_certificate,
     load_ca_certificate,
-    remove_managed_trust,
-    save_managed_certificate,
+    remove_accepted_certificate,
+    save_accepted_certificate,
 )
 from .table_utils import output_formatted_list
 from .utils import ExitCodes, build_ssl_verify, get_base_url_resolution
@@ -197,7 +197,7 @@ def _trust_certificate_if_requested(
         )
 
     try:
-        trusted_path = save_managed_certificate(certificate)
+        trusted_path = save_accepted_certificate(certificate)
         # Retry against exactly the certificate the user just approved.
         trusted_ssl_verify = str(trusted_path)
         if auth_scheme == "bearer":
@@ -215,7 +215,7 @@ def _trust_certificate_if_requested(
         )
 
     if not retry_status.get("server_reachable") or retry_status.get("certificate_error"):
-        remove_managed_trust(url)
+        remove_accepted_certificate(url)
         _exit_with_validation_error(
             "The server could not be verified after trusting its certificate. "
             "Profile was not saved.",
@@ -808,7 +808,7 @@ def register_config_commands(cli: Any) -> None:
         certificate_details = certificate.to_dict()
         trusted_certificate = None
         try:
-            trusted_path = get_managed_trust_path(certificate.origin)
+            trusted_path = get_accepted_certificate_path(certificate.origin)
             if trusted_path is not None:
                 trusted_certificate = json.loads(
                     trusted_path.with_suffix(".json").read_text(encoding="utf-8")
@@ -843,7 +843,7 @@ def register_config_commands(cli: Any) -> None:
     )
     def list_trusted_certificates(output_format: str) -> None:
         """List certificates trusted by slcli."""
-        records = get_managed_trust_records()
+        records = get_accepted_certificate_records()
         if output_format == "json":
             click.echo(json.dumps(records, indent=2))
             return
@@ -907,7 +907,7 @@ def register_config_commands(cli: Any) -> None:
                 err=True,
             )
         try:
-            path = save_managed_certificate(trusted_certificate)
+            path = save_accepted_certificate(trusted_certificate)
         except OSError as exc:
             _exit_with_validation_error(f"Could not save the trusted certificate: {exc}.")
         click.echo(f"✓ Trusted certificate for {trusted_certificate.origin}")
@@ -936,7 +936,7 @@ def register_config_commands(cli: Any) -> None:
             click.echo("Certificate was not removed.")
             return
         try:
-            removed = remove_managed_trust(server_url)
+            removed = remove_accepted_certificate(server_url)
         except (OSError, ValueError) as exc:
             _exit_with_validation_error(f"Could not remove the trusted certificate: {exc}.")
         if not removed:

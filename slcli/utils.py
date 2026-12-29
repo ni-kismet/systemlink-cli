@@ -685,12 +685,12 @@ def build_ssl_verify(server_uri: Optional[str], *, enabled: bool) -> Union[bool,
     ``profile_ssl_verify`` or ``active_profile_ssl_verify`` instead.
 
     Args:
-        server_uri: Server the operation connects to; selects managed trust.
+        server_uri: Server the operation connects to; selects its accepted certificate.
         enabled: Whether the operation verifies TLS certificates.
 
     Returns:
         ``False`` when ``enabled`` is false or ``SLCLI_SSL_VERIFY`` disables
-        verification; otherwise a managed PEM path for an accepted certificate,
+        verification; otherwise the path of the certificate accepted for the server,
         a configured CA bundle path, or ``True`` for OS/certifi verification.
     """
     env = os.environ.get("SLCLI_SSL_VERIFY")
@@ -699,11 +699,11 @@ def build_ssl_verify(server_uri: Optional[str], *, enabled: bool) -> Union[bool,
 
     if server_uri:
         try:
-            from .ssl_trust import get_managed_trust_path
+            from .ssl_trust import get_accepted_certificate_path
 
-            managed_path = get_managed_trust_path(server_uri)
-            if managed_path is not None:
-                return str(managed_path)
+            accepted_path = get_accepted_certificate_path(server_uri)
+            if accepted_path is not None:
+                return str(accepted_path)
         except (OSError, ValueError):
             pass
 

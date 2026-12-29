@@ -1126,7 +1126,7 @@ def test_login_requests_use_new_profile_tls_policy(
     )
     for name in ("SLCLI_SSL_VERIFY", "REQUESTS_CA_BUNDLE", "SSL_CERT_FILE"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr("slcli.ssl_trust.get_managed_trust_path", lambda _url: None)
+    monkeypatch.setattr("slcli.ssl_trust.get_accepted_certificate_path", lambda _url: None)
     calls: list[tuple[str, Any]] = []
     status = {"server_reachable": True, "auth_valid": True, "platform": "unknown", "services": {}}
 
@@ -1409,7 +1409,7 @@ class TestTrustedCertificates:
     ) -> None:
         """Live IDNA origins show legacy trust only when its matching PEM is usable."""
         from cryptography.hazmat.primitives import hashes, serialization
-        from slcli.ssl_trust import ServerCertificate, get_managed_trust_records
+        from slcli.ssl_trust import ServerCertificate, get_accepted_certificate_records
         from .test_ssl_trust import _make_ca
 
         monkeypatch.setenv("SLCLI_CONFIG", str(tmp_path / "config.json"))
@@ -1460,7 +1460,7 @@ class TestTrustedCertificates:
         )
 
         assert result.exit_code == 0, result.output
-        records = get_managed_trust_records()
+        records = get_accepted_certificate_records()
         assert records == [{**legacy_metadata, "origin": certificate.origin}]
         if output_format == "json":
             assert json.loads(result.output)["trusted-certificate"] == (
@@ -1493,7 +1493,7 @@ class TestTrustedCertificates:
             "slcli.config_click.inspect_server_certificate", lambda _url: certificate
         )
         monkeypatch.setattr(
-            "slcli.config_click.get_managed_trust_path",
+            "slcli.config_click.get_accepted_certificate_path",
             MagicMock(side_effect=PermissionError("read-only")),
         )
         result = CliRunner().invoke(
@@ -1507,7 +1507,7 @@ class TestTrustedCertificates:
     def test_import_ca_is_origin_scoped(self, monkeypatch: Any, tmp_path: Any) -> None:
         """Import a CA without contacting the server and require its exact fingerprint."""
         from cryptography.hazmat.primitives import hashes, serialization
-        from slcli.ssl_trust import get_managed_trust_records
+        from slcli.ssl_trust import get_accepted_certificate_records
         from .test_ssl_trust import _make_ca
 
         monkeypatch.setenv("SLCLI_CONFIG", str(tmp_path / "config.json"))
@@ -1529,11 +1529,11 @@ class TestTrustedCertificates:
         result = CliRunner().invoke(make_cli(), args + ["A" * 64])
         assert result.exit_code == ExitCodes.INVALID_INPUT
         assert "The certificate fingerprint does not match" in result.output
-        assert get_managed_trust_records() == []
+        assert get_accepted_certificate_records() == []
         fingerprint = certificate.fingerprint(hashes.SHA256()).hex()
         result = CliRunner().invoke(make_cli(), args + [fingerprint])
         assert result.exit_code == 0, result.output
-        records = get_managed_trust_records()
+        records = get_accepted_certificate_records()
         assert records[0]["trust-type"] == "ca"
         assert records[0]["origin"] == "https://example.com:443"
         inspect.assert_not_called()
@@ -1564,7 +1564,7 @@ class TestTrustedCertificates:
             "slcli.config_click.inspect_server_certificate", lambda _url: certificate
         )
         monkeypatch.setattr(
-            "slcli.config_click.save_managed_certificate", lambda _cert: Path("managed.pem")
+            "slcli.config_click.save_accepted_certificate", lambda _cert: Path("managed.pem")
         )
         monkeypatch.setattr("slcli.config_click.check_web_server_auth", mock_check)
 
@@ -1637,7 +1637,7 @@ class TestTrustedCertificates:
     def test_list_trusted_certificates_json(self, monkeypatch: Any) -> None:
         """Trust list should expose certificate metadata as JSON."""
         monkeypatch.setattr(
-            "slcli.config_click.get_managed_trust_records",
+            "slcli.config_click.get_accepted_certificate_records",
             lambda: [{"origin": "https://example.com:443", "fingerprint": "A" * 64}],
         )
 
@@ -1673,7 +1673,7 @@ class TestTrustedCertificates:
         trusted_path = tmp_path / "trusted.pem"
         trusted_path.with_suffix(".json").write_text(json.dumps(trusted_ca), encoding="utf-8")
         lookup = MagicMock(return_value=trusted_path)
-        monkeypatch.setattr("slcli.config_click.get_managed_trust_path", lookup)
+        monkeypatch.setattr("slcli.config_click.get_accepted_certificate_path", lookup)
 
         result = CliRunner().invoke(
             make_cli(),
@@ -1711,7 +1711,7 @@ class TestTrustedCertificates:
             lambda: ResolvedConfigValue("https://active-api.example.com", "profile:active"),
         )
         monkeypatch.setattr("slcli.config_click.inspect_server_certificate", inspect)
-        monkeypatch.setattr("slcli.config_click.save_managed_certificate", save)
+        monkeypatch.setattr("slcli.config_click.save_accepted_certificate", save)
 
         result = CliRunner().invoke(make_cli(), ["config", "trust", "show"])
 
@@ -1754,7 +1754,7 @@ class TestTrustedCertificates:
         )
         saved_certificates: list[ServerCertificate] = []
         monkeypatch.setattr(
-            "slcli.config_click.save_managed_certificate",
+            "slcli.config_click.save_accepted_certificate",
             lambda certificate_to_save: saved_certificates.append(certificate_to_save),
         )
 
@@ -1777,7 +1777,7 @@ class TestTrustedCertificates:
             "slcli.config_click.get_base_url_resolution",
             lambda: ResolvedConfigValue(api_url, "profile:active"),
         )
-        monkeypatch.setattr("slcli.config_click.remove_managed_trust", remove)
+        monkeypatch.setattr("slcli.config_click.remove_accepted_certificate", remove)
 
         result = CliRunner().invoke(make_cli(), ["config", "trust", "remove", "--force"])
 

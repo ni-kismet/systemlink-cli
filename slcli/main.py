@@ -118,12 +118,12 @@ def _configure_rich_click_command_groups() -> None:
 def _get_ca_source_display() -> str:
     """Describe the CA source used for HTTPS verification."""
     try:
-        from .ssl_trust import get_managed_trust_path
+        from .ssl_trust import get_accepted_certificate_path
         from .utils import get_base_url
 
-        managed_path = get_managed_trust_path(get_base_url())
-        if managed_path is not None:
-            return f"managed-pem ({managed_path})"
+        accepted_path = get_accepted_certificate_path(get_base_url())
+        if accepted_path is not None:
+            return f"managed-pem ({accepted_path})"
     except (OSError, ValueError):
         pass
 

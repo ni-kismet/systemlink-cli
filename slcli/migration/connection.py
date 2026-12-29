@@ -163,7 +163,7 @@ def resolve_migration_connection(
     The current profile, ``SLCLI_PROFILE``, and ``SLCLI_API_URL``/``_API_KEY``/
     ``_WEB_URL`` environment overrides are deliberately ignored, including during
     PKCE token refresh. TLS follows normal CLI policy for this profile:
-    ``SLCLI_SSL_VERIFY``, the profile's ``ssl-verify``, managed trust, CA bundles.
+    ``SLCLI_SSL_VERIFY``, the profile's ``ssl-verify``, accepted certificates, CA bundles.
 
     Args:
         profile_name: Name of the profile to resolve.

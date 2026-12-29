@@ -12,7 +12,11 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-from .ssl_trust import create_certificate_file_context, get_managed_origin, get_ssl_server_origin
+from .ssl_trust import (
+    create_certificate_file_context,
+    get_accepted_certificate_origin,
+    get_ssl_server_origin,
+)
 
 
 class _TlsContextAdapter(HTTPAdapter):
@@ -34,8 +38,8 @@ class _TlsContextAdapter(HTTPAdapter):
 class TlsSession(requests.Session):
     """Session with one fixed ``verify`` setting, safe to use alongside others.
 
-    A managed certificate was accepted for one server, so a session using one refuses
-    to contact, or be redirected to, any other server.
+    The user accepts a certificate for one server, so a session using one refuses to
+    contact, or be redirected to, any other server.
     """
 
     def __init__(self, verify: Union[bool, str]) -> None:
@@ -49,7 +53,7 @@ class TlsSession(requests.Session):
         self._only_origin: Optional[str] = None
         self._tls_context: Optional[ssl.SSLContext] = None
         if isinstance(verify, str):
-            self._only_origin = get_managed_origin(verify)
+            self._only_origin = get_accepted_certificate_origin(verify)
             self._tls_context = create_certificate_file_context(verify)
         self.mount_retry("https://", 0)
 

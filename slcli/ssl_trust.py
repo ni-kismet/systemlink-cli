@@ -9,11 +9,15 @@ A server is verified in one of two ways:
   store. ``create_certificate_file_context`` builds the TLS context for this, and
   ``tls_requests`` sends requests with it.
 
-A certificate file is either a CA bundle the user configured, for example with
-``REQUESTS_CA_BUNDLE``, or a managed certificate: one the user accepted for a single
-server, stored in slcli's ``trust`` directory. A managed certificate may be the
-server's own certificate, and is only ever used for that server's origin (scheme,
-host, and port).
+There are two kinds of certificate file, and they are trusted for different reasons:
+
+- Accepted certificate: the user was shown its fingerprint and approved it for one server,
+  at login or with ``config trust add``. It is the server's own certificate or its CA.
+  That approval is the reason to trust it, so it need not be a root or pass strict
+  checks. It is never used for another origin (scheme, host, and port). slcli saves it
+  in its ``trust`` directory.
+- CA bundle: configured with, for example, ``REQUESTS_CA_BUNDLE``. It can vouch for any
+  server, none of which the user approved individually, so Python's usual checks apply.
 
 Environment Variables:
     SLCLI_DISABLE_OS_TRUST=1  -> Skip injection entirely (use certifi)
@@ -84,15 +88,15 @@ __all__ = [
     "OS_TRUST_REASON",
     "ServerCertificate",
     "create_certificate_file_context",
-    "get_managed_origin",
-    "get_managed_trust_path",
-    "get_managed_trust_records",
+    "get_accepted_certificate_origin",
+    "get_accepted_certificate_path",
+    "get_accepted_certificate_records",
     "get_ssl_server_origin",
     "inspect_server_certificate",
     "load_ca_certificate",
     "inject_os_trust",
-    "remove_managed_trust",
-    "save_managed_certificate",
+    "remove_accepted_certificate",
+    "save_accepted_certificate",
 ]
 
 
@@ -146,21 +150,37 @@ def create_certificate_file_context(certificate_path: str) -> ssl.SSLContext:
     when the same path is its ``verify`` value; other callers must load it themselves.
 
     Args:
-        certificate_path: Path to a managed certificate or a CA bundle.
+        certificate_path: Path to an accepted certificate or a CA bundle.
     """
     context = _NonOsTlsContext(ssl.PROTOCOL_TLS_CLIENT)
-    if get_managed_origin(certificate_path) is not None:
-        # The user accepted this exact certificate, so trust it even if it is not a root.
-        # Strict checks stay off: certificates that SystemLink Server generates fail them.
-        context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
-    elif sys.version_info >= (3, 13):
-        # Match the defaults of ssl.create_default_context and urllib3.
-        context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN | ssl.VERIFY_X509_STRICT
+    _apply_python_default_checks(context)
+    if get_accepted_certificate_origin(certificate_path) is not None:
+        _bypass_strict_checks_for_accepted_certificate(context)
     return context
 
 
+def _bypass_strict_checks_for_accepted_certificate(context: ssl.SSLContext) -> None:
+    """Let the user's acceptance, not the certificate's form, decide whether to trust it.
+
+    Strict checks reject certificates that are not formed exactly as RFC 5280 requires,
+    including those SystemLink Server generates. The user has already approved this one,
+    by fingerprint, for one server, so its form is no longer a reason to refuse it. For
+    the same reason, it need not be a root.
+
+    Signature, hostname, and expiry checks still apply.
+    """
+    context.verify_flags &= ~ssl.VERIFY_X509_STRICT
+    context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+
+
+def _apply_python_default_checks(context: ssl.SSLContext) -> None:
+    """Verify as strictly as ``ssl.create_default_context`` does on this Python version."""
+    if sys.version_info >= (3, 13):
+        context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN | ssl.VERIFY_X509_STRICT
+
+
 def _get_trust_directory(create: bool = False) -> Path:
-    """Return the managed certificate directory, optionally creating it for writes."""
+    """Return the directory of accepted certificates, optionally creating it for writes."""
     from .profiles import ProfileConfig
 
     trust_directory = ProfileConfig.get_config_path().parent / "trust"
@@ -178,7 +198,7 @@ def _get_trust_stem(origin: str) -> str:
     return hashlib.sha256(origin.encode("utf-8")).hexdigest()
 
 
-def _get_managed_trust_pairs(origin: str) -> List[tuple[Path, Path]]:
+def _find_acceptance_records(origin: str) -> List[tuple[Path, Path]]:
     """Find metadata and PEM pairs whose stored origin normalizes to the given origin."""
     pairs: List[tuple[Path, Path]] = []
     for metadata_path in sorted(_get_trust_directory().glob("*.json")):
@@ -197,10 +217,10 @@ def _get_managed_trust_pairs(origin: str) -> List[tuple[Path, Path]]:
     return pairs
 
 
-def _remove_managed_trust_pairs(origin: str, keep_metadata_path: Optional[Path] = None) -> bool:
+def _remove_acceptance_records(origin: str, keep_metadata_path: Optional[Path] = None) -> bool:
     """Remove all valid trust pairs for an origin except an optional replacement pair."""
     removed = False
-    for pem_path, metadata_path in _get_managed_trust_pairs(origin):
+    for pem_path, metadata_path in _find_acceptance_records(origin):
         if metadata_path == keep_metadata_path:
             continue
         for path in (pem_path, metadata_path):
@@ -212,22 +232,22 @@ def _remove_managed_trust_pairs(origin: str, keep_metadata_path: Optional[Path] 
     return removed
 
 
-def get_managed_trust_path(api_url: str) -> Optional[Path]:
-    """Return the managed PEM path for a URL when a trusted certificate exists."""
+def get_accepted_certificate_path(api_url: str) -> Optional[Path]:
+    """Return the certificate file the user accepted for a server, if there is one."""
     origin = get_ssl_server_origin(api_url)
     # The first use of a file saved by an older version rewrites it. Other threads must
     # not look for the file meanwhile: on Windows it briefly appears to be missing.
     with _PEM_REWRITE_LOCK:
-        return _find_managed_trust_path(origin)
+        return _find_accepted_certificate(origin)
 
 
-def _find_managed_trust_path(origin: str) -> Optional[Path]:
+def _find_accepted_certificate(origin: str) -> Optional[Path]:
     trust_directory = _get_trust_directory()
     pem_path = trust_directory / f"{_get_trust_stem(origin)}.pem"
     metadata_path = pem_path.with_suffix(".json")
 
     if not pem_path.is_file() or not metadata_path.is_file():
-        for legacy_pem_path, legacy_metadata_path in _get_managed_trust_pairs(origin):
+        for legacy_pem_path, legacy_metadata_path in _find_acceptance_records(origin):
             if legacy_pem_path.is_file():
                 pem_path = legacy_pem_path
                 metadata_path = legacy_metadata_path
@@ -242,13 +262,17 @@ def _find_managed_trust_path(origin: str) -> Optional[Path]:
             return None
     except (OSError, ValueError, json.JSONDecodeError):
         return None
-    if not _restrict_managed_trust_bundle(pem_path, metadata):
+    if not _discard_all_but_accepted_certificate(pem_path, metadata):
         return None
     return pem_path
 
 
-def _restrict_managed_trust_bundle(pem_path: Path, metadata: Dict[str, Any]) -> bool:
-    """Keep only the metadata-fingerprinted certificate in a managed PEM file."""
+def _discard_all_but_accepted_certificate(pem_path: Path, metadata: Dict[str, Any]) -> bool:
+    """Rewrite a saved file to hold only the certificate whose fingerprint was approved.
+
+    Returns:
+        False if the file does not contain that certificate, so must not be trusted.
+    """
     trust_type = metadata.get("trust-type", "leaf")
     fingerprint = metadata.get("fingerprint")
     if trust_type not in ("leaf", "ca") or not isinstance(fingerprint, str):
@@ -297,13 +321,13 @@ def _restrict_managed_trust_bundle(pem_path: Path, metadata: Dict[str, Any]) -> 
     return True
 
 
-def get_managed_origin(pem_path: str) -> Optional[str]:
-    """Return the server a managed certificate was accepted for; None for other files."""
+def get_accepted_certificate_origin(pem_path: str) -> Optional[str]:
+    """Return the one server the user accepted this certificate for; None for a CA bundle."""
     try:
         path = Path(pem_path)
         metadata = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
         origin = metadata.get("origin") if isinstance(metadata, dict) else None
-        if isinstance(origin, str) and get_managed_trust_path(origin) == path:
+        if isinstance(origin, str) and get_accepted_certificate_path(origin) == path:
             return get_ssl_server_origin(origin)
     except (OSError, ValueError):
         pass
@@ -446,8 +470,12 @@ def load_ca_certificate(api_url: str, certificate_path: Path) -> ServerCertifica
     )
 
 
-def save_managed_certificate(certificate: ServerCertificate) -> Path:
-    """Persist a server certificate and metadata in the managed trust directory."""
+def save_accepted_certificate(certificate: ServerCertificate) -> Path:
+    """Record that the user accepted a certificate for its server.
+
+    Call this only once the user has approved the fingerprint: from then on the
+    certificate is trusted for that server without strict checks.
+    """
     trust_directory = _get_trust_directory(create=True)
     origin = get_ssl_server_origin(certificate.origin)
     stem = _get_trust_stem(origin)
@@ -472,12 +500,12 @@ def save_managed_certificate(certificate: ServerCertificate) -> Path:
             except OSError:
                 pass
         raise
-    _remove_managed_trust_pairs(origin, keep_metadata_path=metadata_path)
+    _remove_acceptance_records(origin, keep_metadata_path=metadata_path)
     return pem_path
 
 
-def get_managed_trust_records() -> List[Dict[str, Any]]:
-    """Return metadata with canonical origins for all managed server certificates."""
+def get_accepted_certificate_records() -> List[Dict[str, Any]]:
+    """Describe every certificate the user has accepted, and for which server."""
     records: List[Dict[str, Any]] = []
     for metadata_path in sorted(_get_trust_directory().glob("*.json")):
         try:
@@ -493,11 +521,11 @@ def get_managed_trust_records() -> List[Dict[str, Any]]:
     return records
 
 
-def remove_managed_trust(api_url: str) -> bool:
-    """Remove the managed certificate trust entry for a server URL."""
+def remove_accepted_certificate(api_url: str) -> bool:
+    """Forget the certificate the user accepted for a server."""
     origin = get_ssl_server_origin(api_url)
     trust_directory = _get_trust_directory()
-    removed = _remove_managed_trust_pairs(origin)
+    removed = _remove_acceptance_records(origin)
     for path in (
         trust_directory / f"{_get_trust_stem(origin)}.pem",
         trust_directory / f"{_get_trust_stem(origin)}.json",

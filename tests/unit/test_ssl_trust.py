@@ -118,11 +118,11 @@ def test_duplicate_ca_extensions_are_validation_errors(monkeypatch: Any, tmp_pat
 
 def test_reading_trust_does_not_create_directory(monkeypatch: Any, tmp_path: Path) -> None:
     """Inspecting missing trust metadata must not require a writable directory."""
-    from slcli.ssl_trust import get_managed_trust_records, get_managed_trust_path
+    from slcli.ssl_trust import get_accepted_certificate_records, get_accepted_certificate_path
 
     monkeypatch.setenv("SLCLI_CONFIG", str(tmp_path / "config.json"))
-    assert get_managed_trust_records() == []
-    assert get_managed_trust_path("https://example.com") is None
+    assert get_accepted_certificate_records() == []
+    assert get_accepted_certificate_path("https://example.com") is None
     assert not (tmp_path / "trust").exists()
 
 
@@ -132,8 +132,8 @@ def test_legacy_leaf_bundle_is_restricted_to_fingerprinted_certificate(
     """Legacy leaf bundles must not trust bundled intermediates as anchors."""
     from slcli.ssl_trust import (
         ServerCertificate,
-        get_managed_trust_path,
-        save_managed_certificate,
+        get_accepted_certificate_path,
+        save_accepted_certificate,
     )
 
     monkeypatch.setenv("SLCLI_CONFIG", str(tmp_path / "config.json"))
@@ -153,7 +153,7 @@ def test_legacy_leaf_bundle_is_restricted_to_fingerprinted_certificate(
         .sign(ca_key, hashes.SHA256())
     )
     leaf_pem = leaf.public_bytes(serialization.Encoding.PEM)
-    save_managed_certificate(
+    save_accepted_certificate(
         ServerCertificate(
             origin="https://example.com:443",
             pem=leaf_pem + ca.public_bytes(serialization.Encoding.PEM),
@@ -167,7 +167,7 @@ def test_legacy_leaf_bundle_is_restricted_to_fingerprinted_certificate(
         )
     )
 
-    trusted_path = get_managed_trust_path("https://example.com")
+    trusted_path = get_accepted_certificate_path("https://example.com")
 
     assert trusted_path is not None
     assert trusted_path.read_bytes() == leaf_pem
@@ -182,21 +182,21 @@ def test_legacy_leaf_bundle_is_restricted_to_fingerprinted_certificate(
         ("https://example.com:8443/next", False),
     ],
 )
-def test_managed_trust_rejects_cross_origin_redirects(
+def test_accepted_certificate_rejects_cross_origin_redirects(
     monkeypatch: Any, tmp_path: Path, destination: str, allowed: bool
 ) -> None:
-    """Redirects must not send credentials or managed CA trust to another origin."""
+    """Redirects must not send credentials or an accepted CA to another origin."""
     import requests
     from slcli.ssl_trust import (
         load_ca_certificate,
-        save_managed_certificate,
+        save_accepted_certificate,
     )
     from slcli.tls_requests import send_request
 
     monkeypatch.setenv("SLCLI_CONFIG", str(tmp_path / "config.json"))
     ca_path = tmp_path / "ca.pem"
     ca_path.write_bytes(_make_ca().public_bytes(serialization.Encoding.PEM))
-    trusted_path = save_managed_certificate(load_ca_certificate("https://example.com", ca_path))
+    trusted_path = save_accepted_certificate(load_ca_certificate("https://example.com", ca_path))
     sent_urls: list[str] = []
 
     def send(
@@ -230,7 +230,7 @@ def test_managed_trust_rejects_cross_origin_redirects(
 
 
 @pytest.mark.parametrize("bundle_env", ["REQUESTS_CA_BUNDLE", "SSL_CERT_FILE"])
-def test_unmanaged_bundle_preserves_native_verification_flags(
+def test_ca_bundle_preserves_native_verification_flags(
     monkeypatch: Any, tmp_path: Path, bundle_env: str
 ) -> None:
     """Environment bundles use the same verification flags as Python and urllib3."""
@@ -265,7 +265,7 @@ def test_unmanaged_bundle_preserves_native_verification_flags(
 @pytest.mark.parametrize(
     "case", ["valid", "renewed", "wrong-issuer", "expired", "hostname", "leaf", "intermediate"]
 )
-def test_managed_trust_tls_verification(
+def test_accepted_certificate_tls_verification(
     monkeypatch: Any, tmp_path: Path, strict: bool, case: str
 ) -> None:
     """CA and legacy leaf trust preserve issuer, hostname, and expiry verification."""
@@ -305,7 +305,7 @@ def test_managed_trust_tls_verification(
     trusted_ca = ssl_trust.load_ca_certificate("https://example.com", trusted_path)
     if case == "intermediate":
         assert not trusted_ca.self_signed
-    trusted_path = ssl_trust.save_managed_certificate(trusted_ca)
+    trusted_path = ssl_trust.save_accepted_certificate(trusted_ca)
     if case == "wrong-issuer":
         ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         ca_certificate = _make_ca(key=ca_key)
@@ -341,7 +341,7 @@ def test_managed_trust_tls_verification(
             )
         )
         if case == "leaf":
-            trusted_path = ssl_trust.save_managed_certificate(
+            trusted_path = ssl_trust.save_accepted_certificate(
                 ssl_trust.ServerCertificate(
                     origin="https://example.com:443",
                     pem=leaf.public_bytes(serialization.Encoding.PEM),
@@ -444,7 +444,7 @@ def test_injection_force_failure(monkeypatch: Any) -> None:
 
 
 def test_server_origin_normalization() -> None:
-    """Managed trust should normalize IDNs, ports, and non-HTTPS URLs."""
+    """Origins should normalize IDNs, ports, and non-HTTPS URLs."""
     from slcli.ssl_trust import get_ssl_server_origin
 
     assert get_ssl_server_origin("https://Example.com/path") == "https://example.com:443"
@@ -460,7 +460,7 @@ def test_server_origin_normalization() -> None:
     "hostname,ascii_hostname",
     [("bücher.example", "xn--bcher-kva.example"), ("faß.de", "xn--fa-hia.de")],
 )
-def test_managed_trust_accepts_legacy_unicode_origin_for_initial_request(
+def test_accepted_certificate_accepts_legacy_unicode_origin_for_initial_request(
     monkeypatch: Any, tmp_path: Path, hostname: str, ascii_hostname: str
 ) -> None:
     """A Unicode-keyed trust record matches requests' prepared IDNA origin."""
@@ -468,7 +468,7 @@ def test_managed_trust_accepts_legacy_unicode_origin_for_initial_request(
     import json
 
     import requests
-    from slcli.ssl_trust import get_managed_trust_path
+    from slcli.ssl_trust import get_accepted_certificate_path
     from slcli.tls_requests import send_request
 
     config_file = tmp_path / "config.json"
@@ -502,8 +502,8 @@ def test_managed_trust_accepts_legacy_unicode_origin_for_initial_request(
         return response
 
     monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", send)
-    assert get_managed_trust_path(f"https://{ascii_hostname}") == pem_path
-    assert get_managed_trust_path("https://fass.de") is None
+    assert get_accepted_certificate_path(f"https://{ascii_hostname}") == pem_path
+    assert get_accepted_certificate_path("https://fass.de") is None
     response = send_request("GET", f"https://{hostname}", verify=str(pem_path))
     with pytest.raises(requests.exceptions.SSLError, match="cross-origin"):
         send_request("GET", "https://fass.de", verify=str(pem_path))
@@ -516,19 +516,19 @@ def test_managed_trust_accepts_legacy_unicode_origin_for_initial_request(
     "hostname,ascii_hostname",
     [("bücher.example", "xn--bcher-kva.example"), ("faß.de", "xn--fa-hia.de")],
 )
-def test_managed_certificate_persistence_is_origin_scoped(
+def test_accepted_certificate_persistence_is_origin_scoped(
     monkeypatch: Any, tmp_path: Any, hostname: str, ascii_hostname: str
 ) -> None:
-    """Managed certificates should persist securely and only match their origin."""
+    """Accepted certificates should persist securely and only match their origin."""
     import hashlib
     import json
 
     from slcli.ssl_trust import (
         ServerCertificate,
-        get_managed_trust_path,
-        get_managed_trust_records,
-        remove_managed_trust,
-        save_managed_certificate,
+        get_accepted_certificate_path,
+        get_accepted_certificate_records,
+        remove_accepted_certificate,
+        save_accepted_certificate,
     )
 
     config_file = tmp_path / "config.json"
@@ -565,7 +565,7 @@ def test_managed_certificate_persistence_is_origin_scoped(
         encoding="utf-8",
     )
 
-    path = save_managed_certificate(certificate)
+    path = save_accepted_certificate(certificate)
     assert path.read_bytes() == certificate.pem
     assert not legacy_path.exists()
     assert not legacy_path.with_suffix(".json").exists()
@@ -574,27 +574,27 @@ def test_managed_certificate_persistence_is_origin_scoped(
     )
     if sys.platform != "win32":
         assert path.stat().st_mode & 0o777 == 0o600
-    assert get_managed_trust_path(f"https://{hostname}/path") == path
-    assert get_managed_trust_path(f"https://{ascii_hostname}/path") == path
-    assert get_managed_trust_path("https://fass.de") is None
-    assert get_managed_trust_path("https://other.example.com") is None
-    assert get_managed_trust_records()[0]["fingerprint"] == certificate.fingerprint
-    assert remove_managed_trust(f"https://{hostname}") is True
-    assert get_managed_trust_path(f"https://{hostname}") is None
+    assert get_accepted_certificate_path(f"https://{hostname}/path") == path
+    assert get_accepted_certificate_path(f"https://{ascii_hostname}/path") == path
+    assert get_accepted_certificate_path("https://fass.de") is None
+    assert get_accepted_certificate_path("https://other.example.com") is None
+    assert get_accepted_certificate_records()[0]["fingerprint"] == certificate.fingerprint
+    assert remove_accepted_certificate(f"https://{hostname}") is True
+    assert get_accepted_certificate_path(f"https://{hostname}") is None
 
 
 @pytest.mark.parametrize(
     "hostname,ascii_hostname",
     [("bücher.example", "xn--bcher-kva.example"), ("faß.de", "xn--fa-hia.de")],
 )
-def test_remove_managed_trust_removes_normalized_equivalent_records(
+def test_remove_accepted_certificate_removes_normalized_equivalent_records(
     monkeypatch: Any, tmp_path: Path, hostname: str, ascii_hostname: str
 ) -> None:
     """Removing trust deletes both Unicode-keyed and canonical records for one origin."""
     import hashlib
     import json
 
-    from slcli.ssl_trust import get_managed_trust_path, remove_managed_trust
+    from slcli.ssl_trust import get_accepted_certificate_path, remove_accepted_certificate
 
     config_file = tmp_path / "config.json"
     monkeypatch.setattr(
@@ -615,8 +615,8 @@ def test_remove_managed_trust_removes_normalized_equivalent_records(
             encoding="utf-8",
         )
 
-    assert get_managed_trust_path(f"https://{ascii_hostname}") is not None
-    assert remove_managed_trust(f"https://{ascii_hostname}") is True
+    assert get_accepted_certificate_path(f"https://{ascii_hostname}") is not None
+    assert remove_accepted_certificate(f"https://{ascii_hostname}") is True
     assert list(trust_directory.glob("*.pem")) == []
     assert list(trust_directory.glob("*.json")) == []
-    assert get_managed_trust_path(f"https://{hostname}") is None
+    assert get_accepted_certificate_path(f"https://{hostname}") is None
