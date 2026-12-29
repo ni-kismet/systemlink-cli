@@ -20,7 +20,6 @@ from slcli.migration.connection import MigrationConnection
 from slcli.migration.files.client import FileContent, SourceFile
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
 from slcli.migration.files.transfer_task import transfer_files_task
-from slcli.migration.flows.service import migration_task_runner
 from slcli.migration.workspaces import MappedWorkspace, WorkspaceMapping
 
 pytestmark = pytest.mark.e2e_migration
@@ -88,7 +87,7 @@ def _run_transfer(
         source_to_destination_id_map={file_id: f"new-{file_id}" for file_id in files},
     )
 
-    @flow(task_runner=migration_task_runner())
+    @flow
     def transfer_flow() -> FileTransfer:
         return transfer_files_task.fn(migration_id, "source", "destination", discovery, MAPPING)
 

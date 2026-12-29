@@ -3,6 +3,7 @@
 import logging
 from collections.abc import Generator
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 from typing import Callable, Dict, Literal, Optional, Tuple, TypeVar
 from urllib.parse import urlparse
@@ -33,6 +34,7 @@ from slcli.migration.orchestration import (
 )
 from slcli.migration.prefect_server import ManagedPrefectServer
 from slcli.migration.state import (
+    DEFAULT_MAX_PARALLEL,
     DEFAULT_PRODUCT_BATCH_SIZE,
     DEFAULT_RESULT_BATCH_SIZE,
     MigrationRun,
@@ -70,6 +72,7 @@ def start_migration(
     prefect_api_url: Optional[str],
     product_batch_size: int = DEFAULT_PRODUCT_BATCH_SIZE,
     result_batch_size: int = DEFAULT_RESULT_BATCH_SIZE,
+    max_parallel: int = DEFAULT_MAX_PARALLEL,
 ) -> None:
     """Create a new migration run, then plan and apply it."""
     source, destination = _connections(source_profile, destination_profile)
@@ -80,7 +83,7 @@ def start_migration(
         product_batch_size,
         result_batch_size,
     )
-    _apply(run, source, destination, prefect_api_url, run_migration)
+    _apply(run, source, destination, prefect_api_url, run_migration, max_parallel)
 
 
 def plan_migration(
@@ -103,22 +106,30 @@ def plan_migration(
     _plan(run, source, destination, prefect_api_url)
 
 
-def apply_migration(migration_id: str, prefect_api_url: Optional[str]) -> None:
+def apply_migration(
+    migration_id: str,
+    prefect_api_url: Optional[str],
+    max_parallel: int = DEFAULT_MAX_PARALLEL,
+) -> None:
     """Apply the saved plan of a run with its original profiles and mappings."""
     run = _open_run(migration_id)
     _verify_servers(run)
     inputs = run.inputs
     source, destination = _connections(inputs.source_profile, inputs.destination_profile)
-    _apply(run, source, destination, prefect_api_url, apply_saved_plan)
+    _apply(run, source, destination, prefect_api_url, apply_saved_plan, max_parallel)
 
 
-def continue_migration(migration_id: str, prefect_api_url: Optional[str]) -> None:
+def continue_migration(
+    migration_id: str,
+    prefect_api_url: Optional[str],
+    max_parallel: int = DEFAULT_MAX_PARALLEL,
+) -> None:
     """Finish planning and applying a run with its original inputs and cached work."""
     run = _open_run(migration_id)
     _verify_servers(run)
     inputs = run.inputs
     source, destination = _connections(inputs.source_profile, inputs.destination_profile)
-    _apply(run, source, destination, prefect_api_url, run_migration)
+    _apply(run, source, destination, prefect_api_url, run_migration, max_parallel)
 
 
 def continue_plan(migration_id: str, prefect_api_url: Optional[str]) -> None:
@@ -331,11 +342,14 @@ def _apply(
     source: MigrationConnection,
     destination: MigrationConnection,
     prefect_api_url: Optional[str],
-    work: Callable[[MigrationRun, str], MigrationOutcome],
+    work: Callable[..., MigrationOutcome],
+    max_parallel: int,
 ) -> None:
     log_path = run.directory / MIGRATION_LOG
     with _run_log(log_path):
-        outcome = _execute(run, source, destination, prefect_api_url, work, "run")
+        _logger.info("Applying migration: max_parallel=%d", max_parallel)
+        limited_work = partial(work, max_parallel=max_parallel)
+        outcome = _execute(run, source, destination, prefect_api_url, limited_work, "run")
         _logger.info(
             "Workspace mapping: %s",
             [

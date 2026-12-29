@@ -1,1 +1,1 @@
-Migration runs at most 16 batch tasks at once, bounding destination load and client memory.
+Migration limits how many groups of files, test results, or assets it migrates at once, bounding client memory.

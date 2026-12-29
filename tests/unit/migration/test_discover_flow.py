@@ -19,7 +19,6 @@ from slcli.migration.files.models import FileDiscovery
 from slcli.migration.flows import discover
 from slcli.migration.state import (
     MigrationDiscovery,
-    MigrationRun,
     create_migration_run,
     open_migration_run,
 )
@@ -216,7 +215,7 @@ def test_run_migration_saves_feed_plan_before_migrating(
     discover_calls: List[Dict[str, Any]] = []
 
     @contextmanager
-    def no_settings(_run: MigrationRun, _api_url: str) -> Generator[None, None, None]:
+    def no_settings(*_args: object) -> Generator[None, None, None]:
         yield
 
     def discover_flow(

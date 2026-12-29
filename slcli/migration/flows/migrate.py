@@ -1,11 +1,13 @@
 """Apply a migration plan by synchronizing workspaces and migrating resources."""
 
 import logging
-from typing import Dict, Optional, TypeVar
+import sys
+from typing import Any, Dict, Optional, TypeVar, cast
 
 import click
 from prefect import flow
 from prefect.futures import PrefectFuture
+from prefect.task_runners import TaskRunner, ThreadPoolTaskRunner
 from pydantic import ConfigDict, Field
 
 from slcli.migration.assets.migration_task import migrate_assets_task
@@ -15,7 +17,6 @@ from slcli.migration.auth.requirements import check_permissions_needed_for_user_
 from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.files.models import FileTransfer
 from slcli.migration.files.transfer_task import transfer_files_task
-from slcli.migration.flows.service import DEFAULT_BATCH_WORKERS, migration_task_runner
 from slcli.migration.interrupt import raise_if_interrupted, wait_for_task
 from slcli.migration.schema import VersionedModel
 from slcli.migration.state import MigrationDiscovery
@@ -66,7 +67,8 @@ def format_file_transfer_summary(transfer: FileTransfer) -> str:
     flow_run_name="migration-{migration_id}",
     persist_result=True,
     result_serializer="json",
-    task_runner=migration_task_runner(DEFAULT_BATCH_WORKERS),
+    # Runs one task per resource type; each limits its own batches.
+    task_runner=cast(TaskRunner[PrefectFuture[Any]], ThreadPoolTaskRunner(max_workers=sys.maxsize)),
 )
 def migrate_flow(
     migration_id: str,

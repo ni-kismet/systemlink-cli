@@ -179,6 +179,19 @@ _prefect_api_url_option = click.option(
 )
 
 
+_max_parallel_option = click.option(
+    "--max-parallel",
+    type=click.IntRange(min=1),
+    default=16,
+    show_default=True,
+    hidden=True,
+    help=(
+        "Groups of files, test results, or assets to migrate at once, for each type. Lower this "
+        "to reduce load on the destination or memory use on this computer."
+    ),
+)
+
+
 def _batch_sizes(
     product_batch_size: Optional[int], result_batch_size: Optional[int]
 ) -> Dict[str, int]:
@@ -212,6 +225,7 @@ def register_migrate_command(cli: click.Group) -> None:
 
     @migrate.command(name="run")
     @_migration_input_options
+    @_max_parallel_option
     @_prefect_api_url_option
     @click.pass_context
     def run_command(
@@ -222,6 +236,7 @@ def register_migrate_command(cli: click.Group) -> None:
         workspace_mappings: Optional[Dict[str, str]],
         product_batch_size: Optional[int],
         result_batch_size: Optional[int],
+        max_parallel: int,
         prefect_api_url: Optional[str],
     ) -> None:
         """Plan and apply a migration.
@@ -231,13 +246,14 @@ def register_migrate_command(cli: click.Group) -> None:
         """
         _validate_migration_inputs(ctx)
         if migration_id is not None:
-            _command_module().continue_migration(migration_id, prefect_api_url)
+            _command_module().continue_migration(migration_id, prefect_api_url, max_parallel)
             return
         _command_module().start_migration(
             source_profile,
             destination_profile,
             workspace_mappings,
             prefect_api_url,
+            max_parallel=max_parallel,
             **_batch_sizes(product_batch_size, result_batch_size),
         )
 
@@ -275,7 +291,8 @@ def register_migrate_command(cli: click.Group) -> None:
 
     @migrate.command(name="apply")
     @_migration_id_option
+    @_max_parallel_option
     @_prefect_api_url_option
-    def apply_command(migration_id: str, prefect_api_url: Optional[str]) -> None:
+    def apply_command(migration_id: str, max_parallel: int, prefect_api_url: Optional[str]) -> None:
         """Apply a saved plan using its profiles and mappings; never rediscovers the source."""
-        _command_module().apply_migration(migration_id, prefect_api_url)
+        _command_module().apply_migration(migration_id, prefect_api_url, max_parallel)
