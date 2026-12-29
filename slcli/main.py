@@ -8,7 +8,7 @@ import ssl
 import tomllib
 from pathlib import Path
 from types import ModuleType
-from typing import List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 from urllib.parse import urlparse
 
 import click as base_click
@@ -32,12 +32,20 @@ from .migrate_click import register_migrate_command
 from .notebook_click import register_notebook_commands
 from .platform import get_platform_info
 from .policy_click import register_policy_commands
-from .profiles import set_profile_override
+from .profiles import get_active_profile_name, set_profile_override
 from .rich_output import install_rich_output, render_table
 from .routine_click import register_routine_commands
 from .skill_click import register_skill_commands
 from .spec_click import register_spec_commands
-from .ssl_trust import OS_TRUST_INJECTED, OS_TRUST_REASON, create_explicit_tls_context
+from .ssl_trust import (
+    OS_TRUST_INJECTED,
+    OS_TRUST_REASON,
+    STRICT_X509_HELP,
+    NonStrictX509Bundle,
+    create_explicit_tls_context,
+    requires_relaxed_x509,
+    strict_x509_hint,
+)
 from .state_click import register_state_commands
 from .system_click import register_system_commands
 from .tag_click import register_tag_commands
@@ -297,13 +305,35 @@ def _collect_info_debug_rows(api_url: str) -> List[Tuple[str, str]]:
     from .utils import active_profile_ssl_verify
 
     ssl_verify = active_profile_ssl_verify(api_url)
+    verify_display = "enabled" if ssl_verify else "disabled"
+    if isinstance(ssl_verify, NonStrictX509Bundle):
+        verify_display += " (strict X.509 off)"
     rows = [
-        ("SSL Verify", "enabled" if ssl_verify else "disabled"),
+        ("SSL Verify", verify_display),
         ("CA Source", _get_ca_source_display()),
     ]
     rows.extend(_get_proxy_debug_rows(api_url))
-    rows.extend(_probe_tls_connection(api_url, ssl_verify))
+    tls_rows = _probe_tls_connection(api_url, ssl_verify)
+    rows.extend(tls_rows)
+    if any(name == "TLS Probe Error" and "keyCertSign" in value for name, value in tls_rows):
+        rows.append(("TLS Hint", strict_x509_hint(get_active_profile_name())))
     return rows
+
+
+def _emit_strict_x509_hint(platform_info: Dict[str, Any]) -> None:
+    """Explain an unreachable server whose trusted certificate fails strict X.509 checks."""
+    api_url = platform_info.get("api_url")
+    if platform_info.get("server_reachable") is not False or not api_url:
+        return
+    from .utils import active_profile_ssl_verify
+
+    ssl_verify = active_profile_ssl_verify(api_url)
+    if (
+        isinstance(ssl_verify, str)
+        and not isinstance(ssl_verify, NonStrictX509Bundle)
+        and requires_relaxed_x509(api_url, ssl_verify)
+    ):
+        click.echo(strict_x509_hint(get_active_profile_name()), err=True)
 
 
 def _emit_info_debug_diagnostics(api_url: str) -> None:
@@ -441,6 +471,12 @@ def ca_info() -> None:
     help="Verify TLS certificates during login and for this profile's servers (default: yes)",
 )
 @click.option(
+    "--strict-x509/--no-strict-x509",
+    "x509_strict",
+    default=True,
+    help=STRICT_X509_HELP,
+)
+@click.option(
     "--trust-fingerprint",
     help="Trust a certificate after its SHA-256 fingerprint matches exactly",
 )
@@ -458,6 +494,7 @@ def login(
     set_current: bool,
     readonly: bool,
     ssl_verify: bool,
+    x509_strict: bool,
     trust_fingerprint: Optional[str],
 ) -> None:
     """Create or update a SystemLink profile with credentials.
@@ -490,6 +527,7 @@ def login(
         set_current=set_current,
         readonly=readonly,
         ssl_verify=ssl_verify,
+        x509_strict=x509_strict,
         trust_fingerprint=trust_fingerprint,
     )
 
@@ -673,6 +711,8 @@ def info(format: str, skip_health: bool, debug: bool) -> None:
     if active_profile:
         platform_info["active_profile_workspace"] = active_profile.workspace
         platform_info["active_profile_name"] = active_profile.name
+
+    _emit_strict_x509_hint(platform_info)
 
     if format == "json":
         click.echo(json.dumps(platform_info, indent=2))

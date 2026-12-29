@@ -816,3 +816,27 @@ def test_certificate_inspection_uses_unpatched_context_and_peer_chain(monkeypatc
     assert ssl_trust.ssl.SSLContext is patched_context
     assert certificate.pem == b"chain-pemchain-pem"
     assert certificate.fingerprint == "01" * 32
+
+
+@pytest.mark.skipif(sys.version_info < (3, 13), reason="strict X.509 is a Python 3.13+ default")
+def test_non_strict_bundle_clears_only_strict_flag_while_active(tmp_path: Path) -> None:
+    """Non-strict bundles clear strict X.509 for urllib3 contexts and restore it afterward."""
+    import urllib3.util.ssl_ as urllib3_ssl
+
+    from slcli.ssl_trust import NonStrictX509Bundle, use_standard_ssl_context
+
+    def flags(ssl_verify: str) -> tuple[bool, bool]:
+        with use_standard_ssl_context(ssl_verify):
+            context = urllib3_ssl.create_urllib3_context()
+        return (
+            bool(context.verify_flags & ssl.VERIFY_X509_STRICT),
+            context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname,
+        )
+
+    bundle = str(tmp_path / "bundle.pem")
+
+    assert [flags(bundle), flags(NonStrictX509Bundle(bundle)), flags(bundle)] == [
+        (True, True),
+        (False, True),
+        (True, True),
+    ]
