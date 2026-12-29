@@ -142,6 +142,14 @@ class _NonOsTlsContext(_PYTHON_SSL_CONTEXT):
     def verify_flags(self, value: ssl.VerifyFlags) -> None:
         _PYTHON_SSL_CONTEXT.__base__.verify_flags.__set__(self, value)  # type: ignore
 
+    @property  # type: ignore[override]
+    def minimum_version(self) -> ssl.TLSVersion:
+        return super().minimum_version
+
+    @minimum_version.setter
+    def minimum_version(self, value: ssl.TLSVersion) -> None:
+        _PYTHON_SSL_CONTEXT.__base__.minimum_version.__set__(self, value)  # type: ignore
+
 
 def create_certificate_file_context(certificate_path: str) -> ssl.SSLContext:
     """Build a TLS context for verifying servers with a certificate file, not the OS store.
@@ -153,6 +161,8 @@ def create_certificate_file_context(certificate_path: str) -> ssl.SSLContext:
         certificate_path: Path to an accepted certificate or a CA bundle.
     """
     context = _NonOsTlsContext(ssl.PROTOCOL_TLS_CLIENT)
+    # Some Python builds allow older versions; urllib3 raises this only for its own contexts.
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     _apply_python_default_checks(context)
     if get_accepted_certificate_origin(certificate_path) is not None:
         _bypass_strict_checks_for_accepted_certificate(context)
@@ -376,6 +386,7 @@ def inspect_server_certificate(api_url: str, timeout: float = 5) -> ServerCertif
     assert parsed.hostname is not None
     port = parsed.port or 443
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE
 

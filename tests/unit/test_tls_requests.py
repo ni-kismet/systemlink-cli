@@ -22,6 +22,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 
+from slcli import ssl_trust
 from slcli.migration.connection import MigrationConnection
 from slcli.ssl_trust import (
     _PYTHON_SSL_CONTEXT,
@@ -172,6 +173,9 @@ def start_server(tmp_path: Path) -> Generator[StartServer, None, None]:
 
         httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         tls = _PYTHON_SSL_CONTEXT(ssl.PROTOCOL_TLS_SERVER)
+        _PYTHON_SSL_CONTEXT.__base__.minimum_version.__set__(  # type: ignore
+            tls, ssl.TLSVersion.TLSv1_2
+        )
         tls.load_cert_chain(chain_path)
         httpd.socket = tls.wrap_socket(
             httpd.socket, server_side=True, do_handshake_on_connect=False
@@ -261,6 +265,23 @@ def test_replaced_server_certificate_is_rejected(get: Get, start_server: StartSe
     with pytest.raises(requests.exceptions.SSLError, match="CERTIFICATE_VERIFY_FAILED"):
         get(impostor, str(impostor_trust))
     assert impostor.requests == []
+
+
+def test_old_tls_versions_are_refused_whatever_python_allows(
+    start_server: StartServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """TLS 1.2 is required even if this build of Python defaults to older versions."""
+
+    class PermissiveContext(ssl_trust._NonOsTlsContext):
+        def __new__(cls, *args: Any) -> "PermissiveContext":
+            context = super().__new__(cls, *args)
+            context.minimum_version = ssl.TLSVersion.MINIMUM_SUPPORTED
+            return context
+
+    monkeypatch.setattr(ssl_trust, "_NonOsTlsContext", PermissiveContext)
+    context = ssl_trust.create_certificate_file_context(str(start_server().root_path))
+
+    assert context.minimum_version == ssl.TLSVersion.TLSv1_2
 
 
 def test_disabled_verification_accepts_any_server(get: Get, start_server: StartServer) -> None:
