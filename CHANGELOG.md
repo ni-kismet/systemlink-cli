@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.22.3 (2026-12-29)
+
+### Other Changes
+
+- Add test style guidance to AGENTS.md. (agents-test-style)
+
+
 ## v3.22.2 (2026-12-17)
 
 ### Bug Fixes
