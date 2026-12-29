@@ -1,1 +1,1 @@
-Run requests in parallel for servers that use a custom CA or accepted certificate, instead of one at a time, and fix connections to SystemLink Server with those certificates on Python 3.13 and later.
+Run requests in parallel for servers that use a CA bundle or accepted certificate, instead of one at a time. Fix connections to SystemLink Server on Python 3.13 and later when its certificate or CA was accepted at login or with `slcli config trust add`.

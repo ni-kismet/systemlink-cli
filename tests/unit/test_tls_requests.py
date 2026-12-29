@@ -10,7 +10,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Callable, Generator, List, Optional, Tuple
+from typing import Any, Callable, Dict, Generator, List, Optional, Tuple
 
 import pytest
 import requests
@@ -25,6 +25,7 @@ from cryptography.x509.oid import NameOID
 from slcli import ssl_trust
 from slcli.migration.connection import MigrationConnection
 from slcli.ssl_trust import (
+    _PYTHON_SSL_CONTEXT,
     get_accepted_certificate_path,
     inspect_server_certificate,
     load_ca_certificate,
@@ -41,6 +42,8 @@ def _create_certificate(
     name: str,
     issuer: Optional[Tuple[x509.Certificate, ec.EllipticCurvePrivateKey]] = None,
     key_usage: bool = False,
+    valid_for: Optional[x509.GeneralName] = x509.IPAddress(LOCALHOST),
+    expired: bool = False,
 ) -> Tuple[x509.Certificate, ec.EllipticCurvePrivateKey]:
     """Create a root, or a server certificate when an issuer is given."""
     key = ec.generate_private_key(ec.SECP256R1())
@@ -53,18 +56,16 @@ def _create_certificate(
         .issuer_name(issuer_name)
         .public_key(key.public_key())
         .serial_number(x509.random_serial_number())
-        .not_valid_before(now - timedelta(days=1))
-        .not_valid_after(now + timedelta(days=1))
+        .not_valid_before(now - timedelta(days=2))
+        .not_valid_after(now + timedelta(days=-1 if expired else 1))
         .add_extension(x509.SubjectKeyIdentifier.from_public_key(key.public_key()), False)
         .add_extension(
             x509.AuthorityKeyIdentifier.from_issuer_public_key(issuer_key.public_key()), False
         )
         .add_extension(x509.BasicConstraints(not issuer, None if issuer else 0), True)
     )
-    if issuer:
-        builder = builder.add_extension(
-            x509.SubjectAlternativeName([x509.IPAddress(LOCALHOST)]), False
-        )
+    if issuer and valid_for:
+        builder = builder.add_extension(x509.SubjectAlternativeName([valid_for]), False)
     if key_usage:
         builder = builder.add_extension(
             x509.KeyUsage(False, False, False, False, False, True, True, False, False), True
@@ -135,10 +136,14 @@ def start_server(tmp_path: Path) -> Generator[StartServer, None, None]:
     """Start local HTTPS servers, each with its own root."""
     running: List[ThreadingHTTPServer] = []
 
-    def start(strict: bool = False) -> TlsServer:
+    def start(
+        strict: bool = False, forged: bool = False, host: str = "127.0.0.1", **options: Any
+    ) -> TlsServer:
         number = len(running)
         root = _create_certificate(f"root {number}", key_usage=strict)
-        certificate, key = _create_certificate(f"server {number}", root)
+        issuer = _create_certificate(f"root {number}", key_usage=strict) if forged else root
+        name = f"server {number}" if host == "127.0.0.1" else host
+        certificate, key = _create_certificate(name, issuer, **options)
         root_path = tmp_path / f"root-{number}.pem"
         root_path.write_bytes(_pem(root[0]))
         chain_path = tmp_path / f"chain-{number}.pem"
@@ -178,7 +183,7 @@ def start_server(tmp_path: Path) -> Generator[StartServer, None, None]:
             httpd.socket, server_side=True, do_handshake_on_connect=False
         )
         httpd.handle_error = lambda *_args: None  # type: ignore[method-assign]
-        server = TlsServer(f"https://127.0.0.1:{httpd.server_port}", certificate, root_path)
+        server = TlsServer(f"https://{host}:{httpd.server_port}", certificate, root_path)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         running.append(httpd)
         return server
@@ -262,6 +267,76 @@ def test_replaced_server_certificate_is_rejected(get: Get, start_server: StartSe
     with pytest.raises(requests.exceptions.SSLError, match="CERTIFICATE_VERIFY_FAILED"):
         get(impostor, str(impostor_trust))
     assert impostor.requests == []
+
+
+@pytest.mark.parametrize(
+    "defect,reason",
+    [
+        ({"expired": True}, "certificate has expired"),
+        ({"valid_for": x509.DNSName("other.example")}, "IP address mismatch"),
+        ({"valid_for": None, "host": "localhost"}, "Hostname mismatch"),
+        ({"forged": True}, "certificate signature failure|unable to get local issuer"),
+    ],
+    ids=["expired", "wrong host", "host only in common name", "forged issuer"],
+)
+@pytest.mark.parametrize(
+    "trust",
+    [TlsServer.accept_certificate, TlsServer.import_root, lambda server: str(server.root_path)],
+    ids=["accepted certificate", "accepted root", "CA bundle"],
+)
+def test_invalid_server_certificate_is_rejected(
+    get: Get,
+    start_server: StartServer,
+    trust: Callable[[TlsServer], str],
+    defect: Any,
+    reason: str,
+) -> None:
+    """Accepting a certificate waives strict checks on its form, and no other check."""
+    if "forged" in defect and trust is TlsServer.accept_certificate:
+        pytest.skip("Accepting this exact certificate does not depend on its issuer")
+    server = start_server(strict=True, **defect)
+
+    with pytest.raises(requests.exceptions.SSLError, match=reason):
+        get(server, trust(server))
+    assert server.requests == []
+
+
+def _tls_settings(context: ssl.SSLContext) -> Dict[str, Any]:
+    settings = {name: getattr(context, name) for name in dir(context) if name[0] != "_"}
+    settings = {name: value for name, value in settings.items() if not callable(value)}
+    return {**settings, "ciphers": context.get_ciphers()}
+
+
+@pytest.fixture
+def urllib3_settings(monkeypatch: pytest.MonkeyPatch) -> Dict[str, Any]:
+    """Every setting urllib3 chooses when it verifies without the OS store."""
+    with monkeypatch.context() as without_os_trust:
+        without_os_trust.setattr(ssl, "SSLContext", _PYTHON_SSL_CONTEXT)
+        without_os_trust.setattr(urllib3_ssl, "SSLContext", _PYTHON_SSL_CONTEXT)
+        return _tls_settings(urllib3_ssl.create_urllib3_context())
+
+
+def test_ca_bundle_settings_match_urllib3(
+    start_server: StartServer, urllib3_settings: Dict[str, Any]
+) -> None:
+    """Building our own context must not weaken, or miss, anything urllib3 sets."""
+    context = ssl_trust.create_certificate_file_context(str(start_server().root_path))
+
+    assert _tls_settings(context) == urllib3_settings
+
+
+@pytest.mark.parametrize("trust", [TlsServer.accept_certificate, TlsServer.import_root])
+def test_accepted_certificate_settings_only_bypass_strict_checks(
+    start_server: StartServer,
+    urllib3_settings: Dict[str, Any],
+    trust: Callable[[TlsServer], str],
+) -> None:
+    """The strict-check bypass is the only difference from urllib3's settings."""
+    context = ssl_trust.create_certificate_file_context(trust(start_server()))
+
+    flags = urllib3_settings["verify_flags"] & ~ssl.VERIFY_X509_STRICT
+    flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+    assert _tls_settings(context) == {**urllib3_settings, "verify_flags": flags}
 
 
 def test_old_tls_versions_are_refused_whatever_python_allows(

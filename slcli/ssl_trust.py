@@ -150,6 +150,14 @@ class _NonOsTlsContext(_PYTHON_SSL_CONTEXT):
     def minimum_version(self, value: ssl.TLSVersion) -> None:
         _PYTHON_SSL_CONTEXT.__base__.minimum_version.__set__(self, value)  # type: ignore
 
+    @property  # type: ignore[override]
+    def options(self) -> ssl.Options:
+        return super().options
+
+    @options.setter
+    def options(self, value: ssl.Options) -> None:
+        _PYTHON_SSL_CONTEXT.__base__.options.__set__(self, value)  # type: ignore
+
 
 def create_certificate_file_context(certificate_path: str) -> ssl.SSLContext:
     """Build a TLS context for verifying servers with a certificate file, not the OS store.
@@ -161,9 +169,7 @@ def create_certificate_file_context(certificate_path: str) -> ssl.SSLContext:
         certificate_path: Path to an accepted certificate or a CA bundle.
     """
     context = _NonOsTlsContext(ssl.PROTOCOL_TLS_CLIENT)
-    # Some Python builds allow older versions; urllib3 raises this only for its own contexts.
-    context.minimum_version = ssl.TLSVersion.TLSv1_2
-    _apply_python_default_checks(context)
+    _apply_urllib3_defaults(context)
     if get_accepted_certificate_origin(certificate_path) is not None:
         _bypass_strict_checks_for_accepted_certificate(context)
     return context
@@ -177,14 +183,23 @@ def _bypass_strict_checks_for_accepted_certificate(context: ssl.SSLContext) -> N
     by fingerprint, for one server, so its form is no longer a reason to refuse it. For
     the same reason, it need not be a root.
 
-    Signature, hostname, and expiry checks still apply.
+    Nothing else is relaxed: signature, hostname, and expiry checks still apply.
     """
     context.verify_flags &= ~ssl.VERIFY_X509_STRICT
     context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
 
 
-def _apply_python_default_checks(context: ssl.SSLContext) -> None:
-    """Verify as strictly as ``ssl.create_default_context`` does on this Python version."""
+def _apply_urllib3_defaults(context: ssl.SSLContext) -> None:
+    """Apply the security settings urllib3 would, had it created this context.
+
+    urllib3 leaves contexts it is given as they are, so a setting missing here is a check
+    silently lost. Tests compare every setting with urllib3's.
+    """
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.options |= ssl.OP_NO_TICKET
+    # A certificate must list its hostnames; do not fall back to its common name.
+    context.hostname_checks_common_name = False
+    context.post_handshake_auth = True
     if sys.version_info >= (3, 13):
         context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN | ssl.VERIFY_X509_STRICT
 
