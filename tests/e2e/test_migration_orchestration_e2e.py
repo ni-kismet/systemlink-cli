@@ -25,6 +25,7 @@ from slcli.migration.files.client import FileContent, SourceFile
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
 from slcli.migration.files.planning_task import plan_files_task
+from slcli.migration.files.transfer import UPLOAD_ATTEMPTS
 from slcli.migration.files.transfer_task import transfer_files_task
 from slcli.migration.orchestration import (
     apply_saved_plan,
@@ -410,6 +411,7 @@ def test_file_transfer_resume_reuses_partial_outcomes(
             stored[file_id] = SourceFile(id=file_id, properties=dict(properties))
             return file_id
 
+    monkeypatch.setattr("slcli.migration.files.transfer._sleep", lambda seconds: None)
     monkeypatch.setattr(discover_files_task, "fn", lambda *args: discovery)
     monkeypatch.setattr(synchronize_workspaces_task, "fn", lambda *args: mapping)
     monkeypatch.setattr(migrate_test_monitor_task, "fn", lambda *args: TestMonitorMigration())
@@ -429,7 +431,7 @@ def test_file_transfer_resume_reuses_partial_outcomes(
     )
     assert run.read_plan().discovery.files == discovery
     assert uploads == [intended_good]
-    assert downloads == ["good", "bad", "bad"]
+    assert downloads == ["good"] + ["bad"] * UPLOAD_ATTEMPTS
 
     def unexpected_discovery(*args: object) -> None:
         pytest.fail("A saved file map must be reused without running discovery")
@@ -439,7 +441,7 @@ def test_file_transfer_resume_reuses_partial_outcomes(
     resumed = run_migration(run, test_prefect_server)
     assert resumed == first
     assert uploads == [intended_good]
-    assert downloads == ["good", "bad", "bad"]
+    assert downloads == ["good"] + ["bad"] * UPLOAD_ATTEMPTS
 
     def unexpected_client(connection: MigrationConnection) -> None:
         pytest.fail("A completed transfer must load its persisted result")
