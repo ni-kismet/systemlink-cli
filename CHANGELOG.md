@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.22.5 (2026-12-29)
+
+### Bug Fixes
+
+- Update GitHub Actions. (deps-renovate-github-actions)
+
+
 ## v3.22.4 (2026-12-29)
 
 ### Other Changes
