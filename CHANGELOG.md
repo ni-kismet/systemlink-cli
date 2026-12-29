@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.22.4 (2026-12-29)
+
+### Other Changes
+
+- Remove an internal codename from migration docs, comments, and manual E2E test constants. (scrub-internal-codename)
+
+
 ## v3.22.3 (2026-12-29)
 
 ### Other Changes
