@@ -167,13 +167,13 @@ def test_perform_pkce_login_returns_bearer_token(
     monkeypatch.setattr(pkce, "_wait_for_callback", wait_for_callback)
     requests_seen: list[tuple[str, Any]] = []
 
-    def post(url: str, **kwargs: Any) -> Response:
+    def send_request(_method: str, url: str, **kwargs: Any) -> Response:
         requests_seen.append((url, kwargs))
         assert kwargs["data"]["code"] == "authorization-code"
         assert kwargs["data"]["code_verifier"]
         return Response({"access_token": "access-token", "refresh_token": "refresh-token"})
 
-    monkeypatch.setattr(pkce.requests, "post", post)
+    monkeypatch.setattr(pkce, "send_request", send_request)
 
     result = perform_pkce_login("https://web.example", "client-id", ssl_verify="ca.pem")
 

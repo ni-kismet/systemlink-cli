@@ -37,7 +37,7 @@ from .rich_output import install_rich_output, render_table
 from .routine_click import register_routine_commands
 from .skill_click import register_skill_commands
 from .spec_click import register_spec_commands
-from .ssl_trust import OS_TRUST_INJECTED, OS_TRUST_REASON, create_explicit_tls_context
+from .ssl_trust import OS_TRUST_INJECTED, OS_TRUST_REASON, create_certificate_file_context
 from .state_click import register_state_commands
 from .system_click import register_system_commands
 from .tag_click import register_tag_commands
@@ -145,12 +145,15 @@ def _build_tls_debug_context(ssl_verify: Union[bool, str]) -> ssl.SSLContext:
         ctx.verify_mode = ssl.CERT_NONE
         return ctx
 
-    if isinstance(ssl_verify, str):
-        return create_explicit_tls_context(ssl_verify)
-
-    verify_env = os.environ.get("REQUESTS_CA_BUNDLE") or os.environ.get("SSL_CERT_FILE")
-    if verify_env:
-        return create_explicit_tls_context(verify_env)
+    certificate_path = (
+        ssl_verify
+        if isinstance(ssl_verify, str)
+        else os.environ.get("REQUESTS_CA_BUNDLE") or os.environ.get("SSL_CERT_FILE")
+    )
+    if certificate_path:
+        context = create_certificate_file_context(certificate_path)
+        context.load_verify_locations(cafile=certificate_path)
+        return context
 
     if OS_TRUST_INJECTED:
         try:

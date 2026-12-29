@@ -19,7 +19,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlparse
 import requests
 
 from .credentials import CredentialStoreError, delete_credential, get_credential, set_credential
-from .ssl_trust import use_standard_ssl_context
+from .tls_requests import send_request
 from .utils import profile_ssl_verify
 
 if TYPE_CHECKING:
@@ -365,14 +365,14 @@ def _request_token(
 ) -> Mapping[str, Any]:
     """Request a token using the configured TLS verification policy."""
     try:
-        with use_standard_ssl_context(ssl_verify):
-            response = requests.post(
-                _service_url(web_url, "/token"),
-                data=data,
-                headers={"Accept": "application/json"},
-                verify=ssl_verify,
-                timeout=30,
-            )
+        response = send_request(
+            "POST",
+            _service_url(web_url, "/token"),
+            data=data,
+            headers={"Accept": "application/json"},
+            verify=ssl_verify,
+            timeout=30,
+        )
         return _response_json(response, description)
     except requests.RequestException as exc:
         raise PkceError(f"{description} failed: {exc}") from exc

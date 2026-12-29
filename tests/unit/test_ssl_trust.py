@@ -6,7 +6,6 @@ import importlib
 import ssl
 import sys
 import types
-from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, List
@@ -191,8 +190,8 @@ def test_managed_trust_rejects_cross_origin_redirects(
     from slcli.ssl_trust import (
         load_ca_certificate,
         save_managed_certificate,
-        use_standard_ssl_context,
     )
+    from slcli.tls_requests import send_request
 
     monkeypatch.setenv("SLCLI_CONFIG", str(tmp_path / "config.json"))
     ca_path = tmp_path / "ca.pem"
@@ -215,26 +214,26 @@ def test_managed_trust_rejects_cross_origin_redirects(
         return response
 
     monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", send)
-    with use_standard_ssl_context(str(trusted_path)), requests.Session() as session:
-        if allowed:
-            assert session.get("https://example.com", verify=str(trusted_path)).status_code == 200
-            assert len(sent_urls) == 2
-        else:
-            with pytest.raises(requests.exceptions.SSLError, match="cross-origin"):
-                session.get(
-                    "https://example.com",
-                    headers={"x-ni-api-key": "test-key"},
-                    verify=str(trusted_path),
-                )
-            assert len(sent_urls) == 1
+    if allowed:
+        response = send_request("GET", "https://example.com", verify=str(trusted_path))
+        assert response.status_code == 200
+        assert len(sent_urls) == 2
+    else:
+        with pytest.raises(requests.exceptions.SSLError, match="cross-origin"):
+            send_request(
+                "GET",
+                "https://example.com",
+                headers={"x-ni-api-key": "test-key"},
+                verify=str(trusted_path),
+            )
+        assert len(sent_urls) == 1
 
 
 @pytest.mark.parametrize("bundle_env", ["REQUESTS_CA_BUNDLE", "SSL_CERT_FILE"])
 def test_unmanaged_bundle_preserves_native_verification_flags(
     monkeypatch: Any, tmp_path: Path, bundle_env: str
 ) -> None:
-    """Environment bundles must not gain slcli's managed partial-chain override."""
-    import requests.adapters
+    """Environment bundles use the same verification flags as Python and urllib3."""
     import urllib3.util.ssl_ as urllib3_ssl
     from slcli import ssl_trust
     from slcli.utils import active_profile_ssl_verify
@@ -245,45 +244,33 @@ def test_unmanaged_bundle_preserves_native_verification_flags(
     monkeypatch.delenv("REQUESTS_CA_BUNDLE", raising=False)
     monkeypatch.delenv("SSL_CERT_FILE", raising=False)
     monkeypatch.setattr(ssl_trust, "OS_TRUST_INJECTED", False)
-    monkeypatch.setattr(ssl, "SSLContext", ssl_trust._STANDARD_SSL_CONTEXT)
-    monkeypatch.setattr(urllib3_ssl, "SSLContext", ssl_trust._STANDARD_SSL_CONTEXT)
+    monkeypatch.setattr(ssl, "SSLContext", ssl_trust._PYTHON_SSL_CONTEXT)
+    monkeypatch.setattr(urllib3_ssl, "SSLContext", ssl_trust._PYTHON_SSL_CONTEXT)
     baseline_flags = urllib3_ssl.create_urllib3_context().verify_flags
-    baseline_preloaded = ssl_trust._STANDARD_SSL_CONTEXT(ssl.PROTOCOL_TLS_CLIENT)
-    monkeypatch.setattr(
-        requests.adapters, "_preloaded_ssl_context", baseline_preloaded, raising=False
-    )
     bundle_path = tmp_path / "ca.pem"
     bundle_path.write_bytes(_make_ca().public_bytes(serialization.Encoding.PEM))
     monkeypatch.setenv(bundle_env, str(bundle_path))
     ssl_verify = active_profile_ssl_verify("https://example.com")
-    baseline_debug_flags = ssl.create_default_context(cafile=str(bundle_path)).verify_flags
+    assert ssl.create_default_context(cafile=str(bundle_path)).verify_flags == baseline_flags
 
     assert ssl_verify == str(bundle_path)
     for debug_verify in (ssl_verify, True):
         debug_context = _build_tls_debug_context(debug_verify)
-        assert debug_context.verify_flags == baseline_debug_flags
+        assert debug_context.verify_flags == baseline_flags
         assert debug_context.check_hostname
         assert debug_context.verify_mode == ssl.CERT_REQUIRED
-    with ssl_trust.use_standard_ssl_context(ssl_verify):
-        assert urllib3_ssl.create_urllib3_context().verify_flags == baseline_flags
-        assert (
-            getattr(requests.adapters, "_preloaded_ssl_context").verify_flags
-            == baseline_preloaded.verify_flags
-        )
 
 
-@pytest.mark.parametrize("context_source", ["requests", "debug"])
 @pytest.mark.parametrize("strict", [False, True])
 @pytest.mark.parametrize(
     "case", ["valid", "renewed", "wrong-issuer", "expired", "hostname", "leaf", "intermediate"]
 )
 def test_managed_trust_tls_verification(
-    monkeypatch: Any, tmp_path: Path, strict: bool, case: str, context_source: str
+    monkeypatch: Any, tmp_path: Path, strict: bool, case: str
 ) -> None:
     """CA and legacy leaf trust preserve issuer, hostname, and expiry verification."""
     from slcli import ssl_trust
     from slcli.main import _build_tls_debug_context
-    from urllib3.util.ssl_ import create_urllib3_context
 
     monkeypatch.setenv("SLCLI_CONFIG", str(tmp_path / "config.json"))
     ca_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -367,152 +354,47 @@ def test_managed_trust_tls_verification(
                     self_signed=False,
                 )
             )
-        server_context = ssl_trust._STANDARD_SSL_CONTEXT(ssl.PROTOCOL_TLS_SERVER)
+        server_context = ssl_trust._PYTHON_SSL_CONTEXT(ssl.PROTOCOL_TLS_SERVER)
         server_context.load_cert_chain(str(certificate_path), str(key_path))
-        context_scope = (
-            ssl_trust.use_standard_ssl_context(str(trusted_path))
-            if context_source == "requests"
-            else nullcontext()
+        client_context = _build_tls_debug_context(str(trusted_path))
+        assert client_context.verify_flags & ssl.VERIFY_X509_PARTIAL_CHAIN
+        if strict:
+            client_context.verify_flags |= ssl.VERIFY_X509_STRICT
+        assert client_context.check_hostname
+        assert client_context.verify_mode == ssl.CERT_REQUIRED
+        server_in, server_out = ssl.MemoryBIO(), ssl.MemoryBIO()
+        client_in, client_out = ssl.MemoryBIO(), ssl.MemoryBIO()
+        server = server_context.wrap_bio(server_in, server_out, server_side=True)
+        client = client_context.wrap_bio(
+            client_in,
+            client_out,
+            server_hostname="other.example.com" if case == "hostname" else "example.com",
         )
-        with context_scope:
-            client_context = (
-                create_urllib3_context()
-                if context_source == "requests"
-                else _build_tls_debug_context(str(trusted_path))
-            )
-            assert client_context.verify_flags & ssl.VERIFY_X509_PARTIAL_CHAIN
-            client_context.load_verify_locations(cafile=str(trusted_path))
-            if strict:
-                client_context.verify_flags |= ssl.VERIFY_X509_STRICT
-            assert client_context.check_hostname
-            assert client_context.verify_mode == ssl.CERT_REQUIRED
-            server_in, server_out = ssl.MemoryBIO(), ssl.MemoryBIO()
-            client_in, client_out = ssl.MemoryBIO(), ssl.MemoryBIO()
-            server = server_context.wrap_bio(server_in, server_out, server_side=True)
-            client = client_context.wrap_bio(
-                client_in,
-                client_out,
-                server_hostname="other.example.com" if case == "hostname" else "example.com",
-            )
 
-            def handshake() -> None:
-                client_done = server_done = False
-                for _ in range(10):
-                    try:
-                        client.do_handshake()
-                        client_done = True
-                    except ssl.SSLWantReadError:
-                        pass
-                    server_in.write(client_out.read())
-                    try:
-                        server.do_handshake()
-                        server_done = True
-                    except ssl.SSLWantReadError:
-                        pass
-                    client_in.write(server_out.read())
-                    if client_done and server_done:
-                        return
-                raise AssertionError("TLS handshake did not complete")
+        def handshake() -> None:
+            client_done = server_done = False
+            for _ in range(10):
+                try:
+                    client.do_handshake()
+                    client_done = True
+                except ssl.SSLWantReadError:
+                    pass
+                server_in.write(client_out.read())
+                try:
+                    server.do_handshake()
+                    server_done = True
+                except ssl.SSLWantReadError:
+                    pass
+                client_in.write(server_out.read())
+                if client_done and server_done:
+                    return
+            raise AssertionError("TLS handshake did not complete")
 
-            if case in ("wrong-issuer", "expired", "hostname"):
-                with pytest.raises(ssl.SSLCertVerificationError):
-                    handshake()
-            else:
+        if case in ("wrong-issuer", "expired", "hostname"):
+            with pytest.raises(ssl.SSLCertVerificationError):
                 handshake()
-
-
-def test_explicit_context_restored_on_failure() -> None:
-    """An explicit trust failure must not leave the OS TLS context replaced."""
-    import requests.adapters
-    import urllib3.util.ssl_ as urllib3_ssl
-    from slcli.ssl_trust import use_standard_ssl_context
-
-    original_ssl = ssl.SSLContext
-    original_urllib3 = urllib3_ssl.SSLContext
-    original_preloaded = getattr(requests.adapters, "_preloaded_ssl_context", None)
-    with pytest.raises(ValueError):
-        with use_standard_ssl_context("ca.pem"):
-            raise ValueError("request failed")
-    assert ssl.SSLContext is original_ssl
-    assert urllib3_ssl.SSLContext is original_urllib3
-    assert getattr(requests.adapters, "_preloaded_ssl_context", None) is original_preloaded
-
-
-def test_explicit_contexts_are_serialized() -> None:
-    """Concurrent explicit verification contexts cannot restore each other's patches."""
-    from concurrent.futures import ThreadPoolExecutor
-    from threading import Event
-    import requests.sessions
-    import urllib3.util.ssl_ as urllib3_ssl
-    from slcli.ssl_trust import use_standard_ssl_context
-
-    first_entered, second_attempted, second_entered = Event(), Event(), Event()
-    original_ssl = ssl.SSLContext
-    original_urllib3 = urllib3_ssl.SSLContext
-    original_send = requests.sessions.Session.send
-
-    def first() -> None:
-        with use_standard_ssl_context("first.pem"):
-            first_entered.set()
-            assert second_attempted.wait(5)
-            assert not second_entered.wait(0.05)
-
-    def second() -> None:
-        assert first_entered.wait(5)
-        second_attempted.set()
-        with use_standard_ssl_context("second.pem"):
-            second_entered.set()
-
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        first_future = executor.submit(first)
-        second_future = executor.submit(second)
-        first_future.result(timeout=10)
-        second_future.result(timeout=10)
-    assert second_entered.is_set()
-    assert ssl.SSLContext is original_ssl
-    assert urllib3_ssl.SSLContext is original_urllib3
-    assert requests.sessions.Session.send is original_send
-
-
-def test_certificate_inspection_waits_for_explicit_context(monkeypatch: Any) -> None:
-    """Certificate inspection must share the explicit context serialization lock."""
-    from concurrent.futures import ThreadPoolExecutor
-    from threading import Event
-    from slcli import ssl_trust
-
-    original_context = object()
-    first_entered, inspection_attempted, inspection_started = Event(), Event(), Event()
-    allow_inspection_to_finish = Event()
-    monkeypatch.setattr(ssl_trust.ssl, "SSLContext", original_context)
-
-    def connect(*args: Any, **kwargs: Any) -> Any:
-        inspection_started.set()
-        assert allow_inspection_to_finish.wait(5)
-        raise OSError("stop inspection")
-
-    monkeypatch.setattr(ssl_trust.socket, "create_connection", connect)
-
-    def use_explicit_context() -> None:
-        with ssl_trust.use_standard_ssl_context("managed.pem"):
-            first_entered.set()
-            assert inspection_attempted.wait(5)
-            assert not inspection_started.wait(0.05)
-
-    def inspect_certificate() -> None:
-        assert first_entered.wait(5)
-        inspection_attempted.set()
-        with pytest.raises(OSError, match="stop inspection"):
-            ssl_trust.inspect_server_certificate("https://example.com")
-
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        explicit_future = executor.submit(use_explicit_context)
-        inspection_future = executor.submit(inspect_certificate)
-        explicit_future.result(timeout=10)
-        assert inspection_started.wait(5)
-        allow_inspection_to_finish.set()
-        inspection_future.result(timeout=10)
-
-    assert ssl_trust.ssl.SSLContext is original_context
+        else:
+            handshake()
 
 
 def _make_dummy_truststore(inject_side_effect: Any = None) -> Any:
@@ -586,7 +468,8 @@ def test_managed_trust_accepts_legacy_unicode_origin_for_initial_request(
     import json
 
     import requests
-    from slcli.ssl_trust import get_managed_trust_path, use_standard_ssl_context
+    from slcli.ssl_trust import get_managed_trust_path
+    from slcli.tls_requests import send_request
 
     config_file = tmp_path / "config.json"
     monkeypatch.setattr(
@@ -621,10 +504,9 @@ def test_managed_trust_accepts_legacy_unicode_origin_for_initial_request(
     monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", send)
     assert get_managed_trust_path(f"https://{ascii_hostname}") == pem_path
     assert get_managed_trust_path("https://fass.de") is None
-    with use_standard_ssl_context(str(pem_path)), requests.Session() as session:
-        response = session.get(f"https://{hostname}", verify=str(pem_path))
-        with pytest.raises(requests.exceptions.SSLError, match="cross-origin"):
-            session.get("https://fass.de", verify=str(pem_path))
+    response = send_request("GET", f"https://{hostname}", verify=str(pem_path))
+    with pytest.raises(requests.exceptions.SSLError, match="cross-origin"):
+        send_request("GET", "https://fass.de", verify=str(pem_path))
 
     assert response.status_code == 200
     assert sent_urls == [f"https://{ascii_hostname}/"]
@@ -738,81 +620,3 @@ def test_remove_managed_trust_removes_normalized_equivalent_records(
     assert list(trust_directory.glob("*.pem")) == []
     assert list(trust_directory.glob("*.json")) == []
     assert get_managed_trust_path(f"https://{hostname}") is None
-
-
-def test_certificate_inspection_uses_unpatched_context_and_peer_chain(monkeypatch: Any) -> None:
-    """Inspection should bypass truststore and retain the full peer certificate chain."""
-    from slcli import ssl_trust
-
-    class FakeCertificate:
-        subject = object()
-        issuer = subject
-        extensions = types.SimpleNamespace(
-            get_extension_for_class=lambda _certificate_type: types.SimpleNamespace(
-                value=["example.com"]
-            )
-        )
-
-        def public_bytes(self, _encoding: Any) -> bytes:
-            return b"leaf-pem"
-
-        def fingerprint(self, _algorithm: Any) -> bytes:
-            return b"\x01" * 32
-
-        def verify_directly_issued_by(self, _issuer: Any) -> None:
-            pass
-
-    class FakePeerCertificate:
-        def public_bytes(self) -> str:
-            return "chain-pem"
-
-    class FakeTlsSocket:
-        _sslobj = types.SimpleNamespace(
-            get_unverified_chain=lambda: [FakePeerCertificate(), FakePeerCertificate()]
-        )
-
-        def __enter__(self) -> "FakeTlsSocket":
-            return self
-
-        def __exit__(self, *args: Any) -> None:
-            pass
-
-        def getpeercert(self, binary_form: bool = False) -> bytes:
-            assert binary_form is True
-            return b"certificate-der"
-
-    class FakeTcpSocket:
-        def __enter__(self) -> "FakeTcpSocket":
-            return self
-
-        def __exit__(self, *args: Any) -> None:
-            pass
-
-    class FakeContext:
-        def __init__(self, _protocol: int) -> None:
-            self.check_hostname = True
-            self.verify_mode = ssl_trust.ssl.CERT_REQUIRED
-
-        def wrap_socket(self, _socket: Any, server_hostname: str) -> FakeTlsSocket:
-            assert server_hostname == "example.com"
-            return FakeTlsSocket()
-
-    patched_context = object()
-    monkeypatch.setattr(ssl_trust.ssl, "SSLContext", patched_context)
-    monkeypatch.setattr(ssl_trust, "_STANDARD_SSL_CONTEXT", FakeContext)
-    monkeypatch.setattr(
-        ssl_trust.socket, "create_connection", lambda *args, **kwargs: FakeTcpSocket()
-    )
-    monkeypatch.setattr(
-        ssl_trust.x509, "load_der_x509_certificate", lambda _certificate_der: FakeCertificate()
-    )
-    monkeypatch.setattr(ssl_trust, "_certificate_name", lambda _name: "name")
-    monkeypatch.setattr(
-        ssl_trust, "_certificate_validity", lambda _certificate: ("before", "after")
-    )
-
-    certificate = ssl_trust.inspect_server_certificate("https://example.com")
-
-    assert ssl_trust.ssl.SSLContext is patched_context
-    assert certificate.pem == b"chain-pemchain-pem"
-    assert certificate.fingerprint == "01" * 32

@@ -1,25 +1,19 @@
 """Profile-explicit SystemLink connections for migration operations."""
 
 import logging
-import ssl
 from dataclasses import dataclass, field
 from types import TracebackType
-from typing import Any, Dict, Iterable, Optional, Union
+from typing import Dict, Iterable, Optional, Union
 from urllib.parse import urlparse
 
 import click
 import requests
-from requests.adapters import HTTPAdapter
 from urllib3.connectionpool import ConnectionPool
 from urllib3.response import BaseHTTPResponse
 from urllib3.util.retry import Retry
 
 from slcli.profiles import Profile, ProfileConfig
-from slcli.ssl_trust import (
-    check_managed_origin,
-    create_request_tls_context,
-    get_managed_origin,
-)
+from slcli.tls_requests import TlsSession
 from slcli.utils import get_auth_headers, profile_ssl_verify, resolve_profile_auth
 
 _logger = logging.getLogger(__name__)
@@ -87,54 +81,6 @@ _WRITE_RETRY = LoggingRetry(
 )
 
 
-class _ConnectionAdapter(HTTPAdapter):
-    """Adapter that connects with its session's TLS context, directly or by proxy."""
-
-    def __init__(self, retry: Retry, tls_context: Optional[ssl.SSLContext]) -> None:
-        self._tls_options: Dict[str, Any] = (
-            {} if tls_context is None else {"ssl_context": tls_context}
-        )
-        super().__init__(max_retries=retry)
-
-    def init_poolmanager(self, *args: Any, **kwargs: Any) -> None:
-        kwargs.update(self._tls_options)
-        super().init_poolmanager(*args, **kwargs)
-
-    def proxy_manager_for(self, proxy: str, **proxy_kwargs: Any) -> Any:
-        proxy_kwargs.update(self._tls_options)
-        return super().proxy_manager_for(proxy, **proxy_kwargs)
-
-
-class _ProfileSession(requests.Session):
-    """Session bound to one TLS verification setting, safe to use alongside others."""
-
-    def __init__(self, ssl_verify: Union[bool, str]) -> None:
-        """Bind the session, giving an explicit CA bundle its own TLS context."""
-        super().__init__()
-        self.verify = ssl_verify
-        self._managed_origin: Optional[str] = None
-        self._tls_context: Optional[ssl.SSLContext] = None
-        if isinstance(ssl_verify, str):
-            self._managed_origin = get_managed_origin(ssl_verify)
-            self._tls_context = create_request_tls_context(self._managed_origin)
-
-    def mount_retry(self, prefix: str, retry: Retry) -> None:
-        """Send URLs under a prefix with a retry policy and this session's TLS."""
-        self.mount(prefix, _ConnectionAdapter(retry, self._tls_context))
-
-    def request(self, *args: Any, **kwargs: Any) -> requests.Response:  # type: ignore[override]
-        """Send a request with the session's verification setting."""
-        # Without an explicit value, requests prefers REQUESTS_CA_BUNDLE to session.verify.
-        kwargs.setdefault("verify", self.verify)
-        return super().request(*args, **kwargs)
-
-    def send(self, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
-        """Send one request or redirect, keeping managed trust within its origin."""
-        if self._managed_origin is not None:
-            check_managed_origin(self._managed_origin, request.url or "")
-        return super().send(request, **kwargs)
-
-
 @dataclass(frozen=True)
 class MigrationConnection:
     """Endpoint, authentication, TLS, and read-only settings from a named profile."""
@@ -171,8 +117,8 @@ class MigrationConnection:
         """Return a session for non-idempotent writes that never replays ambiguous failures."""
         return self._session(_WRITE_RETRY)
 
-    def _session(self, retry: Retry) -> _ProfileSession:
-        session = _ProfileSession(self.ssl_verify)
+    def _session(self, retry: Retry) -> TlsSession:
+        session = TlsSession(self.ssl_verify)
         session.headers.update(self.headers)
         session.mount_retry("https://", retry)
         session.mount_retry("http://", retry)

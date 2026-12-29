@@ -14,11 +14,15 @@ from slcli.platform import (
     PLATFORM_SLS,
     PLATFORM_UNKNOWN,
     PLATFORM_UNREACHABLE,
+    SERVICE_CHECKS,
     SLS_PLATFORM_PROBE_PATH,
+    _get_cached_service_status,
     check_service_status,
     clear_platform_cache,
+    get_file_query_capability,
     get_platform,
     get_platform_info,
+    get_system_query_capability,
     has_feature,
     require_feature,
     check_web_server_auth,
@@ -112,25 +116,50 @@ class TestCheckServiceStatus:
 
     def test_bearer_auth_uses_authorization_header(self) -> None:
         """Service probes use a bearer header when PKCE supplies the credential."""
-        mock_get, mock_post = self._mock_requests({})
-        with patch("slcli.platform.requests.get", mock_get), patch(
-            "slcli.platform.requests.post", mock_post
-        ):
+        with patch(
+            "slcli.platform.send_request", return_value=_make_mock_response(200)
+        ) as mock_send:
             result = check_service_status(
                 "https://api.example.com", "access-token", "bearer", ssl_verify="ca.pem"
             )
 
         assert result["auth_valid"] is True
-        for mock_request in [*mock_get.call_args_list, *mock_post.call_args_list]:
+        for mock_request in mock_send.call_args_list:
             assert mock_request.kwargs["verify"] == "ca.pem"
             headers = mock_request.kwargs["headers"]
             assert headers["Authorization"] == "Bearer access-token"
             assert "x-ni-api-key" not in headers
 
+    def test_capability_fallbacks_use_certificate_file(self) -> None:
+        """Fallback query probes verify with the same certificate as the first probe."""
+        with patch(
+            "slcli.platform.send_request", return_value=_make_mock_response(404)
+        ) as mock_send:
+            get_file_query_capability("https://api.example.com", "key", ssl_verify="ca.pem")
+            get_system_query_capability("https://api.example.com", "key", ssl_verify="ca.pem")
+
+        assert [call.kwargs["verify"] for call in mock_send.call_args_list] == ["ca.pem"] * 5
+
+    def test_cached_service_probe_uses_certificate_file(self) -> None:
+        """Feature checks verify with the server's certificate file."""
+        clear_platform_cache()
+        with patch("slcli.platform.active_profile_ssl_verify", return_value="ca.pem"), patch(
+            "slcli.platform.send_request", return_value=_make_mock_response(200)
+        ) as mock_send:
+            statuses = [
+                _get_cached_service_status(name, "https://api.example.com", "key")
+                for name, method, _path in SERVICE_CHECKS
+                if method == "POST"
+            ]
+        clear_platform_cache()
+
+        assert set(statuses) == {"ok"}
+        assert {call.kwargs["verify"] for call in mock_send.call_args_list} == {"ca.pem"}
+
     def test_web_server_auth_probes_identity_route_with_bearer(self) -> None:
         """PKCE validation targets the Web Server identity route."""
         response = _make_mock_response(200)
-        with patch("slcli.platform.requests.get", return_value=response) as mock_get:
+        with patch("slcli.platform.send_request", return_value=response) as mock_send:
             result = check_web_server_auth(
                 "https://web.example.com", "access-token", auth_scheme="bearer", ssl_verify="ca.pem"
             )
@@ -138,10 +167,10 @@ class TestCheckServiceStatus:
         assert result["server_reachable"] is True
         assert result["auth_valid"] is True
         assert result["services"] == {"Web Server": "ok"}
-        assert mock_get.call_args.args[0] == "https://web.example.com/niauth/v1/auth"
-        assert mock_get.call_args.kwargs["verify"] == "ca.pem"
-        assert mock_get.call_args.kwargs["headers"]["Authorization"] == "Bearer access-token"
-        assert "x-ni-api-key" not in mock_get.call_args.kwargs["headers"]
+        assert mock_send.call_args.args[1] == "https://web.example.com/niauth/v1/auth"
+        assert mock_send.call_args.kwargs["verify"] == "ca.pem"
+        assert mock_send.call_args.kwargs["headers"]["Authorization"] == "Bearer access-token"
+        assert "x-ni-api-key" not in mock_send.call_args.kwargs["headers"]
 
     def test_web_server_auth_reports_unauthorized_bearer(self) -> None:
         """A rejected bearer token is distinguishable from an unreachable Web Server."""

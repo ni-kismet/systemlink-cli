@@ -1,8 +1,19 @@
-"""System certificate store integration utilities.
+"""Which server certificates slcli trusts.
 
-Configures the `requests` stack to use the operating system trust store via the
-`truststore` library. This enables enterprise / corporate roots without modifying
-the bundled certifi CA file.
+A server is verified in one of two ways:
+
+- OS store (default): ``inject_os_trust`` runs once at startup and replaces
+  ``ssl.SSLContext`` with ``truststore``'s, so all Python code uses the operating
+  system's certificates, including corporate roots.
+- Certificate file: only the certificates in one PEM file are trusted, not the OS
+  store. ``create_certificate_file_context`` builds the TLS context for this, and
+  ``tls_requests`` sends requests with it.
+
+A certificate file is either a CA bundle the user configured, for example with
+``REQUESTS_CA_BUNDLE``, or a managed certificate: one the user accepted for a single
+server, stored in slcli's ``trust`` directory. A managed certificate may be the
+server's own certificate, and is only ever used for that server's origin (scheme,
+host, and port).
 
 Environment Variables:
     SLCLI_DISABLE_OS_TRUST=1  -> Skip injection entirely (use certifi)
@@ -19,12 +30,11 @@ import socket
 import ssl
 import sys
 import traceback
-from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from threading import RLock
-from typing import Any, Dict, Iterator, List, Optional, Union
+from threading import Lock
+from typing import Any, Dict, List, Optional
 from urllib.parse import urlparse
 
 import idna
@@ -34,8 +44,9 @@ from cryptography.hazmat.primitives import hashes, serialization
 
 OS_TRUST_INJECTED: bool = False
 OS_TRUST_REASON: str = "not-attempted"
-_STANDARD_SSL_CONTEXT = ssl.SSLContext
-_SSL_CONTEXT_LOCK = RLock()
+# Python's own class, captured before inject_os_trust replaces ssl.SSLContext.
+_PYTHON_SSL_CONTEXT = ssl.SSLContext
+_PEM_REWRITE_LOCK = Lock()
 
 
 @dataclass(frozen=True)
@@ -72,9 +83,7 @@ __all__ = [
     "OS_TRUST_INJECTED",
     "OS_TRUST_REASON",
     "ServerCertificate",
-    "check_managed_origin",
-    "create_explicit_tls_context",
-    "create_request_tls_context",
+    "create_certificate_file_context",
     "get_managed_origin",
     "get_managed_trust_path",
     "get_managed_trust_records",
@@ -84,7 +93,6 @@ __all__ = [
     "inject_os_trust",
     "remove_managed_trust",
     "save_managed_certificate",
-    "use_standard_ssl_context",
 ]
 
 
@@ -106,12 +114,12 @@ def get_ssl_server_origin(api_url: str) -> str:
     return f"https://{hostname}:{port}"
 
 
-class _StandardTlsContext(_STANDARD_SSL_CONTEXT):
-    """Standard TLS context that keeps working while OS trust injection is active.
+class _NonOsTlsContext(_PYTHON_SSL_CONTEXT):
+    """Python's own TLS context, usable after ``inject_os_trust`` has run.
 
-    The standard property setters look up ``ssl.SSLContext`` by name, so they recurse
-    forever once injection replaces that name. These call the base setters directly,
-    as ``truststore.SSLContext`` does for the context it wraps.
+    Python's property setters look up ``ssl.SSLContext`` by name, so they recurse
+    forever once that name is replaced. These call the base setters directly, as
+    ``truststore.SSLContext`` does for the context it wraps.
     """
 
     @property  # type: ignore[override]
@@ -120,7 +128,7 @@ class _StandardTlsContext(_STANDARD_SSL_CONTEXT):
 
     @verify_mode.setter
     def verify_mode(self, value: ssl.VerifyMode) -> None:
-        _STANDARD_SSL_CONTEXT.__base__.verify_mode.__set__(self, value)  # type: ignore
+        _PYTHON_SSL_CONTEXT.__base__.verify_mode.__set__(self, value)  # type: ignore
 
     @property  # type: ignore[override]
     def verify_flags(self) -> ssl.VerifyFlags:
@@ -128,132 +136,27 @@ class _StandardTlsContext(_STANDARD_SSL_CONTEXT):
 
     @verify_flags.setter
     def verify_flags(self, value: ssl.VerifyFlags) -> None:
-        _STANDARD_SSL_CONTEXT.__base__.verify_flags.__set__(self, value)  # type: ignore
+        _PYTHON_SSL_CONTEXT.__base__.verify_flags.__set__(self, value)  # type: ignore
 
 
-def create_request_tls_context(managed_origin: Optional[str]) -> ssl.SSLContext:
-    """Build a context for one session's explicit CA bundle, without global patches.
+def create_certificate_file_context(certificate_path: str) -> ssl.SSLContext:
+    """Build a TLS context for verifying servers with a certificate file, not the OS store.
 
-    Unlike ``use_standard_ssl_context``, this is safe for concurrent requests. The
-    bundle is not loaded here: ``requests`` loads the session's ``verify`` path.
+    The context trusts nothing until the file is loaded into it. ``requests`` does that
+    when the same path is its ``verify`` value; other callers must load it themselves.
 
     Args:
-        managed_origin: Origin of a managed certificate, which may be a leaf or an
-            intermediate and so needs partial-chain trust; None for other bundles.
+        certificate_path: Path to a managed certificate or a CA bundle.
     """
-    context = _StandardTlsContext(ssl.PROTOCOL_TLS_CLIENT)
-    if managed_origin is not None:
+    context = _NonOsTlsContext(ssl.PROTOCOL_TLS_CLIENT)
+    if get_managed_origin(certificate_path) is not None:
+        # The user accepted this exact certificate, so trust it even if it is not a root.
+        # Strict checks stay off: certificates that SystemLink Server generates fail them.
         context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
+    elif sys.version_info >= (3, 13):
+        # Match the defaults of ssl.create_default_context and urllib3.
+        context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN | ssl.VERIFY_X509_STRICT
     return context
-
-
-def check_managed_origin(managed_origin: str, url: str) -> None:
-    """Reject a request that would use managed trust outside its origin.
-
-    Args:
-        managed_origin: Origin the managed certificate was accepted for.
-        url: URL about to be requested, including redirect targets.
-
-    Raises:
-        requests.exceptions.SSLError: The URL belongs to a different origin.
-    """
-    import requests
-
-    try:
-        request_origin = get_ssl_server_origin(url)
-    except ValueError:
-        request_origin = None
-    if request_origin != managed_origin:
-        raise requests.exceptions.SSLError(
-            f"Managed certificate trust is restricted to {managed_origin}; "
-            "cross-origin redirects are not allowed."
-        )
-
-
-@contextmanager
-def use_standard_ssl_context(ssl_verify: Union[bool, str]) -> Iterator[None]:
-    """Use Python's standard SSL context for explicit CA bundle verification.
-
-    The OS trust integration replaces SSL context implementations globally. For
-    explicit CA bundle paths, requests must use the standard implementation so
-    the supplied bundle is evaluated instead of the platform trust verifier.
-    For validated managed bundles, partial-chain verification permits the
-    fingerprint-matched leaf or imported CA to act as the trust anchor without
-    bypassing hostname or validity checks. Other bundles retain native defaults.
-    Managed bundles reject cross-origin redirects. Explicit contexts are serialized
-    so their process-global patches are restored in the correct order.
-    """
-    if not isinstance(ssl_verify, str):
-        yield
-        return
-
-    with _SSL_CONTEXT_LOCK:
-        with _use_standard_ssl_context(ssl_verify):
-            yield
-
-
-def create_explicit_tls_context(cafile: str) -> ssl.SSLContext:
-    """Build a verified TLS client context using an explicit certificate bundle.
-
-    Args:
-        cafile: Path to a managed certificate or an ordinary CA bundle.
-
-    Returns:
-        A standard TLS context with partial-chain trust enabled for validated
-        managed certificates and native verification defaults for other bundles.
-    """
-    with use_standard_ssl_context(cafile):
-        context = ssl.create_default_context(cafile=cafile)
-        if get_managed_origin(cafile) is not None:
-            context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
-        return context
-
-
-@contextmanager
-def _use_standard_ssl_context(ssl_verify: str) -> Iterator[None]:
-    """Apply process-global explicit trust patches while holding the context lock."""
-    import requests.adapters
-    import urllib3.util.ssl_ as urllib3_ssl
-
-    patched_ssl_context = ssl.SSLContext
-    patched_urllib3_context = urllib3_ssl.SSLContext
-    has_preloaded_context = hasattr(requests.adapters, "_preloaded_ssl_context")
-    patched_preloaded_context = getattr(requests.adapters, "_preloaded_ssl_context", None)
-    original_send = requests.sessions.Session.send
-    managed_origin = get_managed_origin(ssl_verify)
-
-    def send(
-        session: requests.Session, request: requests.PreparedRequest, **kwargs: Any
-    ) -> requests.Response:
-        if managed_origin and kwargs.get("verify") == ssl_verify:
-            check_managed_origin(managed_origin, request.url or "")
-        return original_send(session, request, **kwargs)
-
-    def create_context(protocol: int) -> ssl.SSLContext:
-        context = _STANDARD_SSL_CONTEXT(protocol)
-        if managed_origin is not None:
-            context.verify_flags |= ssl.VERIFY_X509_PARTIAL_CHAIN
-        return context
-
-    try:
-        setattr(ssl, "SSLContext", _STANDARD_SSL_CONTEXT)
-        setattr(urllib3_ssl, "SSLContext", create_context)
-        if managed_origin:
-            setattr(requests.sessions.Session, "send", send)
-        if has_preloaded_context:
-            setattr(
-                requests.adapters,
-                "_preloaded_ssl_context",
-                create_context(ssl.PROTOCOL_TLS_CLIENT),
-            )
-        yield
-    finally:
-        setattr(ssl, "SSLContext", patched_ssl_context)
-        setattr(urllib3_ssl, "SSLContext", patched_urllib3_context)
-        if managed_origin:
-            setattr(requests.sessions.Session, "send", original_send)
-        if has_preloaded_context:
-            setattr(requests.adapters, "_preloaded_ssl_context", patched_preloaded_context)
 
 
 def _get_trust_directory(create: bool = False) -> Path:
@@ -312,6 +215,13 @@ def _remove_managed_trust_pairs(origin: str, keep_metadata_path: Optional[Path] 
 def get_managed_trust_path(api_url: str) -> Optional[Path]:
     """Return the managed PEM path for a URL when a trusted certificate exists."""
     origin = get_ssl_server_origin(api_url)
+    # The first use of a file saved by an older version rewrites it. Other threads must
+    # not look for the file meanwhile: on Windows it briefly appears to be missing.
+    with _PEM_REWRITE_LOCK:
+        return _find_managed_trust_path(origin)
+
+
+def _find_managed_trust_path(origin: str) -> Optional[Path]:
     trust_directory = _get_trust_directory()
     pem_path = trust_directory / f"{_get_trust_stem(origin)}.pem"
     metadata_path = pem_path.with_suffix(".json")
@@ -332,9 +242,8 @@ def get_managed_trust_path(api_url: str) -> Optional[Path]:
             return None
     except (OSError, ValueError, json.JSONDecodeError):
         return None
-    with _SSL_CONTEXT_LOCK:
-        if not _restrict_managed_trust_bundle(pem_path, metadata):
-            return None
+    if not _restrict_managed_trust_bundle(pem_path, metadata):
+        return None
     return pem_path
 
 
@@ -389,7 +298,7 @@ def _restrict_managed_trust_bundle(pem_path: Path, metadata: Dict[str, Any]) -> 
 
 
 def get_managed_origin(pem_path: str) -> Optional[str]:
-    """Identify an explicit PEM that belongs to the origin-scoped managed store."""
+    """Return the server a managed certificate was accepted for; None for other files."""
     try:
         path = Path(pem_path)
         metadata = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
@@ -436,41 +345,19 @@ def inspect_server_certificate(api_url: str, timeout: float = 5) -> ServerCertif
     """Inspect a server's leaf certificate without trusting it.
 
     This function is only for displaying certificate identity before explicit trust
-    approval. It does not alter global SSL settings or persist the certificate.
+    approval. It does not persist the certificate.
     """
     origin = get_ssl_server_origin(api_url)
     parsed = urlparse(origin)
     assert parsed.hostname is not None
     port = parsed.port or 443
-    certificate_chain_pem: Optional[bytes] = None
-    with _SSL_CONTEXT_LOCK:
-        patched_ssl_context = ssl.SSLContext
-        try:
-            setattr(ssl, "SSLContext", _STANDARD_SSL_CONTEXT)
-            context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-            context.minimum_version = ssl.TLSVersion.TLSv1_2
-            context.check_hostname = False
-            context.verify_mode = ssl.CERT_NONE
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
 
-            with socket.create_connection((parsed.hostname, port), timeout=timeout) as tcp_socket:
-                with context.wrap_socket(tcp_socket, server_hostname=parsed.hostname) as tls_socket:
-                    certificate_der = tls_socket.getpeercert(binary_form=True)
-                    ssl_object = getattr(tls_socket, "_sslobj", None)
-                    get_unverified_chain = getattr(ssl_object, "get_unverified_chain", None)
-                    if callable(get_unverified_chain):
-                        try:
-                            chain = get_unverified_chain()
-                            chain_pem = b"".join(
-                                (pem.encode("ascii") if isinstance(pem, str) else pem)
-                                for chain_certificate in chain
-                                for pem in (chain_certificate.public_bytes(),)
-                            )
-                            if chain_pem:
-                                certificate_chain_pem = chain_pem
-                        except (AttributeError, OSError, ValueError):
-                            pass
-        finally:
-            setattr(ssl, "SSLContext", patched_ssl_context)
+    with socket.create_connection((parsed.hostname, port), timeout=timeout) as tcp_socket:
+        with context.wrap_socket(tcp_socket, server_hostname=parsed.hostname) as tls_socket:
+            certificate_der = tls_socket.getpeercert(binary_form=True)
 
     if not certificate_der:
         raise ssl.SSLError("The server did not provide a TLS certificate.")
@@ -486,7 +373,7 @@ def inspect_server_certificate(api_url: str, timeout: float = 5) -> ServerCertif
 
     return ServerCertificate(
         origin=origin,
-        pem=certificate_chain_pem or certificate.public_bytes(serialization.Encoding.PEM),
+        pem=certificate.public_bytes(serialization.Encoding.PEM),
         fingerprint=certificate.fingerprint(hashes.SHA256()).hex().upper(),
         subject=_certificate_name(certificate.subject),
         issuer=_certificate_name(certificate.issuer),
