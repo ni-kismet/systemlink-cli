@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.22.8 (2026-12-29)
+
+### Bug Fixes
+
+- Update dependency node to v26. (deps-renovate-major-github-actions)
+
+
 ## v3.22.7 (2026-12-29)
 
 ### Bug Fixes
