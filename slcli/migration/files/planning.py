@@ -29,8 +29,8 @@ class PlanningQueries(Protocol):
         """Return the files in one workspace that were migrated from a source server."""
         ...
 
-    def query_existing_ids(self, ids: Sequence[str]) -> Set[str]:
-        """Return which of the given file IDs exist on the server."""
+    def query_generated_ids_in_use(self, ids: Sequence[str]) -> Set[str]:
+        """Return which freshly generated file IDs already exist on the server."""
         ...
 
 
@@ -84,7 +84,7 @@ def _generate_file_id_mappings(
     for file_id in sorted(taken):
         mapping[file_id] = _new_id(taken)
     for _ in range(_ID_CHECK_ATTEMPTS):
-        in_use = destination.query_existing_ids(list(mapping.values()))
+        in_use = destination.query_generated_ids_in_use(list(mapping.values()))
         conflicts = [file_id for file_id, new_id in mapping.items() if new_id in in_use]
         if not conflicts:
             return mapping
