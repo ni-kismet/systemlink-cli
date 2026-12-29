@@ -6,10 +6,11 @@ import { NimbleTableDirective, NimbleTableModule } from '@ni/nimble-angular/tabl
 import { NimbleTableColumnTextModule } from '@ni/nimble-angular/table-column/text';
 import { NimbleTableColumnDateTextModule } from '@ni/nimble-angular/table-column/date-text';
 import { OkFvSearchInputModule } from '@ni/ok-angular/fv/search-input';
+import { OkFvStickyHeaderModule } from '@ni/ok-angular/fv/sticky-header';
+import { OkFvToolbarModule } from '@ni/ok-angular/fv/toolbar';
 import { FvSearchInput } from '@ni/ok-components/dist/esm/fv/search-input';
 import { OkFvSummaryPanelModule } from '@ni/ok-angular/fv/summary-panel';
 import { OkFvSummaryPanelTileModule } from '@ni/ok-angular/fv/summary-panel-tile';
-import { OkLayoutDirective } from '../../shared/ok-layout.directive';
 
 type DemoRecord = { id: string; name: string; createdBy: string; workspace: string; updated: number };
 const names = ['Calibration overview', 'Production health', 'Asset inventory',
@@ -30,7 +31,7 @@ const demoRecords: DemoRecord[] = Array.from({ length: 48 }, (_, index) => ({
   imports: [CommonModule, NimbleBannerModule, NimbleButtonModule, NimbleIconAddModule,
     NimbleIconArrowRotateRightModule, NimbleTableModule, NimbleTableColumnTextModule,
     NimbleTableColumnDateTextModule, OkFvSearchInputModule, OkFvSummaryPanelModule,
-    OkFvSummaryPanelTileModule, OkLayoutDirective],
+    OkFvSummaryPanelTileModule, OkFvStickyHeaderModule, OkFvToolbarModule],
   templateUrl: './top-level-table-page.component.html',
 })
 export class TopLevelTablePageComponent implements AfterViewInit, OnDestroy {

@@ -7,13 +7,14 @@ import { NimbleTableColumnDateTextModule } from '@ni/nimble-angular/table-column
 import { NimbleRichTextEditorDirective, NimbleRichTextEditorModule } from '@ni/nimble-angular/rich-text/editor';
 import { NimbleRichTextViewerModule } from '@ni/nimble-angular/rich-text/viewer';
 import { OkFvSearchInputModule } from '@ni/ok-angular/fv/search-input';
+import { OkFvDashboardCardModule } from '@ni/ok-angular/fv/dashboard-card';
+import { OkFvToolbarModule } from '@ni/ok-angular/fv/toolbar';
 import { FvSearchInput } from '@ni/ok-components/dist/esm/fv/search-input';
 import { barY, defineChart, lineY } from '@tanstack/charts';
 import { mountChart } from '@tanstack/charts/dom';
 import { scaleBand } from '@tanstack/charts/scales/band';
 import { scaleLinear } from '@tanstack/charts/scales/linear';
 import { tooltip } from '@tanstack/charts/tooltip';
-import { OkLayoutDirective } from '../../shared/ok-layout.directive';
 
 type Resource = { id: string; name: string; type: string; status: string; updated: number };
 type Comment = { id: number; author: string; posted: number; markdown: string };
@@ -36,7 +37,7 @@ const resources: Resource[] = [
   imports: [CommonModule, NimbleBannerModule, NimbleButtonModule, NimbleTabModule,
     NimbleTabPanelModule, NimbleTabsModule, NimbleTableModule, NimbleTableColumnTextModule,
     NimbleTableColumnDateTextModule, NimbleRichTextEditorModule, NimbleRichTextViewerModule,
-    OkFvSearchInputModule, OkLayoutDirective],
+    OkFvSearchInputModule, OkFvDashboardCardModule, OkFvToolbarModule],
   templateUrl: './detail-page.component.html',
 })
 export class DetailPageComponent implements AfterViewInit, OnDestroy {

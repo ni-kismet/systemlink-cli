@@ -84,8 +84,11 @@ def test_asset_discovery_serializes_compact_asset_metadata() -> None:
                 "missing_destination_system": True,
                 "unmapped_file_links": [{"file_id": "file-2", "cause": "workspace-not-selected"}],
                 "exclusion_reason": None,
+                "existing_destination_id": None,
+                "existing_in_other_workspace": False,
             }
         ],
+        "previously_migrated": [],
         "out_of_scope_count": 0,
     }
 

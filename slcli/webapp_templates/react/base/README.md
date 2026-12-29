@@ -44,8 +44,8 @@ rather than suppressing warnings or overriding it with an unrelated package.
 - CycloneDX's JSON validation peers are explicit development dependencies; keep
   them installed so `npm run sbom` validates the generated document.
 - No global Vite+ installation is required. With Vite+, npm scripts invoke local
-  `vp` commands. Keep `vite-plus` and its `vite` alias on exactly the same version,
-  and the `vitest` override aligned with the bundled runner when upgrading.
+  `vp` commands. Keep the Vite+ core alias aligned with the version required by
+  `vite-plus`, and the `vitest` override aligned with the bundled runner.
 
 ## SystemLink integration
 

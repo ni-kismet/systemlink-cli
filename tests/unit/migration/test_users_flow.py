@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 import click
 import pytest
 
-from slcli.migration.assets.models import AssetDiscovery
+from slcli.migration.assets.models import AssetDiscovery, AssetMigration
 from slcli.migration.auth.report import MigrationPermissionReport, PermissionRequirement
 from slcli.migration.connection import MigrationConnection
 from slcli.migration.feeds.models import FeedDiscovery
@@ -31,7 +31,7 @@ prefect_results = _prefect_results
 
 
 def test_flow_reviews_users_after_workspace_synchronization(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Workspace synchronization and review finish before any tasks are submitted."""
     events: List[str] = []
@@ -55,6 +55,9 @@ def test_flow_reviews_users_after_workspace_synchronization(
 
     def review_users(*_args: object) -> UserMigrationSelections:
         events.append("review")
+        assert capsys.readouterr().out == (
+            "Creating missing destination workspaces...\n" "Reviewing users...\n"
+        )
         return UserMigrationSelections(users=[])
 
     class _UsersTask:
@@ -72,6 +75,13 @@ def test_flow_reviews_users_after_workspace_synchronization(
             events.append("files")
             return file_future
 
+    class _AssetTask:
+        def submit(self, *_args: object) -> MagicMock:
+            events.append("assets")
+            return asset_future
+
+    asset_future = MagicMock()
+    asset_future.result.return_value = AssetMigration()
     monkeypatch.setattr("slcli.migration.flows.migrate.synchronize_workspaces_task", synchronize)
     monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", review_users)
     monkeypatch.setattr("slcli.migration.flows.migrate.migrate_users_task", _UsersTask())
@@ -80,12 +90,16 @@ def test_flow_reviews_users_after_workspace_synchronization(
         "slcli.migration.flows.migrate.migrate_test_monitor_task",
         _TestMonitorTask(),
     )
+    monkeypatch.setattr("slcli.migration.flows.migrate.migrate_assets_task", _AssetTask())
 
-    outcome = migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery)
+    outcome = migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery, 10)
 
-    assert events == ["workspaces", "review", "users", "files", "test monitor"]
+    assert events == ["workspaces", "review", "users", "files", "test monitor", "assets"]
     users_future.result.assert_called_once()
     assert outcome.test_monitor == migration
+    captured = capsys.readouterr()
+    assert captured.out.startswith("Migrating resources...\nFile transfer:\n")
+    assert captured.err == ""
 
 
 def test_flow_does_not_start_migrations_if_review_aborts(
@@ -95,11 +109,12 @@ def test_flow_does_not_start_migrations_if_review_aborts(
     synchronize = MagicMock(return_value=make_mapping())
     monkeypatch.setattr("slcli.migration.flows.migrate.synchronize_workspaces_task", synchronize)
     review = MagicMock(side_effect=click.Abort())
-    users, files, test_monitor = MagicMock(), MagicMock(), MagicMock()
+    users, files, test_monitor, assets = MagicMock(), MagicMock(), MagicMock(), MagicMock()
     monkeypatch.setattr("slcli.migration.flows.migrate.select_users_task", review)
     monkeypatch.setattr("slcli.migration.flows.migrate.migrate_users_task", users)
     monkeypatch.setattr("slcli.migration.flows.migrate.transfer_files_task", files)
     monkeypatch.setattr("slcli.migration.flows.migrate.migrate_test_monitor_task", test_monitor)
+    monkeypatch.setattr("slcli.migration.flows.migrate.migrate_assets_task", assets)
     discovery = MigrationDiscovery(
         workspaces=DiscoveredWorkspaces(),
         files=FileDiscovery(),
@@ -109,12 +124,13 @@ def test_flow_does_not_start_migrations_if_review_aborts(
     )
 
     with pytest.raises(click.Abort):
-        migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery)
+        migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery, 10)
 
     users.submit.assert_not_called()
     synchronize.assert_called_once()
     files.submit.assert_not_called()
     test_monitor.submit.assert_not_called()
+    assets.submit.assert_not_called()
 
 
 def test_missing_selected_user_permission_stops_after_workspace_synchronization(
@@ -157,7 +173,7 @@ def test_missing_selected_user_permission_stops_after_workspace_synchronization(
     )
 
     with pytest.raises(click.ClickException, match="required permissions are missing"):
-        migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery)
+        migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery, 10)
 
     synchronize.assert_called_once()
     users.submit.assert_not_called()
@@ -238,7 +254,7 @@ def test_resume_after_missing_user_permissions_reuses_workspaces_and_review(
     )
 
     def apply() -> None:
-        migration_flow("migration", "source", "destination", None, 10, 10, discovery)
+        migration_flow("migration", "source", "destination", None, 10, 10, discovery, 10)
 
     with pytest.raises(click.ClickException, match="required permissions are missing"):
         apply()
@@ -286,6 +302,10 @@ def test_flow_reports_first_failure_without_joining_later_migrations(
         "slcli.migration.flows.migrate.migrate_test_monitor_task",
         SimpleNamespace(submit=lambda *_: test_monitor),
     )
+    monkeypatch.setattr(
+        "slcli.migration.flows.migrate.migrate_assets_task",
+        SimpleNamespace(submit=lambda *_: MagicMock()),
+    )
     discovery = MigrationDiscovery(
         workspaces=DiscoveredWorkspaces(),
         files=FileDiscovery(),
@@ -295,7 +315,7 @@ def test_flow_reports_first_failure_without_joining_later_migrations(
     )
 
     with pytest.raises(RuntimeError, match="users failed"):
-        migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery)
+        migration_flow.fn("migration", "source", "destination", None, 10, 10, discovery, 10)
 
     files.result.assert_not_called()
     test_monitor.result.assert_not_called()
@@ -366,6 +386,7 @@ def test_flow_resume_after_resource_failure_keeps_user_review(
             10,
             10,
             discovery,
+            10,
         )
 
     with pytest.raises(RuntimeError, match="resource failure"):

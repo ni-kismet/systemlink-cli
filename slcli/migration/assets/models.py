@@ -1,4 +1,4 @@
-"""Versioned compact models for Asset Service discovery."""
+"""Versioned compact models for Asset Service discovery and reconciliation."""
 
 from typing import Dict, Literal, Optional, Tuple
 
@@ -84,10 +84,51 @@ class DiscoveredAsset(_Persisted):
     """True when no destination system has the source minion ID."""
     unmapped_file_links: Tuple[UnmappedFileLink, ...] = ()
     exclusion_reason: Optional[str] = None
+    existing_destination_id: Optional[str] = None
+    """The unannotated destination asset to accept as existing, or None to create one."""
+    existing_in_other_workspace: bool = False
+    """True when the accepted-existing asset is outside the mapped destination workspace."""
 
 
 class AssetDiscovery(_Persisted, VersionedModel):
-    """Persisted asset discovery results for later migration stages."""
+    """Persisted asset discovery results for later migration stages.
+
+    Planning moves assets that earlier migrations completed from ``assets`` to
+    ``previously_migrated``.
+    """
 
     assets: Tuple[DiscoveredAsset, ...] = ()
+    previously_migrated: Tuple[DiscoveredAsset, ...] = ()
     out_of_scope_count: int = 0
+
+
+class MigratedAsset(_Persisted):
+    """A source asset and the destination asset this migration wrote for it."""
+
+    source_id: str
+    destination_id: str
+
+
+class AssetBatchReconciliation(_Persisted):
+    """What this migration already wrote for one batch of planned assets."""
+
+    batch: int
+    to_migrate: Tuple[str, ...] = ()
+    """Source IDs of the assets still to migrate, including incomplete ones."""
+    already_migrated: Tuple[MigratedAsset, ...] = ()
+    incomplete: Tuple[MigratedAsset, ...] = ()
+
+
+class AssetBatchFailure(_Persisted):
+    """A batch of planned assets that could not be reconciled."""
+
+    batch: int
+    source_ids: Tuple[str, ...]
+    error_type: str
+
+
+class AssetMigration(_Persisted):
+    """Outcomes of migrating the planned assets."""
+
+    batches: Tuple[AssetBatchReconciliation, ...] = ()
+    failures: Tuple[AssetBatchFailure, ...] = ()

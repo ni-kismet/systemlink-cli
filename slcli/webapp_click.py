@@ -38,7 +38,10 @@ from .utils import (
     sanitize_filename,
     save_json_file,
 )
-from .webapp_bootstrap import register_webapp_bootstrap_commands
+from .webapp_bootstrap import (
+    _WEBAPP_SUPPORTED_ANGULAR_MAJOR,
+    register_webapp_bootstrap_commands,
+)
 from .workspace_utils import get_effective_workspace, get_workspace_display_name
 
 _PACKAGE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
@@ -752,7 +755,7 @@ def _build_angular_bootstrap_command(directory: Path) -> str:
     """Build the canonical Angular CLI command for this starter directory."""
     project_name = _default_angular_project_name(directory)
     return (
-        f"npx -y @angular/cli@20 new {project_name} --directory . "
+        f"npx -y @angular/cli@{_WEBAPP_SUPPORTED_ANGULAR_MAJOR} new {project_name} --directory . "
         "--routing --style=scss --skip-git --no-standalone --defaults --force"
     )
 
@@ -842,7 +845,7 @@ quick reference.
 
 Use this prompt first when the directory still only contains starter files:
 
-> "Bootstrap this directory into a maintainable Angular 20 SystemLink webapp.
+> "Bootstrap this directory into a maintainable Angular 21 SystemLink webapp.
 > Run `{bootstrap_command}` to generate the Angular workspace in place, then
 > install `@ni/nimble-angular` and `@ni/systemlink-clients-ts`. Create a
 > reusable app shell aligned with other SystemLink apps: `nimble-theme-provider`
@@ -935,7 +938,7 @@ not inside a nested subfolder.
 
 ## Baseline conventions
 
-- Angular 20 with an NgModule-based app (`--no-standalone`)
+- Angular 21 with an NgModule-based app (`--no-standalone`)
 - `@ni/nimble-angular` for UI and design tokens
 - `@ni/systemlink-clients-ts` as the default API integration path
 - `APP_BASE_HREF` provided in DI and no `<base>` tag in `index.html`

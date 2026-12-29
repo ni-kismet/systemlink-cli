@@ -1,29 +1,7 @@
 generated:
   fileUniqueId:
-  - 591375e834a74c0f9343f6224358deda
+  - ad2f10dacf184bd29fc38911d71b53ef
 exchanges:
-- request: GET /niauth/v1/auth
-  note: Sanitized source profile response reused from test_migration_testmonitor_e2e.yaml.
-  response:
-    status: 200
-    contentType: application/json
-    body:
-      policies:
-      - statements:
-        - actions: ['*']
-          resource: ['*']
-          workspace: '*'
-- request: GET /niauth/v1/auth
-  note: Duplicate authorization response for the plan preflight.
-  response:
-    status: 200
-    contentType: application/json
-    body:
-      policies:
-      - statements:
-        - actions: ['*']
-          resource: ['*']
-          workspace: '*'
 - request: GET /niuser/v1/workspaces?name=e2e-slcli-migration-files-source
   response:
     status: 200
@@ -33,9 +11,9 @@ exchanges:
       workspaces:
       - default: false
         enabled: true
-        id: 15b5af89-fbdb-4547-a623-a6173cac181c
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
         name: e2e-slcli-migration-files-source
-- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=15b5af89-fbdb-4547-a623-a6173cac181c
+- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=45cabd18-5e46-4efe-bf27-2ee011d76cc1
   body: {}
   response:
     status: 200
@@ -54,24 +32,24 @@ exchanges:
           href: /nifile/v1/service-groups/Default/delete-files
       availableFiles: []
       totalCount: 0
-- request: POST /nifile/v1/service-groups/Default/upload-files?workspace=15b5af89-fbdb-4547-a623-a6173cac181c
+- request: POST /nifile/v1/service-groups/Default/upload-files?workspace=45cabd18-5e46-4efe-bf27-2ee011d76cc1
   body:
     multipart:
     - name: metadata
       body:
-        Name: slcli-migration-591375e834a74c0f9343f6224358deda.bin
+        Name: slcli-migration-ad2f10dacf184bd29fc38911d71b53ef.bin
         slcli.e2e.owner: migration-files
         Description: Migration E2E
     - name: file
-      filename: slcli-migration-591375e834a74c0f9343f6224358deda.bin
+      filename: slcli-migration-ad2f10dacf184bd29fc38911d71b53ef.bin
       contentType: application/octet-stream
-      body: !file 'test_migration_files_e2e/ad4707187ce2-slcli-migration-591375e834a74c0f9343f6224358deda.bin'
+      body: !file 'test_migration_files_e2e/ad4707187ce2-slcli-migration-ad2f10dacf184bd29fc38911d71b53ef.bin'
   response:
     status: 201
     contentType: application/json
     body:
-      uri: /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24
-- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=15b5af89-fbdb-4547-a623-a6173cac181c
+      uri: /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4
+- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=45cabd18-5e46-4efe-bf27-2ee011d76cc1
   body: {}
   response:
     status: 200
@@ -91,32 +69,32 @@ exchanges:
       availableFiles:
       - _links:
           self:
-            href: /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24
+            href: /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4
           data:
-            href: /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24/data
+            href: /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4/data
           updateMetadata:
-            href: /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24/update-metadata
+            href: /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4/update-metadata
           delete:
-            href: /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24
-        created: '2026-12-09T00:46:57.308Z'
-        id: 6b18a501732e4b43a1f1ff24
-        path: C:\ProgramData\National Instruments\Skyline\Data\FileIngestion\6b1\8a5\017\32e\4b4\3a1\f1f\6b18a501732e4b43a1f1ff24.bin
+            href: /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4
+        created: '2026-12-15T19:19:53.077Z'
+        id: 6b2192d98b7dae89de6adec4
+        path: C:\ProgramData\National Instruments\Skyline\Data\FileIngestion\6b2\192\d98\b7d\ae8\9de\6ad\6b2192d98b7dae89de6adec4.bin
         properties:
-          Name: slcli-migration-591375e834a74c0f9343f6224358deda.bin
+          Name: slcli-migration-ad2f10dacf184bd29fc38911d71b53ef.bin
           slcli.e2e.owner: migration-files
           Description: Migration E2E
         metaDataRevision: 1
         serviceGroup: Default
         size: 2097408
         size64: 2097408
-        workspace: 15b5af89-fbdb-4547-a623-a6173cac181c
-        lastUpdatedTimestamp: '2026-12-09T00:46:57.308Z'
+        workspace: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        lastUpdatedTimestamp: '2026-12-15T19:19:53.077Z'
       totalCount: 1
-- request: GET /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24/data
+- request: GET /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4/data
   response:
     status: 200
     contentType: application/octet-stream
-    body: !file 'test_migration_files_e2e/ad4707187ce2-slcli-migration-591375e834a74c0f9343f6224358deda.bin'
+    body: !file 'test_migration_files_e2e/ad4707187ce2-slcli-migration-ad2f10dacf184bd29fc38911d71b53ef.bin'
 - request: POST /nitestmonitor/v2/query-products
   body:
     filter: properties["slcli.e2e.owner"] == "migration-files"
@@ -134,7 +112,7 @@ exchanges:
     filter: properties["slcli.e2e.owner"] == @0 && workspace == @1
     substitutions:
     - migration-files
-    - 15b5af89-fbdb-4547-a623-a6173cac181c
+    - 45cabd18-5e46-4efe-bf27-2ee011d76cc1
     take: 1000
     descending: false
   response:
@@ -147,7 +125,7 @@ exchanges:
   body:
     filter: workspace == @0
     substitutions:
-    - 15b5af89-fbdb-4547-a623-a6173cac181c
+    - 45cabd18-5e46-4efe-bf27-2ee011d76cc1
     take: 1000
     descending: false
   response:
@@ -156,7 +134,7 @@ exchanges:
     body:
       results: []
       continuationToken: null
-- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=15b5af89-fbdb-4547-a623-a6173cac181c
+- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=45cabd18-5e46-4efe-bf27-2ee011d76cc1
   body: {}
   response:
     status: 200
@@ -176,33 +154,33 @@ exchanges:
       availableFiles:
       - _links:
           self:
-            href: /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24
+            href: /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4
           data:
-            href: /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24/data
+            href: /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4/data
           updateMetadata:
-            href: /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24/update-metadata
+            href: /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4/update-metadata
           delete:
-            href: /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24
-        created: '2026-12-09T00:46:57.308Z'
-        id: 6b18a501732e4b43a1f1ff24
-        path: C:\ProgramData\National Instruments\Skyline\Data\FileIngestion\6b1\8a5\017\32e\4b4\3a1\f1f\6b18a501732e4b43a1f1ff24.bin
+            href: /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4
+        created: '2026-12-15T19:19:53.077Z'
+        id: 6b2192d98b7dae89de6adec4
+        path: C:\ProgramData\National Instruments\Skyline\Data\FileIngestion\6b2\192\d98\b7d\ae8\9de\6ad\6b2192d98b7dae89de6adec4.bin
         properties:
-          Name: slcli-migration-591375e834a74c0f9343f6224358deda.bin
+          Name: slcli-migration-ad2f10dacf184bd29fc38911d71b53ef.bin
           slcli.e2e.owner: migration-files
           Description: Migration E2E
         metaDataRevision: 1
         serviceGroup: Default
         size: 2097408
         size64: 2097408
-        workspace: 15b5af89-fbdb-4547-a623-a6173cac181c
-        lastUpdatedTimestamp: '2026-12-09T00:46:57.308Z'
+        workspace: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        lastUpdatedTimestamp: '2026-12-15T19:19:53.077Z'
       totalCount: 1
 - request: POST /nitestmonitor/v2/products
   body:
     products:
-    - name: migration-e2e-file-591375e834a74c0f9343f6224358deda
-      partNumber: migration-e2e-file-591375e834a74c0f9343f6224358deda
-      workspace: 15b5af89-fbdb-4547-a623-a6173cac181c
+    - name: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
+      partNumber: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
+      workspace: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
       properties:
         slcli.e2e.owner: migration-files
   response:
@@ -210,11 +188,11 @@ exchanges:
     contentType: application/json
     body:
       products:
-      - id: 07a2c8f0-b1c2-4d0a-855f-a01bfb36d3f7
-        partNumber: migration-e2e-file-591375e834a74c0f9343f6224358deda
-        name: migration-e2e-file-591375e834a74c0f9343f6224358deda
+      - id: 321b35bb-3846-430c-94e9-03d6e913c972
+        partNumber: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
+        name: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
         family: null
-        updatedAt: '2026-12-09T00:47:03.7890431Z'
+        updatedAt: '2026-12-15T19:19:55.8253557Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-files
@@ -222,14 +200,14 @@ exchanges:
 - request: POST /nitestmonitor/v2/results
   body:
     results:
-    - programName: migration-e2e-file-591375e834a74c0f9343f6224358deda
-      partNumber: migration-e2e-file-591375e834a74c0f9343f6224358deda
+    - programName: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
+      partNumber: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
       status:
         statusType: PASSED
         statusName: Passed
       fileIds:
-      - 6b18a501732e4b43a1f1ff24
-      workspace: 15b5af89-fbdb-4547-a623-a6173cac181c
+      - 6b2192d98b7dae89de6adec4
+      workspace: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
       properties:
         slcli.e2e.owner: migration-files
   response:
@@ -240,21 +218,21 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-09T00:47:03.8540426Z'
-        updatedAt: '2026-12-09T00:47:03.8650431Z'
-        programName: migration-e2e-file-591375e834a74c0f9343f6224358deda
-        id: fc18f795-63d9-4266-a11d-66d1844af94d
+        startedAt: '2026-12-15T19:19:55.8483621Z'
+        updatedAt: '2026-12-15T19:19:55.8503871Z'
+        programName: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
+        id: 3016582c-8ce8-481c-93d0-bc2ff9811553
         systemId: null
         hostName: null
         operator: null
-        partNumber: migration-e2e-file-591375e834a74c0f9343f6224358deda
+        partNumber: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
         serialNumber: null
         totalTimeInSeconds: 0.0
         keywords: []
         properties:
           slcli.e2e.owner: migration-files
         fileIds:
-        - 6b18a501732e4b43a1f1ff24
+        - 6b2192d98b7dae89de6adec4
         statusTypeSummary:
           LOOPING: 0
           SKIPPED: 0
@@ -267,12 +245,12 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 15b5af89-fbdb-4547-a623-a6173cac181c
+        workspace: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
 - request: POST /nitestmonitor/v2/query-results
   body:
     filter: id == @0
     substitutions:
-    - fc18f795-63d9-4266-a11d-66d1844af94d
+    - 3016582c-8ce8-481c-93d0-bc2ff9811553
     take: 1000
     descending: false
   response:
@@ -283,21 +261,21 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-09T00:47:03.854042Z'
-        updatedAt: '2026-12-09T00:47:03.865043Z'
-        programName: migration-e2e-file-591375e834a74c0f9343f6224358deda
-        id: fc18f795-63d9-4266-a11d-66d1844af94d
+        startedAt: '2026-12-15T19:19:55.848362Z'
+        updatedAt: '2026-12-15T19:19:55.850387Z'
+        programName: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
+        id: 3016582c-8ce8-481c-93d0-bc2ff9811553
         systemId: null
         hostName: null
         operator: null
-        partNumber: migration-e2e-file-591375e834a74c0f9343f6224358deda
+        partNumber: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
         serialNumber: null
         totalTimeInSeconds: 0.0
         keywords: []
         properties:
           slcli.e2e.owner: migration-files
         fileIds:
-        - 6b18a501732e4b43a1f1ff24
+        - 6b2192d98b7dae89de6adec4
         statusTypeSummary:
           LOOPING: 0
           SKIPPED: 0
@@ -310,8 +288,8 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 15b5af89-fbdb-4547-a623-a6173cac181c
-      continuationToken: ZmMxOGY3OTUtNjNkOS00MjY2LWExMWQtNjZkMTg0NGFmOTRk
+        workspace: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+      continuationToken: MzAxNjU4MmMtOGNlOC00ODFjLTkzZDAtYmMyZmY5ODExNTUz
 - request: GET /niuser/v1/workspaces?take=100&skip=0
   response:
     status: 200
@@ -321,25 +299,87 @@ exchanges:
       workspaces:
       - default: true
         enabled: true
-        id: 83453433-fa08-424c-bac8-fce11946476d
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
         name: Default
       - default: false
         enabled: true
-        id: 2cbf3420-7454-4158-82fd-ea9690c094e1
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
         name: e2e-slcli-migration-source
       - default: false
         enabled: true
-        id: 218aac13-a1ba-493f-aa47-82be4522de07
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
         name: e2e-slcli-migration-source-other
       - default: false
         enabled: false
-        id: 9d6f2367-decf-4ac3-8025-ba335a29ff32
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
         name: e2e-slcli-migration-disabled-source
       - default: false
         enabled: true
-        id: 15b5af89-fbdb-4547-a623-a6173cac181c
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
         name: e2e-slcli-migration-files-source
-- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=15b5af89-fbdb-4547-a623-a6173cac181c
+- request: GET /niauth/v1/auth
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      org:
+        id: 8ef9d741-74fe-4dc6-b343-0c4ba4c5807f
+        name: SystemLink Server
+        ownerId: 9875d36a-5fac-4422-b333-023a6a2beddc
+      policies:
+      - statements:
+        - actions:
+          - '*'
+          resource:
+          - '*'
+          workspace: '*'
+      properties: null
+      user:
+        acceptedToS: true
+        created: '2026-09-02T20:37:19.115Z'
+        email: '-'
+        entitlements:
+          entitled: 'no'
+          entitlements: []
+          evaluation:
+            expiresOn: null
+            used: false
+          expiresOn: null
+        firstName: Admin
+        id: 9875d36a-5fac-4422-b333-023a6a2beddc
+        keywords: []
+        lastName: User
+        login: admin
+        niuaId: admin
+        orgId: 8ef9d741-74fe-4dc6-b343-0c4ba4c5807f
+        phone: null
+        policies:
+        - add94bfd-0c0f-4ffe-a959-c6848c32956b
+        properties: {}
+        status: active
+        updated: '2026-12-07T23:07:19.312Z'
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=45cabd18-5e46-4efe-bf27-2ee011d76cc1
   body: {}
   response:
     status: 200
@@ -359,32 +399,32 @@ exchanges:
       availableFiles:
       - _links:
           self:
-            href: /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24
+            href: /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4
           data:
-            href: /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24/data
+            href: /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4/data
           updateMetadata:
-            href: /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24/update-metadata
+            href: /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4/update-metadata
           delete:
-            href: /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24
-        created: '2026-12-09T00:46:57.308Z'
-        id: 6b18a501732e4b43a1f1ff24
-        path: C:\ProgramData\National Instruments\Skyline\Data\FileIngestion\6b1\8a5\017\32e\4b4\3a1\f1f\6b18a501732e4b43a1f1ff24.bin
+            href: /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4
+        created: '2026-12-15T19:19:53.077Z'
+        id: 6b2192d98b7dae89de6adec4
+        path: C:\ProgramData\National Instruments\Skyline\Data\FileIngestion\6b2\192\d98\b7d\ae8\9de\6ad\6b2192d98b7dae89de6adec4.bin
         properties:
-          Name: slcli-migration-591375e834a74c0f9343f6224358deda.bin
+          Name: slcli-migration-ad2f10dacf184bd29fc38911d71b53ef.bin
           slcli.e2e.owner: migration-files
           Description: Migration E2E
         metaDataRevision: 1
         serviceGroup: Default
         size: 2097408
         size64: 2097408
-        workspace: 15b5af89-fbdb-4547-a623-a6173cac181c
-        lastUpdatedTimestamp: '2026-12-09T00:46:57.308Z'
+        workspace: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        lastUpdatedTimestamp: '2026-12-15T19:19:53.077Z'
       totalCount: 1
 - request: POST /nitestmonitor/v2/query-results
   body:
     filter: workspace == @0
     substitutions:
-    - 15b5af89-fbdb-4547-a623-a6173cac181c
+    - 45cabd18-5e46-4efe-bf27-2ee011d76cc1
     take: 1000
     descending: false
   response:
@@ -395,21 +435,21 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-09T00:47:03.854042Z'
-        updatedAt: '2026-12-09T00:47:03.865043Z'
-        programName: migration-e2e-file-591375e834a74c0f9343f6224358deda
-        id: fc18f795-63d9-4266-a11d-66d1844af94d
+        startedAt: '2026-12-15T19:19:55.848362Z'
+        updatedAt: '2026-12-15T19:19:55.850387Z'
+        programName: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
+        id: 3016582c-8ce8-481c-93d0-bc2ff9811553
         systemId: null
         hostName: null
         operator: null
-        partNumber: migration-e2e-file-591375e834a74c0f9343f6224358deda
+        partNumber: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
         serialNumber: null
         totalTimeInSeconds: 0.0
         keywords: []
         properties:
           slcli.e2e.owner: migration-files
         fileIds:
-        - 6b18a501732e4b43a1f1ff24
+        - 6b2192d98b7dae89de6adec4
         statusTypeSummary:
           LOOPING: 0
           SKIPPED: 0
@@ -422,8 +462,8 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 15b5af89-fbdb-4547-a623-a6173cac181c
-      continuationToken: ZmMxOGY3OTUtNjNkOS00MjY2LWExMWQtNjZkMTg0NGFmOTRk
+        workspace: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+      continuationToken: MzAxNjU4MmMtOGNlOC00ODFjLTkzZDAtYmMyZmY5ODExNTUz
 - request: POST /nitestmonitor/v2/query-products
   body:
     take: 1000
@@ -433,16 +473,24 @@ exchanges:
     contentType: application/json
     body:
       products:
-      - id: 07a2c8f0-b1c2-4d0a-855f-a01bfb36d3f7
-        partNumber: migration-e2e-file-591375e834a74c0f9343f6224358deda
-        name: migration-e2e-file-591375e834a74c0f9343f6224358deda
+      - id: 321b35bb-3846-430c-94e9-03d6e913c972
+        partNumber: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
+        name: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
         family: null
-        updatedAt: '2026-12-09T00:47:03.789043Z'
+        updatedAt: '2026-12-15T19:19:55.825355Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-files
         fileIds: []
-      continuationToken: MDdhMmM4ZjAtYjFjMi00ZDBhLTg1NWYtYTAxYmZiMzZkM2Y3
+      - id: 438e63bd-682f-4d0e-8224-397ea46a5372
+        partNumber: probe
+        name: null
+        family: null
+        updatedAt: '2026-10-28T20:01:54.195931Z'
+        keywords: []
+        properties: {}
+        fileIds: []
+      continuationToken: NDM4ZTYzYmQtNjgyZi00ZDBlLTgyMjQtMzk3ZWE0NmE1Mzcy
 - request: POST /niapm/v1/query-assets
   body:
     skip: 0
@@ -452,47 +500,119 @@ exchanges:
     status: 200
     contentType: application/json; charset=utf-8
     body:
-      assets: []
-      totalCount: 0
+      assets:
+      - modelName: Virtual Machine
+        modelNumber: 0
+        serialNumber: 9044-8930-5670-1006-2434-9954-92
+        vendorName: Microsoft Corporation
+        vendorNumber: 0
+        busType: BUILT_IN_SYSTEM
+        name: WinDev2407Eval
+        assetType: SYSTEM
+        discoveryType: AUTOMATIC
+        firmwareVersion: Hyper-V UEFI Release v4.1
+        hardwareVersion: Hyper-V UEFI Release v4.1
+        visaResourceName: ''
+        temperatureSensors: []
+        supportsSelfCalibration: false
+        supportsExternalCalibration: false
+        isNIAsset: false
+        id: 4efb9e10-437d-4d8a-ba4d-a27d85509ac2
+        location:
+          minionId: Virtual_Machine--SN-9044-8930-5670-1006-2434-9954-92--MAC-00-15-5D-3E-3D-3F
+          parent: ''
+          resourceUri: system
+          slotNumber: -1
+          systemName: WinDev2407Eval
+          state:
+            assetPresence: PRESENT
+            systemConnection: DISCONNECTED
+        calibrationStatus: OK
+        isSystemController: true
+        workspace: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        properties: {}
+        keywords: []
+        lastUpdatedTimestamp: '2026-09-04T21:24:14.780Z'
+        fileIds: []
+        supportsSelfTest: false
+        supportsReset: false
+      totalCount: 1
 - request: GET /nirepo/v1/feeds?omitPackageReferences=true
   response:
     status: 200
     contentType: application/json; charset=utf-8
     body:
-      feeds:
-      - id: 6afe3e981301180055661766
-        feedName: Linux_
-        name: Linux_
-        directoryUri: /nirepo/v1/files/feeds/134cf11d-6441-46cf-a1f7-2e5a00ea2413
-        description: ''
-        platform: ni-linux-rt
-        workspace: 83453433-fa08-424c-bac8-fce11946476d
-        packageSources: []
-        lastUpdated: '2026-11-25T20:09:43.97Z'
-        ready: true
-      - id: 6aff5498b633e0c491401716
-        feedName: My LabVIEW feed
-        name: My LabVIEW feed
-        directoryUri: /nirepo/v1/files/feeds/8b482c93-b731-4e1d-886c-f688b924959f
-        description: Feed containing all the necessary packages for configuring LabVIEW 2015
-        platform: windows
-        workspace: 83453433-fa08-424c-bac8-fce11946476d
-        packageSources: []
-        lastUpdated: '2026-11-19T23:58:44.291Z'
-        ready: true
-      - id: 6afe35881301180055661762
-        feedName: The_E2E_testing_framework_validates_that_CLI_commands_work_correctly_against_non-mocked_SystemLink_services
-        name: The_E2E_testing_framework_validates_that_CLI_commands_work_correctly_against_non-mocked_SystemLink_services
-        directoryUri: /nirepo/v1/files/feeds/c6962d83-fc43-464b-9faf-6979a10d1384
-        description: ''
-        platform: windows
-        workspace: 83453433-fa08-424c-bac8-fce11946476d
-        packageSources: []
-        lastUpdated: '2026-11-18T23:32:24.824Z'
-        ready: true
+      feeds: []
+- request: GET /niauth/v1/auth
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      org:
+        id: 8ef9d741-74fe-4dc6-b343-0c4ba4c5807f
+        name: SystemLink Server
+        ownerId: 9875d36a-5fac-4422-b333-023a6a2beddc
+      policies:
+      - statements:
+        - actions:
+          - '*'
+          resource:
+          - '*'
+          workspace: '*'
+      properties: null
+      user:
+        acceptedToS: true
+        created: '2026-09-02T20:37:19.115Z'
+        email: '-'
+        entitlements:
+          entitled: 'no'
+          entitlements: []
+          evaluation:
+            expiresOn: null
+            used: false
+          expiresOn: null
+        firstName: Admin
+        id: 9875d36a-5fac-4422-b333-023a6a2beddc
+        keywords: []
+        lastName: User
+        login: admin
+        niuaId: admin
+        orgId: 8ef9d741-74fe-4dc6-b343-0c4ba4c5807f
+        phone: null
+        policies:
+        - add94bfd-0c0f-4ffe-a959-c6848c32956b
+        properties: {}
+        status: active
+        updated: '2026-12-07T23:07:19.312Z'
+      workspaces:
+      - default: true
+        enabled: true
+        id: b3e298c2-8ed6-4ec2-878d-c03aa40f0ba5
+        name: Default
+      - default: false
+        enabled: true
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        name: e2e-slcli-migration-source
+      - default: false
+        enabled: true
+        id: 72e26583-0b36-4f77-99fb-50a6df279dda
+        name: e2e-slcli-migration-source-other
+      - default: false
+        enabled: false
+        id: 1dca6c4a-7845-4298-b711-1b8700ebfc1e
+        name: e2e-slcli-migration-disabled-source
+      - default: false
+        enabled: true
+        id: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        name: e2e-slcli-migration-files-source
+- request: GET /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4/data
+  response:
+    status: 200
+    contentType: application/octet-stream
+    body: !file 'test_migration_files_e2e/ad4707187ce2-slcli-migration-ad2f10dacf184bd29fc38911d71b53ef.bin'
 - request: POST /nitestmonitor/v2/query-products
   body:
-    filter: id == "07a2c8f0-b1c2-4d0a-855f-a01bfb36d3f7"
+    filter: id == "321b35bb-3846-430c-94e9-03d6e913c972"
     substitutions: []
     take: 1000
     descending: false
@@ -501,24 +621,19 @@ exchanges:
     contentType: application/json
     body:
       products:
-      - id: 07a2c8f0-b1c2-4d0a-855f-a01bfb36d3f7
-        partNumber: migration-e2e-file-591375e834a74c0f9343f6224358deda
-        name: migration-e2e-file-591375e834a74c0f9343f6224358deda
+      - id: 321b35bb-3846-430c-94e9-03d6e913c972
+        partNumber: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
+        name: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
         family: null
-        updatedAt: '2026-12-09T00:47:03.789043Z'
+        updatedAt: '2026-12-15T19:19:55.825355Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-files
         fileIds: []
-      continuationToken: MDdhMmM4ZjAtYjFjMi00ZDBhLTg1NWYtYTAxYmZiMzZkM2Y3
-- request: GET /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24/data
-  response:
-    status: 200
-    contentType: application/octet-stream
-    body: !file 'test_migration_files_e2e/ad4707187ce2-slcli-migration-591375e834a74c0f9343f6224358deda.bin'
+      continuationToken: MzIxYjM1YmItMzg0Ni00MzBjLTk0ZTktMDNkNmU5MTNjOTcy
 - request: POST /nitestmonitor/v2/query-results
   body:
-    filter: id == "fc18f795-63d9-4266-a11d-66d1844af94d"
+    filter: id == "3016582c-8ce8-481c-93d0-bc2ff9811553"
     substitutions: []
     take: 1000
     descending: false
@@ -530,21 +645,21 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-09T00:47:03.854042Z'
-        updatedAt: '2026-12-09T00:47:03.865043Z'
-        programName: migration-e2e-file-591375e834a74c0f9343f6224358deda
-        id: fc18f795-63d9-4266-a11d-66d1844af94d
+        startedAt: '2026-12-15T19:19:55.848362Z'
+        updatedAt: '2026-12-15T19:19:55.850387Z'
+        programName: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
+        id: 3016582c-8ce8-481c-93d0-bc2ff9811553
         systemId: null
         hostName: null
         operator: null
-        partNumber: migration-e2e-file-591375e834a74c0f9343f6224358deda
+        partNumber: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
         serialNumber: null
         totalTimeInSeconds: 0.0
         keywords: []
         properties:
           slcli.e2e.owner: migration-files
         fileIds:
-        - 6b18a501732e4b43a1f1ff24
+        - 6b2192d98b7dae89de6adec4
         statusTypeSummary:
           LOOPING: 0
           SKIPPED: 0
@@ -557,13 +672,13 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 15b5af89-fbdb-4547-a623-a6173cac181c
-      continuationToken: ZmMxOGY3OTUtNjNkOS00MjY2LWExMWQtNjZkMTg0NGFmOTRk
+        workspace: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+      continuationToken: MzAxNjU4MmMtOGNlOC00ODFjLTkzZDAtYmMyZmY5ODExNTUz
 - request: POST /nitestmonitor/v2/query-steps
   body:
     filter: resultId == @0
     substitutions:
-    - fc18f795-63d9-4266-a11d-66d1844af94d
+    - 3016582c-8ce8-481c-93d0-bc2ff9811553
     take: 1000
     descending: false
   response:
@@ -583,22 +698,22 @@ exchanges:
     contentType: application/json
     body:
       products:
-      - id: 07a2c8f0-b1c2-4d0a-855f-a01bfb36d3f7
-        partNumber: migration-e2e-file-591375e834a74c0f9343f6224358deda
-        name: migration-e2e-file-591375e834a74c0f9343f6224358deda
+      - id: 321b35bb-3846-430c-94e9-03d6e913c972
+        partNumber: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
+        name: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
         family: null
-        updatedAt: '2026-12-09T00:47:03.789043Z'
+        updatedAt: '2026-12-15T19:19:55.825355Z'
         keywords: []
         properties:
           slcli.e2e.owner: migration-files
         fileIds: []
-      continuationToken: MDdhMmM4ZjAtYjFjMi00ZDBhLTg1NWYtYTAxYmZiMzZkM2Y3
+      continuationToken: MzIxYjM1YmItMzg0Ni00MzBjLTk0ZTktMDNkNmU5MTNjOTcy
 - request: POST /nitestmonitor/v2/query-results
   body:
     filter: properties["slcli.e2e.owner"] == @0 && workspace == @1
     substitutions:
     - migration-files
-    - 15b5af89-fbdb-4547-a623-a6173cac181c
+    - 45cabd18-5e46-4efe-bf27-2ee011d76cc1
     take: 1000
     descending: false
   response:
@@ -609,21 +724,21 @@ exchanges:
       - status:
           statusType: PASSED
           statusName: Passed
-        startedAt: '2026-12-09T00:47:03.854042Z'
-        updatedAt: '2026-12-09T00:47:03.865043Z'
-        programName: migration-e2e-file-591375e834a74c0f9343f6224358deda
-        id: fc18f795-63d9-4266-a11d-66d1844af94d
+        startedAt: '2026-12-15T19:19:55.848362Z'
+        updatedAt: '2026-12-15T19:19:55.850387Z'
+        programName: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
+        id: 3016582c-8ce8-481c-93d0-bc2ff9811553
         systemId: null
         hostName: null
         operator: null
-        partNumber: migration-e2e-file-591375e834a74c0f9343f6224358deda
+        partNumber: migration-e2e-file-ad2f10dacf184bd29fc38911d71b53ef
         serialNumber: null
         totalTimeInSeconds: 0.0
         keywords: []
         properties:
           slcli.e2e.owner: migration-files
         fileIds:
-        - 6b18a501732e4b43a1f1ff24
+        - 6b2192d98b7dae89de6adec4
         statusTypeSummary:
           LOOPING: 0
           SKIPPED: 0
@@ -636,22 +751,22 @@ exchanges:
           TERMINATED: 0
           ERRORED: 0
           TIMED_OUT: 0
-        workspace: 15b5af89-fbdb-4547-a623-a6173cac181c
-      continuationToken: ZmMxOGY3OTUtNjNkOS00MjY2LWExMWQtNjZkMTg0NGFmOTRk
+        workspace: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+      continuationToken: MzAxNjU4MmMtOGNlOC00ODFjLTkzZDAtYmMyZmY5ODExNTUz
 - request: POST /nitestmonitor/v2/delete-results
   body:
     ids:
-    - fc18f795-63d9-4266-a11d-66d1844af94d
+    - 3016582c-8ce8-481c-93d0-bc2ff9811553
     deleteSteps: true
   response:
     status: 204
 - request: POST /nitestmonitor/v2/delete-products
   body:
     ids:
-    - 07a2c8f0-b1c2-4d0a-855f-a01bfb36d3f7
+    - 321b35bb-3846-430c-94e9-03d6e913c972
   response:
     status: 204
-- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=15b5af89-fbdb-4547-a623-a6173cac181c
+- request: POST /nifile/v1/service-groups/Default/query-files?skip=0&take=1000&workspace=45cabd18-5e46-4efe-bf27-2ee011d76cc1
   body: {}
   response:
     status: 200
@@ -671,27 +786,27 @@ exchanges:
       availableFiles:
       - _links:
           self:
-            href: /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24
+            href: /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4
           data:
-            href: /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24/data
+            href: /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4/data
           updateMetadata:
-            href: /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24/update-metadata
+            href: /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4/update-metadata
           delete:
-            href: /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24
-        created: '2026-12-09T00:46:57.308Z'
-        id: 6b18a501732e4b43a1f1ff24
-        path: C:\ProgramData\National Instruments\Skyline\Data\FileIngestion\6b1\8a5\017\32e\4b4\3a1\f1f\6b18a501732e4b43a1f1ff24.bin
+            href: /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4
+        created: '2026-12-15T19:19:53.077Z'
+        id: 6b2192d98b7dae89de6adec4
+        path: C:\ProgramData\National Instruments\Skyline\Data\FileIngestion\6b2\192\d98\b7d\ae8\9de\6ad\6b2192d98b7dae89de6adec4.bin
         properties:
-          Name: slcli-migration-591375e834a74c0f9343f6224358deda.bin
+          Name: slcli-migration-ad2f10dacf184bd29fc38911d71b53ef.bin
           slcli.e2e.owner: migration-files
           Description: Migration E2E
         metaDataRevision: 1
         serviceGroup: Default
         size: 2097408
         size64: 2097408
-        workspace: 15b5af89-fbdb-4547-a623-a6173cac181c
-        lastUpdatedTimestamp: '2026-12-09T00:46:57.308Z'
+        workspace: 45cabd18-5e46-4efe-bf27-2ee011d76cc1
+        lastUpdatedTimestamp: '2026-12-15T19:19:53.077Z'
       totalCount: 1
-- request: DELETE /nifile/v1/service-groups/Default/files/6b18a501732e4b43a1f1ff24
+- request: DELETE /nifile/v1/service-groups/Default/files/6b2192d98b7dae89de6adec4
   response:
     status: 204

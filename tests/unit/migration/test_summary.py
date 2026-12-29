@@ -3,22 +3,31 @@
 from datetime import datetime, timezone
 
 from slcli.migration.assets.models import (
+    AssetBatchFailure,
+    AssetBatchReconciliation,
     AssetDiscovery,
     AssetLocation,
+    AssetMigration,
     DiscoveredAsset,
+    MigratedAsset,
     UnmappedFileLink,
 )
 from slcli.migration.feeds.models import (
     DiscoveredFeed,
     DiscoveredPackage,
+    FeedConflict,
     FeedDiscovery,
     FeedExclusionReason,
+    FeedReconciliation,
+    PackageConflict,
+    PackageReconciliation,
 )
 from slcli.migration.feeds.planning import plan_feeds
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
 from slcli.migration.flows.migrate import format_file_transfer_summary
 from slcli.migration.summary import (
     format_asset_plan,
+    format_asset_reconciliation,
     format_feed_summary,
     format_migration_summary,
     format_summary,
@@ -52,6 +61,7 @@ DISCOVERY = TestMonitorDiscovery(
 )
 FILES = FileDiscovery(
     files=(DiscoveredFile(id="f", workspace="Lab", name="a.txt", size_bytes=3),),
+    previously_migrated=(DiscoveredFile(id="old", workspace="Lab"),),
     failures=(WorkspaceFailure(workspace="Broken", error_type="HTTPError"),),
     workspaces=("Broken", "Lab"),
 )
@@ -94,12 +104,15 @@ def test_summary_is_deterministic() -> None:
     assert format_summary(DISCOVERY, FILES, FeedDiscovery()) == (
         "Test Monitor discovery:\n"
         "  Products: 1\n"
+        "  Previously migrated products: 0\n"
         "  Terminal results: 1\n"
+        "  Previously migrated results: 0\n"
         "  Failed workspaces: 1\n"
         "    Broken: HTTPError\n"
         "  Product workspaces were inferred without the failed workspaces.\n"
         "File discovery:\n"
         "  Files: 1\n"
+        "  Previously migrated files: 1\n"
         "  Failed workspaces: 1\n"
         "    Broken: HTTPError\n"
         "Feeds:\n"
@@ -247,6 +260,92 @@ def test_feed_summary_reports_package_sources() -> None:
     assert "  Feeds with package sources that won't be migrated: 1" in format_feed_summary(plan)
 
 
+def test_feed_summary_reports_reconciliation_and_feed_limit() -> None:
+    """Destination actions, conflicts, unreadable feeds, and limit warnings are summarized."""
+    create = _feed(
+        "create",
+        "Create",
+        DiscoveredPackage(id="create-p", file_name="create.nipkg"),
+    ).model_copy(
+        update={
+            "destination_name": "Create",
+            "reconciliation": FeedReconciliation(action="create"),
+        }
+    )
+    reuse = _feed(
+        "reuse",
+        "Reuse",
+        DiscoveredPackage(id="upload-p", file_name="upload.nipkg"),
+        DiscoveredPackage(id="accepted-p", file_name="accepted.nipkg"),
+        DiscoveredPackage(id="conflict-p", file_name="conflict.nipkg"),
+    ).model_copy(
+        update={
+            "destination_name": "Reuse",
+            "reconciliation": FeedReconciliation(
+                action="reuse",
+                destination_feed_id="destination-reuse",
+                packages=(
+                    PackageReconciliation(package_id="upload-p", action="upload"),
+                    PackageReconciliation(
+                        package_id="accepted-p",
+                        action="accept_existing",
+                        destination_package_id="package-accepted",
+                    ),
+                    PackageReconciliation(
+                        package_id="conflict-p",
+                        action="content_conflict",
+                        destination_package_id="package-conflict",
+                        conflict=PackageConflict.MD5_MISMATCH,
+                    ),
+                ),
+            ),
+        }
+    )
+    existing = _feed(
+        "existing", "Existing", DiscoveredPackage(id="existing-p", file_name="existing.nipkg")
+    ).model_copy(
+        update={
+            "destination_name": "Existing",
+            "reconciliation": FeedReconciliation(action="accept_existing"),
+        }
+    )
+    skipped = _feed("skipped", "Skipped").model_copy(
+        update={
+            "destination_workspace": "Mapped",
+            "destination_name": "Skipped",
+            "reconciliation": FeedReconciliation(
+                action="skip",
+                matching_feed_ids=("destination-skip",),
+                conflicts=(FeedConflict.DESCRIPTION,),
+            ),
+        }
+    )
+
+    summary = format_feed_summary(
+        FeedDiscovery(
+            feeds=(create, reuse, existing, skipped),
+            destination_feed_count=1000,
+        )
+    )
+
+    assert (
+        "  Destination: create 1, reuse 1 (1 packages to upload, 1 accepted), "
+        "already migrated 1, conflicts 1"
+    ) in summary
+    assert (
+        'Conflict: "Mapped/Skipped": destination feed destination-skip has a different '
+        "description"
+    ) in summary
+    assert (
+        'Package conflict: "Lab/Reuse" conflict.nipkg: md5_mismatch '
+        "(destination package package-conflict)"
+    ) in summary
+    assert (
+        "Warning: 1000 destination feeds + 1 to create exceeds the destination 1000-feed limit"
+        in summary
+    )
+
+
 def test_asset_plan_lists_exclusions_and_warnings_with_guidance() -> None:
     """Counts precede each exclusion and warning, followed by what the administrator can do."""
     plan = AssetDiscovery(
@@ -262,6 +361,9 @@ def test_asset_plan_lists_exclusions_and_warnings_with_guidance() -> None:
                     UnmappedFileLink(file_id="f1", cause="workspace-not-selected"),
                     UnmappedFileLink(file_id="f2", cause="source-file-missing"),
                 ),
+                destination_workspace="Target",
+                existing_destination_id="d1",
+                existing_in_other_workspace=True,
             ),
             DiscoveredAsset(
                 id="a2",
@@ -270,6 +372,7 @@ def test_asset_plan_lists_exclusions_and_warnings_with_guidance() -> None:
                 exclusion_reason="no destination workspace mapping",
             ),
         ),
+        previously_migrated=(DiscoveredAsset(id="a3", workspace="Lab", decision="include"),),
         out_of_scope_count=3,
     )
 
@@ -277,8 +380,10 @@ def test_asset_plan_lists_exclusions_and_warnings_with_guidance() -> None:
         "Asset plan:\n"
         "  Assets are not migrated yet; this shows how they will be migrated.\n"
         "  Included: 1\n"
+        "    Accepted existing assets: 1\n"
         "  Excluded: 1\n"
         "    a2: no destination workspace mapping\n"
+        "  Previously migrated: 1\n"
         "  Outside selected workspaces: 3\n"
         "  Assets without a destination system: 1\n"
         "    DAQ (a1): minion minion-1\n"
@@ -288,7 +393,10 @@ def test_asset_plan_lists_exclusions_and_warnings_with_guidance() -> None:
         "    DAQ (a1): file f1 (workspace not selected)\n"
         "    DAQ (a1): file f2 (missing or inaccessible on the source)\n"
         "  These assets will be migrated without their unmapped file links. To keep a link, "
-        "select its file's workspace or fix the link on the source, then create a new plan."
+        "select its file's workspace or fix the link on the source, then create a new plan.\n"
+        "  Accepted existing assets in another workspace: 1\n"
+        "    DAQ (a1): mapped to Target\n"
+        "  These assets will stay in their current destination workspace."
     )
 
 
@@ -302,11 +410,54 @@ def test_asset_plan_lists_only_counts_for_clean_assets() -> None:
         "Asset plan:\n"
         "  Assets are not migrated yet; this shows how they will be migrated.\n"
         "  Included: 1\n"
+        "    Accepted existing assets: 0\n"
         "  Excluded: 0\n"
+        "  Previously migrated: 0\n"
         "  Outside selected workspaces: 0\n"
         "  Assets without a destination system: 0\n"
-        "  Unmapped file links: 0"
+        "  Unmapped file links: 0\n"
+        "  Accepted existing assets in another workspace: 0"
     )
+
+
+def test_asset_reconciliation_lists_incomplete_assets_and_failed_batches() -> None:
+    """Counts of what this migration already wrote precede the details of each problem."""
+    migration = AssetMigration(
+        batches=(
+            AssetBatchReconciliation(
+                batch=0,
+                to_migrate=("a1", "a3"),
+                already_migrated=(MigratedAsset(source_id="a2", destination_id="d2"),),
+                incomplete=(MigratedAsset(source_id="a3", destination_id="d3"),),
+            ),
+            AssetBatchReconciliation(batch=1, to_migrate=("a4",)),
+        ),
+        failures=(AssetBatchFailure(batch=2, source_ids=("a6", "a7"), error_type="HTTPError"),),
+    )
+
+    assert format_asset_reconciliation(migration) == (
+        "Asset reconciliation:\n"
+        "  Assets are not created or changed yet; this shows what this migration already "
+        "wrote.\n"
+        "  Already migrated: 1\n"
+        "  To migrate: 3\n"
+        "  Incomplete from an earlier attempt: 1\n"
+        "    a3: destination d3\n"
+        "  Failed batches: 1\n"
+        "    batch 2 (2 assets): HTTPError"
+    )
+
+
+def test_asset_reconciliation_truncates_long_incomplete_lists() -> None:
+    """Only the first incomplete assets are listed; the remainder points at the log."""
+    incomplete = tuple(MigratedAsset(source_id=f"a{i}", destination_id=f"d{i}") for i in range(12))
+    migration = AssetMigration(batches=(AssetBatchReconciliation(batch=0, incomplete=incomplete),))
+
+    summary = format_asset_reconciliation(migration)
+
+    assert "a9: destination d9" in summary
+    assert "a10: destination d10" not in summary
+    assert "+2 more (see log)" in summary
 
 
 def test_asset_plan_truncates_long_warning_lists() -> None:

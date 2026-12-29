@@ -8,49 +8,66 @@ exchanges:
       workspaces:
       - default: false
         enabled: true
-        id: 57e87532-146d-4e70-b309-2bcd43f43a8e
+        id: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
         name: e2e-slcli-migration-source
-- request: GET /nirepo/v1/feeds?workspace=57e87532-146d-4e70-b309-2bcd43f43a8e
+- request: GET /nirepo/v1/feeds?workspace=3aeed209-8f57-446c-9fb6-1b2b66866ca3
   response:
     status: 200
     contentType: application/json; charset=utf-8
     body:
-      feeds: []
-- request: POST /nirepo/v1/feeds
-  body:
-    feedName: e2e-slcli-migration-feeds
-    platform: ni-linux-rt
-    workspace: 57e87532-146d-4e70-b309-2bcd43f43a8e
+      feeds:
+      - id: 6b0eea7ac95a486199820ece
+        feedName: e2e-slcli-migration-feeds
+        name: e2e-slcli-migration-feeds
+        directoryUri: /nirepo/v1/files/feeds/dfbab249-2ff7-44ef-aa78-c838ccdcce4b
+        platform: ni-linux-rt
+        workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+        packageReferences: []
+        packageSources: []
+        lastUpdated: '2026-12-01T15:40:42.874Z'
+        ready: true
+- request: DELETE /nirepo/v1/feeds/6b0eea7ac95a486199820ece
   response:
     status: 200
     contentType: application/json; charset=utf-8
     body:
-      jobId: 6b1341ce455d9af50785d0de
-- request: GET /nirepo/v1/jobs/6b1341ce455d9af50785d0de
+      jobId: 6b2192d88774e17c7988b878
+- request: GET /nirepo/v1/jobs/6b2192d88774e17c7988b878
   response:
     status: 200
     contentType: application/json; charset=utf-8
     body:
       job:
-        id: 6b1341ce455d9af50785d0de
-        operation: CREATE_FEED
-        status: RUNNING
-        created: '2026-12-04T22:42:22.754Z'
+        id: 6b2192d88774e17c7988b878
+        operation: DELETE_FEED
+        status: SUCCEEDED
+        created: '2026-12-15T19:19:52.655Z'
         resourceId: ''
+        resourceIds: []
         returnType: FEED
-- request: GET /nirepo/v1/jobs/6b1341ce455d9af50785d0de
+- request: POST /nirepo/v1/feeds
+  body:
+    feedName: e2e-slcli-migration-feeds
+    platform: ni-linux-rt
+    workspace: 3aeed209-8f57-446c-9fb6-1b2b66866ca3
+  response:
+    status: 200
+    contentType: application/json; charset=utf-8
+    body:
+      jobId: 6b2192d88774e17c7988b879
+- request: GET /nirepo/v1/jobs/6b2192d88774e17c7988b879
   response:
     status: 303
     contentType: application/json; charset=utf-8
     body:
       job:
-        id: 6b1341ce455d9af50785d0de
+        id: 6b2192d88774e17c7988b879
         operation: CREATE_FEED
         status: SUCCEEDED
-        created: '2026-12-04T22:42:22.754Z'
-        resourceId: 6b1341ce455d9af50785d0df
+        created: '2026-12-15T19:19:52.685Z'
+        resourceId: 6b2192d88774e17c7988b87a
         resourceIds:
-        - 6b1341ce455d9af50785d0df
+        - 6b2192d88774e17c7988b87a
         returnType: FEED
 - request: POST /nirepo/v1/upload-packages?shouldOverwrite=true
   body:
@@ -64,32 +81,20 @@ exchanges:
     contentType: application/json; charset=utf-8
     body:
       jobIds:
-      - 6b1341cf455d9af50785d0e0
-- request: GET /nirepo/v1/jobs/6b1341cf455d9af50785d0e0
-  response:
-    status: 200
-    contentType: application/json; charset=utf-8
-    body:
-      job:
-        id: 6b1341cf455d9af50785d0e0
-        operation: UPLOAD_PACKAGE
-        status: RUNNING
-        created: '2026-12-04T22:42:23.951Z'
-        resourceId: ''
-        returnType: PACKAGE
-- request: GET /nirepo/v1/jobs/6b1341cf455d9af50785d0e0
+      - 6b2192d88774e17c7988b87b
+- request: GET /nirepo/v1/jobs/6b2192d88774e17c7988b87b
   response:
     status: 303
     contentType: application/json; charset=utf-8
     body:
       job:
-        id: 6b1341cf455d9af50785d0e0
+        id: 6b2192d88774e17c7988b87b
         operation: UPLOAD_PACKAGE
         status: SUCCEEDED
-        created: '2026-12-04T22:42:23.951Z'
-        resourceId: 6b1341cf455d9af50785d0e3
+        created: '2026-12-15T19:19:52.717Z'
+        resourceId: 6b2192d88774e17c7988b87e
         resourceIds:
-        - 6b1341cf455d9af50785d0e3
+        - 6b2192d88774e17c7988b87e
         returnType: PACKAGE
 - request: POST /nirepo/v1/upload-packages?shouldOverwrite=true
   body:
@@ -103,48 +108,42 @@ exchanges:
     contentType: application/json; charset=utf-8
     body:
       jobIds:
-      - 6b1341d0455d9af50785d0e4
-- request: GET /nirepo/v1/jobs/6b1341d0455d9af50785d0e4
+      - 6b2192d88774e17c7988b87f
+- request: GET /nirepo/v1/jobs/6b2192d88774e17c7988b87f
   response:
     status: 303
     contentType: application/json; charset=utf-8
     body:
       job:
-        id: 6b1341d0455d9af50785d0e4
+        id: 6b2192d88774e17c7988b87f
         operation: UPLOAD_PACKAGE
         status: SUCCEEDED
-        created: '2026-12-04T22:42:24.98Z'
-        resourceId: 6b1341d0455d9af50785d0e7
+        created: '2026-12-15T19:19:52.747Z'
+        resourceId: 6b2192d88774e17c7988b882
         resourceIds:
-        - 6b1341d0455d9af50785d0e7
+        - 6b2192d88774e17c7988b882
         returnType: PACKAGE
-- request: POST /nirepo/v1/feeds/6b1341ce455d9af50785d0df/add-package-references
+- request: POST /nirepo/v1/feeds/6b2192d88774e17c7988b87a/add-package-references
   body:
     packageReferences:
-    - 6b1341cf455d9af50785d0e3
-    - 6b1341d0455d9af50785d0e7
+    - 6b2192d88774e17c7988b87e
+    - 6b2192d88774e17c7988b882
   response:
     status: 200
     contentType: application/json; charset=utf-8
     body:
-      jobId: 6b1341d1455d9af50785d0e8
-- request: GET /nirepo/v1/feeds/6b1341ce455d9af50785d0df/packages
-  response:
-    status: 200
-    contentType: application/json; charset=utf-8
-    body:
-      packages: []
-- request: GET /nirepo/v1/feeds/6b1341ce455d9af50785d0df/packages
+      jobId: 6b2192d88774e17c7988b883
+- request: GET /nirepo/v1/feeds/6b2192d88774e17c7988b87a/packages
   response:
     status: 200
     contentType: application/json; charset=utf-8
     body:
       packages:
-      - id: 6b1341cf455d9af50785d0e3
+      - id: 6b2192d88774e17c7988b87e
         fileUri: /nirepo/v1/files/packages/slcli-e2e-dummy-notices_20.7.0.1-0+d1_all.ipk
         feedReferences:
-        - 6b1341ce455d9af50785d0df
-        lastUpdated: '2026-12-04T22:42:25.021Z'
+        - 6b2192d88774e17c7988b87a
+        lastUpdated: '2026-12-15T19:19:52.783Z'
         metadata:
           packageName: slcli-e2e-dummy-notices
           version: 20.7.0.1-0+d1
@@ -176,11 +175,11 @@ exchanges:
               Installs Test Dummy legal notices for Linux.
             Size: '914'
             MD5sum: 68bd2d977b778aa91553b9e0b875f0f9
-      - id: 6b1341d0455d9af50785d0e7
+      - id: 6b2192d88774e17c7988b882
         fileUri: /nirepo/v1/files/packages/slcli-e2e-dummy_20.7.0.1-0+d1_all.ipk
         feedReferences:
-        - 6b1341ce455d9af50785d0df
-        lastUpdated: '2026-12-04T22:42:25.021Z'
+        - 6b2192d88774e17c7988b87a
+        lastUpdated: '2026-12-15T19:19:52.783Z'
         metadata:
           packageName: slcli-e2e-dummy
           version: 20.7.0.1-0+d1
@@ -216,17 +215,17 @@ exchanges:
               Linux support for test dummy headers and engine (Metapackage)
             Size: '670'
             MD5sum: d03d3eaf6f35b4bdf3edddec92d7e33b
-- request: GET /nirepo/v1/feeds/6b1341ce455d9af50785d0df/packages
+- request: GET /nirepo/v1/feeds/6b2192d88774e17c7988b87a/packages
   response:
     status: 200
     contentType: application/json; charset=utf-8
     body:
       packages:
-      - id: 6b1341cf455d9af50785d0e3
+      - id: 6b2192d88774e17c7988b87e
         fileUri: /nirepo/v1/files/packages/slcli-e2e-dummy-notices_20.7.0.1-0+d1_all.ipk
         feedReferences:
-        - 6b1341ce455d9af50785d0df
-        lastUpdated: '2026-12-04T22:42:25.021Z'
+        - 6b2192d88774e17c7988b87a
+        lastUpdated: '2026-12-15T19:19:52.783Z'
         metadata:
           packageName: slcli-e2e-dummy-notices
           version: 20.7.0.1-0+d1
@@ -258,11 +257,11 @@ exchanges:
               Installs Test Dummy legal notices for Linux.
             Size: '914'
             MD5sum: 68bd2d977b778aa91553b9e0b875f0f9
-      - id: 6b1341d0455d9af50785d0e7
+      - id: 6b2192d88774e17c7988b882
         fileUri: /nirepo/v1/files/packages/slcli-e2e-dummy_20.7.0.1-0+d1_all.ipk
         feedReferences:
-        - 6b1341ce455d9af50785d0df
-        lastUpdated: '2026-12-04T22:42:25.021Z'
+        - 6b2192d88774e17c7988b87a
+        lastUpdated: '2026-12-15T19:19:52.783Z'
         metadata:
           packageName: slcli-e2e-dummy
           version: 20.7.0.1-0+d1
@@ -308,22 +307,22 @@ exchanges:
     status: 200
     contentType: application/octet-stream
     body: !file 'test_migration_feeds_e2e/6be12c7ae380-slcli-e2e-dummy_20.7.0.1-0+d1_all.ipk'
-- request: DELETE /nirepo/v1/feeds/6b1341ce455d9af50785d0df
+- request: DELETE /nirepo/v1/feeds/6b2192d88774e17c7988b87a
   response:
     status: 200
     contentType: application/json; charset=utf-8
     body:
-      jobId: 6b1341d2455d9af50785d0e9
-- request: GET /nirepo/v1/jobs/6b1341d2455d9af50785d0e9
+      jobId: 6b2192d88774e17c7988b884
+- request: GET /nirepo/v1/jobs/6b2192d88774e17c7988b884
   response:
     status: 200
     contentType: application/json; charset=utf-8
     body:
       job:
-        id: 6b1341d2455d9af50785d0e9
+        id: 6b2192d88774e17c7988b884
         operation: DELETE_FEED
         status: SUCCEEDED
-        created: '2026-12-04T22:42:26.08Z'
+        created: '2026-12-15T19:19:52.854Z'
         resourceId: ''
         resourceIds: []
         returnType: FEED

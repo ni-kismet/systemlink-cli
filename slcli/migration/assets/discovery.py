@@ -179,7 +179,7 @@ def _identification_gaps(asset: DiscoveredAsset) -> List[str]:
     return gaps
 
 
-def _plan_asset(
+def _map_asset(
     asset: DiscoveredAsset,
     workspace_mappings: Mapping[str, str],
     destination_minion_ids: Collection[str],
@@ -217,18 +217,18 @@ def _plan_asset(
     )
 
 
-def plan_assets(
+def map_assets_to_destination(
     discovery: AssetDiscovery,
     workspace_mappings: Mapping[str, str],
     destination_minion_ids: Collection[str],
     destination_file_ids_by_source_id: Mapping[str, str],
     existing_source_file_ids: Set[str],
 ) -> AssetDiscovery:
-    """Record a planning decision for each discovered asset.
+    """Include or exclude each discovered asset and map the included ones to the destination.
 
-    An asset is excluded with a reason when its source workspace has no destination
-    mapping or its identification is incomplete. A missing destination system or
-    unmapped file link is recorded as a warning without excluding the asset.
+    An included asset gets its destination workspace, and a warning for a missing destination
+    system or unmapped file link. An asset is excluded with a reason when its source workspace
+    has no destination mapping or its identification is incomplete.
 
     Args:
         discovery: Persisted source-only discovery results.
@@ -241,7 +241,7 @@ def plan_assets(
     return discovery.model_copy(
         update={
             "assets": tuple(
-                _plan_asset(
+                _map_asset(
                     asset,
                     workspace_mappings,
                     destination_minion_ids,

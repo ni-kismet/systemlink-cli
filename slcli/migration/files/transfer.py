@@ -11,7 +11,6 @@ from slcli.migration.flows.batching import partition_by_weight
 from slcli.migration.workspaces import WorkspaceMapping
 
 _logger = logging.getLogger(__name__)
-MIGRATED_SOURCE_ID = "MigratedSourceId"
 UPLOAD_ATTEMPTS = 2
 DEFAULT_FILE_BATCH_BYTES = 256 * 1024 * 1024  # 256 MB
 
@@ -85,7 +84,6 @@ def transfer_batch(
         destination_workspace_id = workspace_mapping.workspace(file.workspace).destination_id
         properties = {
             **file.properties,
-            MIGRATED_SOURCE_ID: file.id,
             SOURCE_ID: file.id,
             SOURCE_HOSTNAME: source_hostname,
             MIGRATION_ID: migration_id,

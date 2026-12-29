@@ -4,6 +4,7 @@ from typing import Optional
 
 import pytest
 
+from slcli.migration.assets.client import DestinationAsset
 from slcli.migration.assets.identification import identify
 from slcli.migration.assets.models import AssetIdentification, AssetLocation, DiscoveredAsset
 
@@ -54,3 +55,10 @@ def test_identification_uses_the_minion_id_for_a_missing_serial_number(
 def test_identification_leaves_a_missing_serial_number_without_a_system_blank() -> None:
     """An asset with neither a serial number nor a system has no usable serial number."""
     assert identify(_asset(serial_number="0")).serial_number == ""
+
+
+def test_identification_of_a_destination_asset_uses_its_stored_fields() -> None:
+    """A destination asset already stores the minion ID, so a 0 serial number stays as is."""
+    asset = DestinationAsset(id="d1", serial_number="0", model_name=" PXIe-6368 ", vendor_number=0)
+
+    assert identify(asset) == AssetIdentification(serial_number="0", model_name="PXIe-6368")

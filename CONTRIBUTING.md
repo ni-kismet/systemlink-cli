@@ -58,10 +58,6 @@ poetry run black .
 
 - All new features and bugfixes must include or update unit tests
 - All tests must pass before merging
-- Keep reusable setup and fault injection in fixtures or small fakes, separate from test logic.
-- Prefer whole-result or collection assertions over counts and indexed field assertions.
-  Test observable behavior rather than private helpers, exact call sequences, or log wording,
-  unless those details are the contract being tested.
 
 ```bash
 # Run the standard development suite
@@ -301,6 +297,7 @@ brew upgrade slcli
 - All code must be reviewed by at least one other developer
 - All new CLI commands must include JSON output support via `--format/-f` option
 - All error handling must use standardized exit codes and consistent formatting
+- This repo is public: ensure code PRs do not include internal information.
 
 ## Security scanning
 

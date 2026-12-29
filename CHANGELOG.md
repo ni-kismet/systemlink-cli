@@ -2,6 +2,101 @@
 
 <!-- towncrier release notes start -->
 
+## v3.22.2 (2026-12-17)
+
+### Bug Fixes
+
+- Lock file maintenance. (deps-renovate-lock-file-maintenance)
+
+
+## v3.22.1 (2026-12-17)
+
+### Documentation
+
+- Document that contributions must not include internal information because the repository is public. (public-repo-internal-info)
+
+
+## v3.22.0 (2026-12-17)
+
+### Features
+
+- Plan assets around existing destination assets: accept unannotated matches as existing, leave out assets that earlier migrations completed, and exclude conflicting assets with a reason. (asset-global-reconciliation)
+
+
+## v3.21.0 (2026-12-17)
+
+### Features
+
+- Reconcile planned feeds and packages against destination state before migration. (feeds-reconcile)
+
+
+## v3.20.0 (2026-12-16)
+
+### Features
+
+- Discover files, Test Monitor results, assets, and feeds concurrently during migration discovery. (migration-discovery-parallelization)
+
+
+## v3.19.2 (2026-12-16)
+
+### Bug Fixes
+
+- Update Python packages. (deps-renovate-python)
+
+
+## v3.19.1 (2026-12-15)
+
+### Other Changes
+
+- Reconcile planned assets with the destination during migration apply and report the results. (asset-reconciliation-apply)
+
+
+## v3.19.0 (2026-12-15)
+
+### Features
+
+- Migration planning leaves out files, products, and completed results that earlier migrations from the same source already created on the destination. (global-reconciliation)
+
+
+## v3.18.2 (2026-12-15)
+
+### Bug Fixes
+
+- Update Python runtime dependencies. (deps-renovate-python-runtime-dependencies)
+
+
+## v3.18.1 (2026-12-14)
+
+### Other Changes
+
+- Decide how planned assets reconcile with existing destination assets. (asset-reconciliation)
+
+
+## v3.18.0 (2026-12-14)
+
+### Features
+
+- Show migration stage messages on standard output while planning and applying migrations. (migration-terminal-lifecycle)
+
+### Other Changes
+
+- Avoid stale system search results when selecting systems for E2E tests. (stale-systems-index)
+
+
+## v3.17.0 (2026-12-14)
+
+### Features
+
+- Add a notebook metadata reference and a `notebook_helper.py` script to the slcli skill for scaffolding and validating SystemLink papermill parameters cells, and fix the documented scalar and data frame result formats. (papermill-support)
+
+
+## v3.16.2 (2026-12-14)
+
+### Bug Fixes
+
+- Update generated Angular 21 and React webapp template dependencies. (webapp-template-dependencies)
+
+
 ## v3.16.1 (2026-12-14)
 
 ### Bug Fixes
