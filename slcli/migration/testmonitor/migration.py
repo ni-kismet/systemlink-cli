@@ -10,7 +10,6 @@ import logging
 import re
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from typing import (
     Dict,
     Iterable,
@@ -31,6 +30,7 @@ from slcli.migration.annotations import (
     SOURCE_HOSTNAME,
     SOURCE_ID,
     STARTED_AT,
+    annotation_time,
     STATUS,
     UNRESOLVED_FILE_IDS,
 )
@@ -66,10 +66,6 @@ class NotCreated(RuntimeError):
     """The destination did not create or update an item it was sent."""
 
 
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat()
-
-
 @dataclass(frozen=True)
 class MigrationContext:
     """Identity and workspace routing shared by every batch of one migration."""
@@ -85,7 +81,7 @@ class MigrationContext:
             SOURCE_ID: record.key,
             SOURCE_HOSTNAME: self.source_hostname,
             MIGRATION_ID: self.migration_id,
-            STARTED_AT: _now(),
+            STARTED_AT: annotation_time(),
             **extra,
         }
 

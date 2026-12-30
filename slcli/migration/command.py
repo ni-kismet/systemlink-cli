@@ -4,7 +4,7 @@ import logging
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Callable, Dict, Literal, Optional, Tuple, TypeVar
+from typing import Callable, Dict, Optional, Tuple, TypeVar
 from urllib.parse import urlparse
 
 import click
@@ -17,10 +17,12 @@ from slcli.migration.connection import (
     migration_base_url,
     resolve_migration_connection,
 )
+from slcli.migration.diff_summary import format_diff
 from slcli.migration.files.models import FileDiscovery
 from slcli.migration.flows.migrate import MigrationOutcome
 from slcli.migration.interrupt import (
     MigrationInterruptedError,
+    ResumeCommand,
     raise_if_interrupted,
     resume_hint,
     run_interruptible_worker_thread,
@@ -29,6 +31,7 @@ from slcli.migration.orchestration import (
     apply_saved_plan,
     finish_plan,
     prefect_server,
+    run_diff,
     run_migration,
 )
 from slcli.migration.prefect_server import ManagedPrefectServer
@@ -36,6 +39,7 @@ from slcli.migration.state import (
     DEFAULT_PRODUCT_BATCH_SIZE,
     DEFAULT_RESULT_BATCH_SIZE,
     MigrationRun,
+    RunKind,
     create_migration_run,
     open_migration_run,
 )
@@ -130,6 +134,41 @@ def continue_plan(migration_id: str, prefect_api_url: Optional[str]) -> None:
     _plan(run, source, destination, prefect_api_url)
 
 
+def diff_migration(
+    source_profile: str,
+    destination_profile: str,
+    workspace_mappings: Optional[Dict[str, str]],
+    prefect_api_url: Optional[str],
+    detail: bool,
+) -> None:
+    """Diff the source with what migrations wrote to the destination, changing neither.
+
+    Exits non-zero when any resource is not completely migrated or could not be read.
+    """
+    source, destination = _connections(source_profile, destination_profile)
+    run = _create_run(
+        source,
+        destination,
+        workspace_mappings,
+        DEFAULT_PRODUCT_BATCH_SIZE,
+        DEFAULT_RESULT_BATCH_SIZE,
+        kind="diff",
+    )
+    log_path = run.directory / MIGRATION_LOG
+    with _run_log(log_path):
+        diff = _execute(run, source, destination, prefect_api_url, run_diff, "diff")
+        _logger.info(
+            "Diff completed: differences=%s unreadable=%d path=%s",
+            diff.has_differences,
+            len(diff.unreadable_source),
+            run.diff_path,
+        )
+    click.echo(format_diff(diff, run.diff_path, detail))
+    click.echo(f"Log: {log_path}")
+    if not diff.fully_migrated:
+        raise click.exceptions.Exit(ExitCodes.GENERAL_ERROR)
+
+
 def _plan(
     run: MigrationRun,
     source: MigrationConnection,
@@ -174,6 +213,7 @@ def _create_run(
     workspace_mappings: Optional[Dict[str, str]],
     product_batch_size: int,
     result_batch_size: int,
+    kind: RunKind = "migration",
 ) -> MigrationRun:
     return create_migration_run(
         source.profile_name,
@@ -183,6 +223,7 @@ def _create_run(
         result_batch_size=result_batch_size,
         source_server=collect_evidence(source.base_url),
         destination_server=collect_evidence(destination.base_url),
+        kind=kind,
     )
 
 
@@ -270,11 +311,12 @@ def _execute(
     destination: MigrationConnection,
     prefect_api_url: Optional[str],
     work: Callable[[MigrationRun, str], _T],
-    resume_command: Literal["run", "plan"],
+    resume_command: ResumeCommand,
 ) -> _T:
     """Run ``work`` on a Prefect server, logging inputs and translating failures."""
     inputs = run.inputs
-    click.echo(f"Migration ID: {run.migration_id}")
+    label = "Diff ID" if inputs.kind == "diff" else "Migration ID"
+    click.echo(f"{label}: {run.migration_id}")
     workspace_mappings = inputs.workspace_mappings
     workspaces = list(workspace_mappings) if workspace_mappings is not None else None
     server_mode = "managed" if prefect_api_url is None else "external"

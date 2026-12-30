@@ -10,8 +10,9 @@ from prefect import flow
 from prefect.settings import temporary_settings
 from prefect.testing.utilities import prefect_test_harness
 
-from slcli.migration.annotations import MIGRATION_ID, SOURCE_HOSTNAME, SOURCE_ID
+from slcli.migration.annotations import MIGRATION_ID, SOURCE_HOSTNAME, SOURCE_ID, STARTED_AT
 from slcli.migration.connection import MigrationConnection
+from slcli.migration.files import transfer as transfer_module
 from slcli.migration.files.client import FileContent, SourceFile
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
 from slcli.migration.files.reconciliation import FileReconciliation, reconcile_files
@@ -129,8 +130,9 @@ class FakeFiles:
         return actual_id
 
 
-def test_batch_uploads_files_under_intended_ids() -> None:
+def test_batch_uploads_files_under_intended_ids(monkeypatch: pytest.MonkeyPatch) -> None:
     """Each file keeps its bytes and properties under its pre-allocated destination ID."""
+    monkeypatch.setattr(transfer_module, "annotation_time", lambda: "2026-01-02T03:04:05+00:00")
     files = FakeFiles()
     batch = [DiscoveredFile(id="f1", workspace="Lab", name="a.txt", properties={"Name": "a.txt"})]
 
@@ -147,6 +149,7 @@ def test_batch_uploads_files_under_intended_ids() -> None:
                 SOURCE_ID: "f1",
                 SOURCE_HOSTNAME: SOURCE,
                 MIGRATION_ID: MIGRATION,
+                STARTED_AT: "2026-01-02T03:04:05+00:00",
             },
             "data": b"f1",
         }

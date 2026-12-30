@@ -15,6 +15,8 @@ from typing import (
     Any,
     Callable,
     Collection,
+    Dict,
+    FrozenSet,
     Iterable,
     Iterator,
     Mapping,
@@ -83,19 +85,33 @@ def previously_migrated(
     Each destination workspace is queried once and streamed, keeping only the
     records whose source ID belongs to an item that migrates to that workspace.
     """
-    destinations = sorted(
-        (workspace_id, item.id)
-        for item in items
-        if (workspace_id := scope.destination_workspace_ids.get(item.workspace))
-    )
-    for workspace_id, group in groupby(destinations, key=itemgetter(0)):
-        source_ids = {item_id for _, item_id in group}
+    by_workspace = source_ids_by_destination(items, scope.destination_workspace_ids)
+    for workspace_id, source_ids in by_workspace.items():
         yield from (
             record
             for record in query(scope.source_hostname, workspace_id)
             if record.properties.get(MIGRATION_ID) != scope.migration_id
             and record.properties.get(SOURCE_ID) in source_ids
         )
+
+
+def source_ids_by_destination(
+    items: Iterable[Discovered], destination_workspace_ids: Mapping[str, str]
+) -> Dict[str, FrozenSet[str]]:
+    """Group item IDs by the existing destination workspace each item migrates to.
+
+    Several source workspaces may share one destination workspace. Items whose
+    destination workspace does not exist are left out.
+    """
+    destinations = sorted(
+        (workspace_id, item.id)
+        for item in items
+        if (workspace_id := destination_workspace_ids.get(item.workspace))
+    )
+    return {
+        workspace_id: frozenset(item_id for _, item_id in group)
+        for workspace_id, group in groupby(destinations, key=itemgetter(0))
+    }
 
 
 def split(

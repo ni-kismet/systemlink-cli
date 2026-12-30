@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from functools import cached_property
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import Dict, Optional
+from typing import Dict, Literal, Optional
 
 from pydantic import ConfigDict, model_validator
 from pydantic.alias_generators import to_camel
@@ -26,6 +26,9 @@ STATE_DIR_ENV = "SLCLI_MIGRATION_STATE_DIR"
 DEFAULT_PRODUCT_BATCH_SIZE = 500
 DEFAULT_RESULT_BATCH_SIZE = 100
 DEFAULT_ASSET_BATCH_SIZE = 500
+
+RunKind = Literal["migration", "diff"]
+"""A diff only reads both servers, so its run must never be continued as a migration."""
 
 
 class MigrationDiscovery(VersionedModel):
@@ -79,6 +82,7 @@ class RunInputs(VersionedModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, frozen=True)
 
     migration_id: str
+    kind: RunKind = "migration"
     cli_version: str = __version__
     source_profile: str
     destination_profile: str
@@ -119,6 +123,11 @@ class MigrationRun:
     def plan_complete(self) -> bool:
         """Return whether the completed migration plan exists."""
         return self.plan_path.exists()
+
+    @property
+    def diff_path(self) -> Path:
+        """Return the path to the detailed diff of a diff run."""
+        return self.directory / "diff.json"
 
     @property
     def client_home(self) -> Path:
@@ -204,6 +213,7 @@ def create_migration_run(
     *,
     source_server: ServerEvidence,
     destination_server: ServerEvidence,
+    kind: RunKind = "migration",
 ) -> MigrationRun:
     """Create a new run directory, readable only by the current user, and its inputs."""
     root = root or get_migration_root()
@@ -215,6 +225,7 @@ def create_migration_run(
     run.client_home.mkdir()
     inputs = RunInputs(
         migration_id=migration_id,
+        kind=kind,
         source_profile=source_profile,
         destination_profile=destination_profile,
         source_server=source_server,
@@ -229,10 +240,14 @@ def create_migration_run(
 
 
 def open_migration_run(migration_id: str, root: Optional[Path] = None) -> MigrationRun:
-    """Open an existing run, validating its inputs before returning."""
+    """Open an existing migration, validating its inputs and rejecting diffs."""
     _validate_created_migration_id(migration_id)
     run = MigrationRun(migration_id, (root or get_migration_root()) / migration_id)
     if not run.metadata_path.is_file():
         raise ValueError(f"Migration '{migration_id}' was not found")
-    run.inputs
+    if run.inputs.kind == "diff":
+        raise ValueError(
+            f"'{migration_id}' is a diff, not a migration. "
+            "Start a migration with 'slcli migrate run' or 'slcli migrate plan'."
+        )
     return run

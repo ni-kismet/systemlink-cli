@@ -1,9 +1,8 @@
 """Mark migrated test results complete once every migration step has succeeded."""
 
-from datetime import datetime, timezone
 from typing import List, Sequence
 
-from slcli.migration.annotations import COMPLETE, COMPLETED_AT, STATUS
+from slcli.migration.annotations import COMPLETE, COMPLETED_AT, STATUS, annotation_time
 from slcli.migration.testmonitor.models import TestMonitorMigration
 from slcli.migration.testmonitor.writer import DestinationWriter, Record
 
@@ -29,7 +28,7 @@ def complete_results(writer: DestinationWriter, migration: TestMonitorMigration)
     """
     result_ids = [item.destination_id for batch in migration.results for item in batch.migrated]
     for offset in range(0, len(result_ids), _CHUNK_SIZE):
-        completed_at = datetime.now(timezone.utc).isoformat()
+        completed_at = annotation_time()
         updates: List[Record] = [
             {"id": result_id, "properties": {STATUS: COMPLETE, COMPLETED_AT: completed_at}}
             for result_id in result_ids[offset : offset + _CHUNK_SIZE]

@@ -33,6 +33,7 @@ from slcli.migration.auth.requirements import (
     check_permissions_needed_for_resource_migration,
 )
 from slcli.migration.connection import MigrationConnection
+from slcli.migration.diff import DiffState, MigrationDiff, ResourceDiff, UnreadableSource
 from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
 from slcli.migration.flows import discover as discovery_flow
@@ -1461,3 +1462,55 @@ def test_interrupted_run_prints_the_resume_command(
     log = (run.directory / "migration.log").read_text(encoding="utf-8")
     assert f"Interrupted: migration={run.migration_id}" in log
     assert "Migration failed" not in log
+
+
+@pytest.mark.parametrize(
+    ("state", "unreadable", "exit_code"),
+    [
+        (DiffState.COMPLETE, (), 0),
+        (DiffState.MISSING, (), ExitCodes.GENERAL_ERROR),
+        (DiffState.COMPLETE, (UnreadableSource(resource="files"),), ExitCodes.GENERAL_ERROR),
+    ],
+)
+def test_diff_saves_details_and_exits_non_zero_unless_fully_migrated(
+    fake_discovery: FakeDiscovery,
+    monkeypatch: pytest.MonkeyPatch,
+    state: DiffState,
+    unreadable: Tuple[UnreadableSource, ...],
+    exit_code: int,
+) -> None:
+    diff = MigrationDiff(
+        source_hostname="source.example",
+        files=ResourceDiff(compared=1, state_counts={state: 1}),
+        unreadable_source=unreadable,
+    )
+
+    def run_diff(run: MigrationRun, api_url: str) -> MigrationDiff:
+        run.diff_path.write_text(diff.model_dump_json(), encoding="utf-8")
+        return diff
+
+    monkeypatch.setattr(command, "run_diff", run_diff)
+
+    result = _migrate("diff", "--source-profile", "source", "--destination-profile", "destination")
+
+    [run] = fake_discovery.runs()
+    assert (result.exit_code, f"Details: {run.diff_path}" in result.output) == (exit_code, True)
+
+
+@pytest.mark.parametrize("subcommand", ["run", "plan", "apply"])
+def test_diff_cannot_be_continued_as_a_migration(
+    fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch, subcommand: str
+) -> None:
+    """The ID a read-only diff prints is refused by every command that continues a migration."""
+    monkeypatch.setattr(
+        command, "run_diff", lambda run, api_url: MigrationDiff(source_hostname="source.example")
+    )
+    diff = _migrate("diff", "--source-profile", "source", "--destination-profile", "destination")
+    [run] = fake_discovery.runs()
+
+    result = _migrate(subcommand, "--migration-id", run.migration_id)
+
+    assert f"Diff ID: {run.migration_id}" in diff.output
+    assert "Migration ID" not in diff.output
+    assert result.exit_code == ExitCodes.GENERAL_ERROR
+    assert f"'{run.migration_id}' is a diff, not a migration." in result.output

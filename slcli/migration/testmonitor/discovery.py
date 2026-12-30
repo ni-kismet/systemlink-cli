@@ -122,13 +122,19 @@ def discover_test_monitor(
             product.part_number, scan.newest_by_part_number, migrate_products_with_no_results
         )
         if workspace is not None:
-            products.append(DiscoveredProduct(id=product.id, workspace=workspace))
+            products.append(
+                DiscoveredProduct(
+                    id=product.id, workspace=workspace, part_number=product.part_number
+                )
+            )
 
     results = [
         DiscoveredResult(
             id=result.id,
             product_id=product_ids_by_part_number.get(result.part_number or ""),
             workspace=workspace,
+            program_name=result.program_name,
+            part_number=result.part_number,
             status=result.status.status_type,
             updated_at=result.updated_at,
             started_at=result.started_at,
