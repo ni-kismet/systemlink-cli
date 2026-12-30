@@ -41,7 +41,7 @@ def _auth_headers(connection: MigrationConnection) -> Dict[str, str]:
 @pytest.fixture(autouse=True)
 def no_ambient_trust(monkeypatch: pytest.MonkeyPatch) -> None:
     """Start each test with plain certificate verification."""
-    monkeypatch.setattr("slcli.ssl_trust.get_managed_trust_path", lambda _url: None)
+    monkeypatch.setattr("slcli.ssl_trust.get_accepted_certificate_path", lambda _url: None)
     monkeypatch.delenv("REQUESTS_CA_BUNDLE", raising=False)
     monkeypatch.delenv("SSL_CERT_FILE", raising=False)
 
@@ -237,7 +237,7 @@ def test_pkce_refresh_uses_profile_identity_and_tls(
         monkeypatch.setenv("SLCLI_SSL_VERIFY", env_verify)
     if managed_trust is not None:
         monkeypatch.setattr(
-            "slcli.ssl_trust.get_managed_trust_path", lambda _url: Path(managed_trust)
+            "slcli.ssl_trust.get_accepted_certificate_path", lambda _url: Path(managed_trust)
         )
     profile = replace(PKCE_PROFILE, ssl_verify=profile_verify)
     refresh = MagicMock(return_value=SimpleNamespace(access_token="REFRESHED-TOKEN"))
@@ -281,7 +281,7 @@ def test_tls_opt_out_applies_only_to_its_profile(monkeypatch: pytest.MonkeyPatch
 def test_tls_uses_managed_trust(monkeypatch: pytest.MonkeyPatch) -> None:
     """A certificate accepted for the profile's server is used for verification."""
     lookup = MagicMock(return_value=Path("managed.pem"))
-    monkeypatch.setattr("slcli.ssl_trust.get_managed_trust_path", lookup)
+    monkeypatch.setattr("slcli.ssl_trust.get_accepted_certificate_path", lookup)
     config = _config(Profile("source", server="https://source/", api_key="key"))
 
     assert resolve_migration_connection("source", config).ssl_verify == "managed.pem"

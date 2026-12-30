@@ -3,16 +3,16 @@
 import io
 import re
 import shutil
-import ssl
 import subprocess
 import tarfile
 from hashlib import sha256
 from json import dumps, loads
 from pathlib import Path, PureWindowsPath
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 from unittest.mock import patch
 
 import pytest
+import requests
 from click import unstyle
 from click.testing import CliRunner
 from pytest import MonkeyPatch
@@ -1681,24 +1681,11 @@ def test_webapp_list_shows_items(monkeypatch: MonkeyPatch) -> None:
 
 
 @pytest.mark.parametrize("paged", [False, True])
-def test_webapp_query_uses_explicit_trust_context(
-    monkeypatch: MonkeyPatch, tmp_path: Path, paged: bool
-) -> None:
-    """Both query paths must bypass OS trust when an origin has explicit PEM trust."""
-    import requests
-    import urllib3.util.ssl_ as urllib3_ssl
-    from cryptography.hazmat.primitives import serialization
-    from slcli import ssl_trust, webapp_click
-    from .test_ssl_trust import _make_ca
+def test_webapp_query_uses_certificate_file(monkeypatch: MonkeyPatch, paged: bool) -> None:
+    """Both query paths verify with the server's certificate file."""
+    from slcli import webapp_click
 
-    monkeypatch.setenv("SLCLI_CONFIG", str(tmp_path / "config.json"))
-    ca_path = tmp_path / "ca.pem"
-    ca_path.write_bytes(_make_ca().public_bytes(serialization.Encoding.PEM))
-    trusted_path = str(
-        ssl_trust.save_managed_certificate(
-            ssl_trust.load_ca_certificate("https://example.com", ca_path)
-        )
-    )
+    trusted_path = "managed.pem"
 
     monkeypatch.setattr(
         webapp_click, "_get_webapp_base_url", lambda: "https://example.com/niapp/v1"
@@ -1716,22 +1703,59 @@ def test_webapp_query_uses_explicit_trust_context(
         def json(self) -> Dict[str, Any]:
             return {"webapps": []}
 
-    def post(url: str, **kwargs: Any) -> Response:
-        assert kwargs["verify"] == trusted_path
-        assert ssl.SSLContext is ssl_trust._STANDARD_SSL_CONTEXT
-        context_factory = getattr(urllib3_ssl, "SSLContext")
-        assert context_factory is not None
-        context = context_factory(ssl.PROTOCOL_TLS_CLIENT)
-        assert context.verify_flags & ssl.VERIFY_X509_PARTIAL_CHAIN
-        assert context.check_hostname
+    def send_request(method: str, url: str, **kwargs: Any) -> Response:
+        assert (method, kwargs["verify"]) == ("POST", trusted_path)
         return Response()
 
     monkeypatch.setattr(webapp_click, "active_profile_ssl_verify", get_verify)
-    monkeypatch.setattr(requests, "post", post)
+    monkeypatch.setattr(webapp_click, "send_request", send_request)
     if paged:
         assert webapp_click._fetch_webapps_page("")[0] == []
     else:
         assert webapp_click._query_webapps_http("") == []
+
+
+@pytest.mark.parametrize(
+    "args,expected_methods",
+    [
+        (["get", "--id", "app"], ["GET"]),
+        (["delete", "--id", "app", "--yes"], ["DELETE"]),
+        (["open", "--id", "app"], ["GET"]),
+        (["publish", "app.nipkg", "--name", "app"], ["POST", "PUT"]),
+        (["publish", "app.nipkg", "--id", "app"], ["PUT", "GET"]),
+        (["publish", "folder", "--name", "app"], ["POST", "PUT"]),
+    ],
+)
+def test_webapp_commands_use_certificate_file(
+    monkeypatch: MonkeyPatch, tmp_path: Path, args: List[str], expected_methods: List[str]
+) -> None:
+    """Every webapp request verifies with the server's certificate file."""
+    from slcli import webapp_click
+
+    patch_keyring(monkeypatch)
+    monkeypatch.chdir(tmp_path)
+    Path("app.nipkg").write_bytes(b"package")
+    Path("folder").mkdir()
+    Path("folder", "index.html").write_text("page", encoding="utf-8")
+    sent: List[Tuple[str, Any]] = []
+
+    def send_request(method: str, url: str, **kwargs: Any) -> requests.Response:
+        sent.append((method, kwargs["verify"]))
+        response = requests.Response()
+        response.status_code = 200
+        response._content = b'{"id": "app", "name": "app", "type": "WebVI", "workspace": "ws"}'
+        return response
+
+    monkeypatch.setattr(webapp_click, "send_request", send_request)
+    monkeypatch.setattr(webapp_click, "active_profile_ssl_verify", lambda _url: "managed.pem")
+    monkeypatch.setattr(webapp_click, "get_workspace_map", lambda: {"ws": "Default"})
+    monkeypatch.setattr(webapp_click, "get_workspace_id_with_fallback", lambda _name: "ws")
+    monkeypatch.setattr("webbrowser.open", lambda _url: True)
+
+    result = CliRunner().invoke(cli, ["webapp", *args])
+
+    assert result.exit_code == 0, result.output
+    assert sent == [(method, "managed.pem") for method in expected_methods]
 
 
 def test_webapp_list_with_filter(monkeypatch: MonkeyPatch) -> None:

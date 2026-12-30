@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 import click
 import requests
 
-from .ssl_trust import use_standard_ssl_context
+from .tls_requests import send_request
 from .utils import ExitCodes, active_profile_ssl_verify, get_auth_headers
 
 DEFAULT_SERVICE_PROBE_CACHE_TTL_SECONDS = 300
@@ -145,7 +145,8 @@ def _probe_sls_platform(
     headers = get_auth_headers(credential, auth_scheme, "application/json")
 
     try:
-        response = requests.get(
+        response = send_request(
+            "GET",
             f"{api_url}{SLS_PLATFORM_PROBE_PATH}",
             headers=headers,
             verify=ssl_verify,
@@ -229,7 +230,8 @@ def _probe_service_status(
     try:
         full_url = f"{api_url}{url_path}"
         if method == "POST":
-            response = requests.post(
+            response = send_request(
+                "POST",
                 full_url,
                 headers=headers,
                 json={"take": 1},
@@ -237,7 +239,8 @@ def _probe_service_status(
                 timeout=10,
             )
         else:
-            response = requests.get(
+            response = send_request(
+                "GET",
                 full_url,
                 headers=headers,
                 verify=ssl_verify,
@@ -277,10 +280,9 @@ def check_web_server_auth(
         A status dictionary containing reachability, authorization, certificate,
         and Web Server probe information.
     """
-    with use_standard_ssl_context(ssl_verify):
-        status = _probe_service_status(
-            web_url, credential, "GET", WEB_SERVER_AUTH_PATH, auth_scheme, ssl_verify=ssl_verify
-        )
+    status = _probe_service_status(
+        web_url, credential, "GET", WEB_SERVER_AUTH_PATH, auth_scheme, ssl_verify=ssl_verify
+    )
     if status == "ok":
         auth_valid: Optional[bool] = True
     elif status == "unauthorized":
@@ -578,7 +580,8 @@ def get_file_query_capability(
     headers = get_auth_headers(credential, auth_scheme, "application/json")
 
     try:
-        search_resp = requests.post(
+        search_resp = send_request(
+            "POST",
             f"{api_url}{FILE_SEARCH_PATH}",
             headers=headers,
             json={"take": 1},
@@ -611,7 +614,8 @@ def get_file_query_capability(
         }
 
     try:
-        query_resp = requests.post(
+        query_resp = send_request(
+            "POST",
             f"{api_url}{FILE_QUERY_PATH}",
             headers=headers,
             json={},
@@ -644,7 +648,8 @@ def get_file_query_capability(
         }
 
     try:
-        fallback_resp = requests.post(
+        fallback_resp = send_request(
+            "POST",
             f"{api_url}{FILE_QUERY_LINQ_PATH}",
             headers=headers,
             json={"take": 1},
@@ -693,7 +698,8 @@ def get_system_query_capability(
     headers = get_auth_headers(credential, auth_scheme, "application/json")
 
     try:
-        search_resp = requests.post(
+        search_resp = send_request(
+            "POST",
             f"{api_url}{SYSTEM_SEARCH_PATH}",
             headers=headers,
             json={"take": 1, "projection": ["id"]},
@@ -726,7 +732,8 @@ def get_system_query_capability(
         }
 
     try:
-        query_resp = requests.post(
+        query_resp = send_request(
+            "POST",
             f"{api_url}{SYSTEM_QUERY_PATH}",
             headers=headers,
             json={"take": 1, "projection": "new(id)"},
@@ -795,18 +802,6 @@ def check_service_status(
         - platform: detected platform string (PLATFORM_SLE, PLATFORM_SLS,
           PLATFORM_UNREACHABLE, PLATFORM_UNKNOWN)
     """
-    with use_standard_ssl_context(ssl_verify):
-        return _check_service_status(api_url, credential, auth_scheme, ssl_verify=ssl_verify)
-
-
-def _check_service_status(
-    api_url: str,
-    credential: str,
-    auth_scheme: str = "api-key",
-    *,
-    ssl_verify: Union[bool, str],
-) -> Dict[str, Any]:
-    """Probe services while the caller has selected the appropriate SSL context."""
     headers = get_auth_headers(credential, auth_scheme, "application/json")
 
     services: Dict[str, str] = {}
@@ -817,7 +812,8 @@ def _check_service_status(
         try:
             full_url = f"{api_url}{url_path}"
             if method == "POST":
-                resp = requests.post(
+                resp = send_request(
+                    "POST",
                     full_url,
                     headers=headers,
                     json={"take": 1},
@@ -825,7 +821,8 @@ def _check_service_status(
                     timeout=10,
                 )
             else:
-                resp = requests.get(
+                resp = send_request(
+                    "GET",
                     full_url,
                     headers=headers,
                     verify=ssl_verify,

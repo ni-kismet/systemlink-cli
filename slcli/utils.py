@@ -14,7 +14,7 @@ import requests
 from . import ssl_trust
 from .profiles import Profile
 from .rich_output import print_json
-from .ssl_trust import use_standard_ssl_context
+from .tls_requests import send_request
 
 
 class SystemLinkConfig:
@@ -685,12 +685,12 @@ def build_ssl_verify(server_uri: Optional[str], *, enabled: bool) -> Union[bool,
     ``profile_ssl_verify`` or ``active_profile_ssl_verify`` instead.
 
     Args:
-        server_uri: Server the operation connects to; selects managed trust.
+        server_uri: Server the operation connects to; selects its accepted certificate.
         enabled: Whether the operation verifies TLS certificates.
 
     Returns:
         ``False`` when ``enabled`` is false or ``SLCLI_SSL_VERIFY`` disables
-        verification; otherwise a managed PEM path for an accepted certificate,
+        verification; otherwise the path of the certificate accepted for the server,
         a configured CA bundle path, or ``True`` for OS/certifi verification.
     """
     env = os.environ.get("SLCLI_SSL_VERIFY")
@@ -699,11 +699,11 @@ def build_ssl_verify(server_uri: Optional[str], *, enabled: bool) -> Union[bool,
 
     if server_uri:
         try:
-            from .ssl_trust import get_managed_trust_path
+            from .ssl_trust import get_accepted_certificate_path
 
-            managed_path = get_managed_trust_path(server_uri)
-            if managed_path is not None:
-                return str(managed_path)
+            accepted_path = get_accepted_certificate_path(server_uri)
+            if accepted_path is not None:
+                return str(accepted_path)
         except (OSError, ValueError):
             pass
 
@@ -910,50 +910,62 @@ def make_api_request(
 
         ssl_verify = active_profile_ssl_verify(url)
 
-        with use_standard_ssl_context(ssl_verify):
-            if method.upper() == "GET":
-                resp = requests.get(
+        if method.upper() == "GET":
+            resp = send_request(
+                "GET",
+                url,
+                headers=default_headers,
+                verify=ssl_verify,
+                stream=stream,
+                timeout=timeout,
+            )
+        elif method.upper() == "POST":
+            if files:
+                # Multipart file upload
+                resp = send_request(
+                    "POST",
                     url,
                     headers=default_headers,
+                    files=files,
+                    data=data,
                     verify=ssl_verify,
                     stream=stream,
                     timeout=timeout,
                 )
-            elif method.upper() == "POST":
-                if files:
-                    # Multipart file upload
-                    resp = requests.post(
-                        url,
-                        headers=default_headers,
-                        files=files,
-                        data=data,
-                        verify=ssl_verify,
-                        stream=stream,
-                        timeout=timeout,
-                    )
-                else:
-                    resp = requests.post(
-                        url,
-                        headers=default_headers,
-                        json=payload,
-                        verify=ssl_verify,
-                        stream=stream,
-                        timeout=timeout,
-                    )
-            elif method.upper() == "PUT":
-                resp = requests.put(
-                    url, headers=default_headers, json=payload, verify=ssl_verify, timeout=timeout
-                )
-            elif method.upper() == "PATCH":
-                resp = requests.patch(
-                    url, headers=default_headers, json=payload, verify=ssl_verify, timeout=timeout
-                )
-            elif method.upper() == "DELETE":
-                resp = requests.delete(
-                    url, headers=default_headers, verify=ssl_verify, timeout=timeout
-                )
             else:
-                raise ValueError(f"Unsupported HTTP method: {method}")
+                resp = send_request(
+                    "POST",
+                    url,
+                    headers=default_headers,
+                    json=payload,
+                    verify=ssl_verify,
+                    stream=stream,
+                    timeout=timeout,
+                )
+        elif method.upper() == "PUT":
+            resp = send_request(
+                "PUT",
+                url,
+                headers=default_headers,
+                json=payload,
+                verify=ssl_verify,
+                timeout=timeout,
+            )
+        elif method.upper() == "PATCH":
+            resp = send_request(
+                "PATCH",
+                url,
+                headers=default_headers,
+                json=payload,
+                verify=ssl_verify,
+                timeout=timeout,
+            )
+        elif method.upper() == "DELETE":
+            resp = send_request(
+                "DELETE", url, headers=default_headers, verify=ssl_verify, timeout=timeout
+            )
+        else:
+            raise ValueError(f"Unsupported HTTP method: {method}")
 
         resp.raise_for_status()
         return resp

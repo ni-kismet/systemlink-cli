@@ -3,18 +3,17 @@
 import logging
 from dataclasses import dataclass, field
 from types import TracebackType
-from typing import Any, Dict, Iterable, Optional, Union
+from typing import Dict, Iterable, Optional, Union
 from urllib.parse import urlparse
 
 import click
 import requests
-from requests.adapters import HTTPAdapter
 from urllib3.connectionpool import ConnectionPool
 from urllib3.response import BaseHTTPResponse
 from urllib3.util.retry import Retry
 
 from slcli.profiles import Profile, ProfileConfig
-from slcli.ssl_trust import use_standard_ssl_context
+from slcli.tls_requests import TlsSession
 from slcli.utils import get_auth_headers, profile_ssl_verify, resolve_profile_auth
 
 _logger = logging.getLogger(__name__)
@@ -82,20 +81,6 @@ _WRITE_RETRY = LoggingRetry(
 )
 
 
-class _ProfileSession(requests.Session):
-    """Session that evaluates an explicit CA bundle despite injected OS trust."""
-
-    def __init__(self, ssl_verify: Union[bool, str]) -> None:
-        """Bind the session to one TLS verification setting."""
-        super().__init__()
-        self.verify = self._ssl_verify = ssl_verify
-
-    def request(self, *args: Any, **kwargs: Any) -> requests.Response:  # type: ignore[override]
-        """Send a request using the standard SSL context for CA bundle paths."""
-        with use_standard_ssl_context(self._ssl_verify):
-            return super().request(*args, **kwargs)
-
-
 @dataclass(frozen=True)
 class MigrationConnection:
     """Endpoint, authentication, TLS, and read-only settings from a named profile."""
@@ -125,19 +110,18 @@ class MigrationConnection:
         session = self._session(_DEFAULT_RETRY)
         base = self.base_url.rstrip("/")
         for path in query_paths:
-            session.mount(f"{base}/{path.lstrip('/')}", HTTPAdapter(max_retries=_QUERY_RETRY))
+            session.mount_retry(f"{base}/{path.lstrip('/')}", _QUERY_RETRY)
         return session
 
     def create_write_session(self) -> requests.Session:
         """Return a session for non-idempotent writes that never replays ambiguous failures."""
         return self._session(_WRITE_RETRY)
 
-    def _session(self, retry: Retry) -> requests.Session:
-        session = _ProfileSession(self.ssl_verify)
+    def _session(self, retry: Retry) -> TlsSession:
+        session = TlsSession(self.ssl_verify)
         session.headers.update(self.headers)
-        adapter = HTTPAdapter(max_retries=retry)
-        session.mount("https://", adapter)
-        session.mount("http://", adapter)
+        session.mount_retry("https://", retry)
+        session.mount_retry("http://", retry)
         return session
 
 
@@ -179,7 +163,7 @@ def resolve_migration_connection(
     The current profile, ``SLCLI_PROFILE``, and ``SLCLI_API_URL``/``_API_KEY``/
     ``_WEB_URL`` environment overrides are deliberately ignored, including during
     PKCE token refresh. TLS follows normal CLI policy for this profile:
-    ``SLCLI_SSL_VERIFY``, the profile's ``ssl-verify``, managed trust, CA bundles.
+    ``SLCLI_SSL_VERIFY``, the profile's ``ssl-verify``, accepted certificates, CA bundles.
 
     Args:
         profile_name: Name of the profile to resolve.

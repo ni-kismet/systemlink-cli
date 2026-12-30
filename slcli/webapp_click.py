@@ -17,12 +17,11 @@ from typing import Any, Dict, List, Optional
 
 import click
 import questionary
-import requests
 
 from .cli_utils import confirmation_option, is_interactive_environment, validate_output_format
 from .platform import PLATFORM_SLS, get_platform
 from .skill_click import install_skills_to_directory
-from .ssl_trust import use_standard_ssl_context
+from .tls_requests import send_request
 from .universal_handlers import UniversalResponseHandler
 from .utils import (
     ExitCodes,
@@ -115,8 +114,9 @@ def _build_published_webapp_url(
         try:
             url = f"{_get_webapp_base_url()}/webapps/{webapp_id}"
             ssl_verify = active_profile_ssl_verify(url)
-            with use_standard_ssl_context(ssl_verify):
-                resp = requests.get(url, headers=get_headers("application/json"), verify=ssl_verify)
+            resp = send_request(
+                "GET", url, headers=get_headers("application/json"), verify=ssl_verify
+            )
             resp.raise_for_status()
             data = resp.json()
             resolved_name = resolved_name or str(data.get("name", ""))
@@ -300,8 +300,7 @@ def _query_webapps_http(filter_str: str, max_items: int = 1000) -> List[Dict[str
         # Request the server to include a total count when available
         url = f"{base}/webapps/query?includeTotalCount=true"
         ssl_verify = active_profile_ssl_verify(url)
-        with use_standard_ssl_context(ssl_verify):
-            resp = requests.post(url, headers=headers, json=payload, verify=ssl_verify)
+        resp = send_request("POST", url, headers=headers, json=payload, verify=ssl_verify)
         resp.raise_for_status()
         data = resp.json()
         page_items: List[Dict[str, Any]] = data.get("webapps", []) if isinstance(data, dict) else []
@@ -339,8 +338,7 @@ def _fetch_webapps_page(
     # Request the server to include a total count when available
     url = f"{base}/webapps/query?includeTotalCount=true"
     ssl_verify = active_profile_ssl_verify(url)
-    with use_standard_ssl_context(ssl_verify):
-        resp = requests.post(url, headers=headers, json=payload, verify=ssl_verify)
+    resp = send_request("POST", url, headers=headers, json=payload, verify=ssl_verify)
     resp.raise_for_status()
     data = resp.json()
     items = data.get("webapps", []) if isinstance(data, dict) else []
@@ -1493,8 +1491,9 @@ def register_webapp_commands(cli: Any) -> None:
             base = _get_webapp_base_url()
             url = f"{base}/webapps/{webapp_id}"
             ssl_verify = active_profile_ssl_verify(url)
-            with use_standard_ssl_context(ssl_verify):
-                resp = requests.get(url, headers=get_headers("application/json"), verify=ssl_verify)
+            resp = send_request(
+                "GET", url, headers=get_headers("application/json"), verify=ssl_verify
+            )
             resp.raise_for_status()
             data = resp.json()
             if data.get("type", "") != "WebVI":
@@ -1517,8 +1516,7 @@ def register_webapp_commands(cli: Any) -> None:
             base = _get_webapp_base_url()
             url = f"{base}/webapps/{webapp_id}"
             ssl_verify = active_profile_ssl_verify(url)
-            with use_standard_ssl_context(ssl_verify):
-                resp = requests.delete(url, headers=get_headers(), verify=ssl_verify)
+            resp = send_request("DELETE", url, headers=get_headers(), verify=ssl_verify)
             # Validate response and type if possible
             try:
                 data = resp.json()
@@ -1544,8 +1542,9 @@ def register_webapp_commands(cli: Any) -> None:
             base = _get_webapp_base_url()
             url = f"{base}/webapps/{webapp_id}"
             ssl_verify = active_profile_ssl_verify(url)
-            with use_standard_ssl_context(ssl_verify):
-                resp = requests.get(url, headers=get_headers("application/json"), verify=ssl_verify)
+            resp = send_request(
+                "GET", url, headers=get_headers("application/json"), verify=ssl_verify
+            )
             resp.raise_for_status()
             data = resp.json()
             app_url = _build_published_webapp_url(
@@ -1631,13 +1630,13 @@ def register_webapp_commands(cli: Any) -> None:
                         }
                         url = f"{base}/webapps"
                         ssl_verify = active_profile_ssl_verify(url)
-                        with use_standard_ssl_context(ssl_verify):
-                            resp_create = requests.post(
-                                url,
-                                headers=get_headers("application/json"),
-                                json=payload,
-                                verify=ssl_verify,
-                            )
+                        resp_create = send_request(
+                            "POST",
+                            url,
+                            headers=get_headers("application/json"),
+                            json=payload,
+                            verify=ssl_verify,
+                        )
                         _handle_webapp_create_conflict(
                             resp_create,
                             workspace_id=created_workspace_id,
@@ -1659,10 +1658,9 @@ def register_webapp_commands(cli: Any) -> None:
                     upload_headers = get_headers("application/octet-stream")
                     url = f"{base}/webapps/{webapp_id}/content"
                     ssl_verify = active_profile_ssl_verify(url)
-                    with use_standard_ssl_context(ssl_verify):
-                        resp = requests.put(
-                            url, headers=upload_headers, data=data, verify=ssl_verify
-                        )
+                    resp = send_request(
+                        "PUT", url, headers=upload_headers, data=data, verify=ssl_verify
+                    )
                     if resp.status_code in (200, 201, 204):
                         workspace_name_hint = (
                             get_effective_workspace(workspace) or workspace
@@ -1714,13 +1712,13 @@ def register_webapp_commands(cli: Any) -> None:
                     }
                     url = f"{base}/webapps"
                     ssl_verify = active_profile_ssl_verify(url)
-                    with use_standard_ssl_context(ssl_verify):
-                        resp_create = requests.post(
-                            url,
-                            headers=get_headers("application/json"),
-                            json=payload,
-                            verify=ssl_verify,
-                        )
+                    resp_create = send_request(
+                        "POST",
+                        url,
+                        headers=get_headers("application/json"),
+                        json=payload,
+                        verify=ssl_verify,
+                    )
                     _handle_webapp_create_conflict(
                         resp_create,
                         workspace_id=created_workspace_id,
@@ -1742,8 +1740,9 @@ def register_webapp_commands(cli: Any) -> None:
                 upload_headers = get_headers("application/octet-stream")
                 url = f"{base}/webapps/{webapp_id}/content"
                 ssl_verify = active_profile_ssl_verify(url)
-                with use_standard_ssl_context(ssl_verify):
-                    resp = requests.put(url, headers=upload_headers, data=data, verify=ssl_verify)
+                resp = send_request(
+                    "PUT", url, headers=upload_headers, data=data, verify=ssl_verify
+                )
                 if resp.status_code in (200, 201, 204):
                     workspace_name_hint = (
                         (get_effective_workspace(workspace) or workspace)
