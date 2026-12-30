@@ -2,6 +2,13 @@
 
 <!-- towncrier release notes start -->
 
+## v3.22.9 (2026-12-30)
+
+### Bug Fixes
+
+- Update dependency vite-plus to v1.12.0 [SECURITY] and @voidzero-dev/vite-plus-core to the matching v8.4.5000. (deps-renovate-npm-vite-plus-vulnerability)
+
+
 ## v3.22.8 (2026-12-29)
 
 ### Bug Fixes
