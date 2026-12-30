@@ -15,7 +15,11 @@ from slcli.migration.annotations import (
 )
 from slcli.migration.diff import DiffScope, DiffState, Inconsistency
 from slcli.migration.testmonitor.client import Product, Result, ResultStatus
-from slcli.migration.testmonitor.diff import TestMonitorDiff, diff_test_monitor
+from slcli.migration.testmonitor.diff import (
+    STEP_COUNT_BATCH_SIZE,
+    TestMonitorDiff,
+    diff_test_monitor,
+)
 from slcli.migration.testmonitor.models import DiscoveredResult, TestMonitorDiscovery
 
 SCOPE = DiffScope("source.example", {"Lab": "lab-dest"})
@@ -142,6 +146,22 @@ def test_uneven_step_totals_report_each_result_whose_steps_differ() -> None:
             detail="3 in source, 1 in destination",
         ),
     )
+
+
+def test_step_mismatch_after_the_first_batch_counts_only_its_own_batch() -> None:
+    ids = [f"r{index:03}" for index in range(STEP_COUNT_BATCH_SIZE + 1)]
+    source = FakeSteps({source_id: 1 for source_id in ids})
+    destination = FakeDestination(
+        [_migrated(source_id) for source_id in ids],
+        {f"dest-{source_id}": 1 for source_id in ids[:-1]},
+    )
+
+    diff = _diff(destination, source, _discovered(*ids))
+
+    assert (
+        [issue.source_id for issue in diff.results.inconsistencies],
+        source.counted_by_result,
+    ) == ([ids[-1]], [(ids[-1],)])
 
 
 def test_file_links_missing_from_the_destination_or_unresolved_are_inconsistent() -> None:
