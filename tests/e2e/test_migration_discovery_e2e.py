@@ -24,6 +24,7 @@ from typing import AbstractSet, Any, Dict, FrozenSet, Iterable, List, Optional, 
 import pytest
 
 from slcli.migration.connection import MigrationConnection, resolve_migration_connection
+from slcli.migration.feeds.reconciliation_task import reconcile_feeds_task
 from slcli.migration.orchestration import run_discovery
 from slcli.migration.state import create_migration_run
 from slcli.migration.testmonitor.client import Product, Result, TestMonitorClient
@@ -128,6 +129,7 @@ def _discover(
     run = create_migration_run(profile, profile, mappings, state_root, **SERVERS)
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(find_destination_workspaces_task, "fn", lambda *args: {})
+        patch.setattr(reconcile_feeds_task, "fn", lambda *args: args[-1])
         return run_discovery(run, profile, profile, mappings, prefect_api_url).test_monitor
 
 

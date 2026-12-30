@@ -8,6 +8,8 @@ from pydantic import BaseModel, ConfigDict, computed_field
 from slcli.migration.schema import VersionedModel
 
 FeedDecision = Literal["include", "exclude"]
+FeedAction = Literal["create", "reuse", "accept_existing", "skip"]
+PackageAction = Literal["upload", "accept_existing", "content_conflict"]
 
 
 class FeedExclusionReason(str, Enum):
@@ -41,8 +43,61 @@ class FeedWarning(str, Enum):
     SHARED_PACKAGES = "shared_packages"
 
 
+class FeedConflict(str, Enum):
+    """How a same-name destination feed differs from the planned feed."""
+
+    PLATFORM = "platform"
+    DESCRIPTION = "description"
+
+
+class PackageConflict(str, Enum):
+    """Why a same-name destination package is not accepted as the source package."""
+
+    MD5_MISMATCH = "md5_mismatch"
+    SIZE_MISMATCH = "size_mismatch"
+    UNVERIFIABLE = "unverifiable"
+
+
 class _Persisted(BaseModel):
     model_config = ConfigDict(frozen=True)
+
+
+class PackageReconciliation(_Persisted):
+    """The destination decision for one planned package."""
+
+    package_id: str
+    action: PackageAction
+    destination_package_id: Optional[str] = None
+    conflict: Optional[PackageConflict] = None
+
+
+class FeedReconciliation(_Persisted):
+    """The destination decision for one planned feed."""
+
+    action: FeedAction
+    destination_workspace_id: Optional[str] = None
+    destination_feed_id: Optional[str] = None
+    matching_feed_ids: Tuple[str, ...] = ()
+    conflicts: Tuple[FeedConflict, ...] = ()
+    packages: Tuple[PackageReconciliation, ...] = ()
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def upload_count(self) -> int:
+        """Return the number of source packages absent from the destination."""
+        return sum(package.action == "upload" for package in self.packages)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def accepted_count(self) -> int:
+        """Return the number of source packages already present with matching content."""
+        return sum(package.action == "accept_existing" for package in self.packages)
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def content_conflict_count(self) -> int:
+        """Return the number of same-name packages with unverifiable or different content."""
+        return sum(package.action == "content_conflict" for package in self.packages)
 
 
 class DiscoveredPackage(_Persisted):
@@ -85,6 +140,9 @@ class DiscoveredFeed(_Persisted):
     """
     destination_description: Optional[str] = None
     destination_platform: Optional[str] = None
+    reconciliation: Optional[FeedReconciliation] = None
+    """Plan-time reconciliation for included feeds; apply follows it as planned."""
+    """HTTP 401/403 when destination authorization prevented reconciliation."""
     duplicate_name_feed_ids: Tuple[str, ...] = ()
     detail: Optional[str] = None
     warnings: Tuple[FeedWarning, ...] = ()
@@ -116,6 +174,8 @@ class FeedDiscovery(_Persisted, VersionedModel):
 
     feeds: Tuple[DiscoveredFeed, ...] = ()
     out_of_scope_count: int = 0
+    destination_feed_count: Optional[int] = None
+    """Visible destination feed count when the plan includes feeds to create."""
 
     @property
     def included(self) -> Tuple[DiscoveredFeed, ...]:

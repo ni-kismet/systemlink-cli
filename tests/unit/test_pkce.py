@@ -3,6 +3,9 @@
 import base64
 import hashlib
 import json
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, Mapping
 from unittest.mock import MagicMock
@@ -502,6 +505,93 @@ def test_resolve_pkce_token_refresh_persists_to_file(
     assert cached.access_token == "fresh-access"
     assert cached.source == "file:pkce"
     post.assert_called_once()
+
+
+def test_concurrent_pkce_resolution_refreshes_shared_credentials_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Concurrent resolutions reuse a rotated token for the same credential identity."""
+    bundle = json.dumps(
+        {"access-token": "expired", "refresh-token": "old-refresh", "access-expires-at": 0}
+    )
+    start = threading.Barrier(4)
+    calls = []
+
+    def read(_profile_id: str, _kind: str, _store: str) -> str:
+        return bundle
+
+    def write(_profile_id: str, _kind: str, value: str, _store: str) -> None:
+        nonlocal bundle
+        bundle = value
+
+    def post(*_args: Any, **kwargs: Any) -> Response:
+        calls.append(kwargs["data"]["refresh_token"])
+        time.sleep(0.2)
+        return Response({"access_token": "fresh", "refresh_token": "rotated", "expires_in": 3600})
+
+    monkeypatch.setattr("slcli.pkce.get_credential", read)
+    monkeypatch.setattr("slcli.pkce.set_credential", write)
+    monkeypatch.setattr("slcli.pkce.requests.post", post)
+    monkeypatch.setattr("slcli.pkce.profile_ssl_verify", lambda *_args: True)
+    profiles = [
+        Profile(
+            name=f"test-{index}",
+            server="https://api.example",
+            web_url="https://web.example",
+            pkce_client_id="client-id",
+            auth_mode="pkce",
+            credential_id="shared-id",
+        )
+        for index in range(4)
+    ]
+
+    def resolve(profile: Profile) -> str:
+        start.wait(timeout=5)
+        return resolve_pkce_token(profile).access_token
+
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        results = list(executor.map(resolve, profiles))
+
+    assert results == ["fresh"] * 4
+    assert calls == ["old-refresh"]
+    assert json.loads(bundle)["refresh-token"] == "rotated"
+
+
+@pytest.mark.parametrize("difference", ["identity", "store"])
+def test_pkce_refreshes_for_distinct_credentials_can_overlap(
+    monkeypatch: pytest.MonkeyPatch, difference: str
+) -> None:
+    """Independent credential identities and stores do not block each other."""
+    start = threading.Barrier(2)
+    monkeypatch.setattr(
+        "slcli.pkce.get_credential",
+        lambda *_args: json.dumps({"refresh-token": "old-refresh"}),
+    )
+    monkeypatch.setattr("slcli.pkce.set_credential", lambda *_args: None)
+    monkeypatch.setattr("slcli.pkce.profile_ssl_verify", lambda *_args: True)
+
+    def post(*_args: Any, **_kwargs: Any) -> Response:
+        start.wait(timeout=5)
+        return Response({"access_token": "fresh", "expires_in": 3600})
+
+    monkeypatch.setattr("slcli.pkce.requests.post", post)
+    profiles = [
+        Profile(
+            name=f"test-{index}",
+            server="https://api.example",
+            web_url="https://web.example",
+            pkce_client_id="client-id",
+            auth_mode="pkce",
+            credential_id=f"id-{index}" if difference == "identity" else "shared-id",
+            credential_store=("file" if index == 0 else "os") if difference == "store" else "file",
+        )
+        for index in range(2)
+    ]
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(resolve_pkce_token, profiles))
+
+    assert [result.access_token for result in results] == ["fresh", "fresh"]
 
 
 @pytest.mark.parametrize(

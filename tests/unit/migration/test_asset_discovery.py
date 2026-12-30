@@ -8,7 +8,7 @@ from slcli.migration.assets.client import SourceAsset
 from slcli.migration.assets.discovery import (
     discover_assets,
     map_systems_to_workspaces,
-    plan_assets,
+    map_assets_to_destination,
     unmapped_file_ids,
 )
 from slcli.migration.system_client import System
@@ -52,7 +52,7 @@ def test_planning_maps_discovered_asset_to_destination_workspace() -> None:
         workspace_names_by_id={},
         system_workspaces={"minion-1": "Source"},
     )
-    plan = plan_assets(
+    plan = map_assets_to_destination(
         discovery,
         workspace_mappings={"Source": "Target"},
         destination_minion_ids={"minion-1"},
@@ -139,7 +139,7 @@ def test_planning_does_not_require_a_system_for_empty_minion_id() -> None:
         workspace_names_by_id={},
         system_workspaces={},
     )
-    plan = plan_assets(
+    plan = map_assets_to_destination(
         discovery,
         workspace_mappings={"Default": "Default"},
         destination_minion_ids=set(),
@@ -228,7 +228,7 @@ def test_planning_excludes_assets_without_destination_workspace_mapping() -> Non
         workspace_names_by_id={},
         system_workspaces={"minion-1": "Source"},
     )
-    plan = plan_assets(
+    plan = map_assets_to_destination(
         discovery,
         workspace_mappings={},
         destination_minion_ids={"minion-1"},
@@ -265,7 +265,7 @@ def test_planning_excludes_assets_that_asset_service_cannot_identify(
         workspace_names_by_id={},
         system_workspaces={},
     )
-    plan = plan_assets(
+    plan = map_assets_to_destination(
         discovery,
         workspace_mappings={"Default": "Default"},
         destination_minion_ids=set(),
@@ -284,7 +284,7 @@ def test_planning_includes_assets_whose_system_stands_in_for_the_serial_number()
         workspace_names_by_id={},
         system_workspaces={"minion-1": "Source"},
     )
-    plan = plan_assets(
+    plan = map_assets_to_destination(
         discovery,
         workspace_mappings={"Source": "Target"},
         destination_minion_ids={"minion-1"},
@@ -302,7 +302,7 @@ def test_planning_warns_about_missing_destination_system() -> None:
         workspace_names_by_id={},
         system_workspaces={"minion-1": "Source"},
     )
-    plan = plan_assets(
+    plan = map_assets_to_destination(
         discovery,
         workspace_mappings={"Source": "Target"},
         destination_minion_ids=set(),
@@ -323,7 +323,7 @@ def test_planning_records_unmapped_file_links_with_cause() -> None:
         workspace_names_by_id={},
         system_workspaces={"minion-1": "Source"},
     )
-    plan = plan_assets(
+    plan = map_assets_to_destination(
         discovery,
         workspace_mappings={"Source": "Target"},
         destination_minion_ids={"minion-1"},

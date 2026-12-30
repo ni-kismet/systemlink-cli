@@ -53,6 +53,12 @@ def partition_by_weight(
     return batches
 
 
+def failed_batch_error_type(future: PrefectFuture[Any]) -> str:
+    """Return the exception type that failed a batch, or "Failed" when there is none."""
+    error = future.state.result(raise_on_failure=False)
+    return type(error).__name__ if isinstance(error, BaseException) else "Failed"
+
+
 def gather_batches(
     resource: str,
     batches: Sequence[Sequence[Identified]],
@@ -65,8 +71,7 @@ def gather_batches(
         if future.state.is_completed():
             outcomes.append(future.result())
             continue
-        error = future.state.result(raise_on_failure=False)
-        error_type = type(error).__name__ if isinstance(error, BaseException) else "Failed"
+        error_type = failed_batch_error_type(future)
         _logger.error("Batch %s[%d] failed before migrating: %s", resource, index, error_type)
         outcomes.append(
             BatchResult(

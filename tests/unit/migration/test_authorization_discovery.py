@@ -22,6 +22,7 @@ def _setup_discovery_permissions(
                     "workspace:Read",
                     "testmonitor:Query",
                     "file:Query",
+                    "feed:Read",
                 ],
                 "resource": ["*"],
                 "workspace": workspace_id,
@@ -69,6 +70,7 @@ def test_check_permissions_needed_for_discovery_reports_missing_query_permission
         ("testmonitor:Query", "Product", "global"),
         ("testmonitor:Query", "Result", "workspace-1"),
         ("file:Query", "*", "workspace-1"),
+        ("feed:Read", "*", "workspace-1"),
     }
     assert not report.might_silently_omit_workspaces
 
@@ -91,6 +93,7 @@ def test_check_permissions_needed_for_discovery_reports_missing_permissions_for_
         ("workspace:Read", "*", "Other"),
         ("testmonitor:Query", "Result", "Other"),
         ("file:Query", "*", "Other"),
+        ("feed:Read", "*", "Other"),
     }
     assert not report.might_silently_omit_workspaces
 

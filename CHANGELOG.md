@@ -2,6 +2,97 @@
 
 <!-- towncrier release notes start -->
 
+## v3.22.8 (2026-12-29)
+
+### Bug Fixes
+
+- Update dependency node to v26. (deps-renovate-major-github-actions)
+
+
+## v3.22.7 (2026-12-29)
+
+### Bug Fixes
+
+- Update Python packages. (deps-renovate-python)
+
+
+## v3.22.6 (2026-12-29)
+
+### Bug Fixes
+
+- Update Python runtime dependencies. (deps-renovate-python-runtime-dependencies)
+
+
+## v3.22.5 (2026-12-29)
+
+### Bug Fixes
+
+- Update GitHub Actions. (deps-renovate-github-actions)
+
+
+## v3.22.4 (2026-12-29)
+
+### Other Changes
+
+- Remove an internal codename from migration docs, comments, and manual E2E test constants. (scrub-internal-codename)
+
+
+## v3.22.3 (2026-12-29)
+
+### Other Changes
+
+- Add test style guidance to AGENTS.md. (agents-test-style)
+
+
+## v3.22.2 (2026-12-17)
+
+### Bug Fixes
+
+- Lock file maintenance. (deps-renovate-lock-file-maintenance)
+
+
+## v3.22.1 (2026-12-17)
+
+### Documentation
+
+- Document that contributions must not include internal information because the repository is public. (public-repo-internal-info)
+
+
+## v3.22.0 (2026-12-17)
+
+### Features
+
+- Plan assets around existing destination assets: accept unannotated matches as existing, leave out assets that earlier migrations completed, and exclude conflicting assets with a reason. (asset-global-reconciliation)
+
+
+## v3.21.0 (2026-12-17)
+
+### Features
+
+- Reconcile planned feeds and packages against destination state before migration. (feeds-reconcile)
+
+
+## v3.20.0 (2026-12-16)
+
+### Features
+
+- Discover files, Test Monitor results, assets, and feeds concurrently during migration discovery. (migration-discovery-parallelization)
+
+
+## v3.19.2 (2026-12-16)
+
+### Bug Fixes
+
+- Update Python packages. (deps-renovate-python)
+
+
+## v3.19.1 (2026-12-15)
+
+### Other Changes
+
+- Reconcile planned assets with the destination during migration apply and report the results. (asset-reconciliation-apply)
+
+
 ## v3.19.0 (2026-12-15)
 
 ### Features

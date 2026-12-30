@@ -8,10 +8,6 @@ from slcli.migration.schema import VersionedModel
 
 AssetDecision = Literal["include", "exclude"]
 UnmappedFileLinkCause = Literal["workspace-not-selected", "source-file-missing"]
-ReconciliationDecision = Literal[
-    "create", "skipped", "recreate", "resume-merge", "accepted-existing", "conflict"
-]
-OwnershipKind = Literal["create", "adopt"]
 
 
 class _Persisted(BaseModel):
@@ -88,33 +84,51 @@ class DiscoveredAsset(_Persisted):
     """True when no destination system has the source minion ID."""
     unmapped_file_links: Tuple[UnmappedFileLink, ...] = ()
     exclusion_reason: Optional[str] = None
+    existing_destination_id: Optional[str] = None
+    """The unannotated destination asset to accept as existing, or None to create one."""
+    existing_in_other_workspace: bool = False
+    """True when the accepted-existing asset is outside the mapped destination workspace."""
 
 
 class AssetDiscovery(_Persisted, VersionedModel):
-    """Persisted asset discovery results for later migration stages."""
+    """Persisted asset discovery results for later migration stages.
+
+    Planning moves assets that earlier migrations completed from ``assets`` to
+    ``previously_migrated``.
+    """
 
     assets: Tuple[DiscoveredAsset, ...] = ()
+    previously_migrated: Tuple[DiscoveredAsset, ...] = ()
     out_of_scope_count: int = 0
 
 
-class AssetReconciliation(_Persisted):
-    """How a planned asset reconciles with the existing destination asset, if any."""
+class MigratedAsset(_Persisted):
+    """A source asset and the destination asset this migration wrote for it."""
 
     source_id: str
-    decision: ReconciliationDecision
-    destination_id: Optional[str] = None
-    """The matching destination asset, or None when there is no single match."""
-    reason: Optional[str] = None
-    """Why the asset is a conflict."""
-    expected_workspace: Optional[str] = None
-    """The workspace the asset is mapped to. 
-
-    Set only when the accepted existing asset is in a different workspace.
-    """
+    destination_id: str
 
 
-class OwnershipCheckpoint(_Persisted, VersionedModel):
-    """Proof that this migration created or adopted the destination asset for a source asset."""
+class AssetBatchReconciliation(_Persisted):
+    """What this migration already wrote for one batch of planned assets."""
 
-    source_id: str
-    kind: OwnershipKind
+    batch: int
+    to_migrate: Tuple[str, ...] = ()
+    """Source IDs of the assets still to migrate, including incomplete ones."""
+    already_migrated: Tuple[MigratedAsset, ...] = ()
+    incomplete: Tuple[MigratedAsset, ...] = ()
+
+
+class AssetBatchFailure(_Persisted):
+    """A batch of planned assets that could not be reconciled."""
+
+    batch: int
+    source_ids: Tuple[str, ...]
+    error_type: str
+
+
+class AssetMigration(_Persisted):
+    """Outcomes of migrating the planned assets."""
+
+    batches: Tuple[AssetBatchReconciliation, ...] = ()
+    failures: Tuple[AssetBatchFailure, ...] = ()
