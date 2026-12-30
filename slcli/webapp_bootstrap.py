@@ -46,7 +46,7 @@ _WEBAPP_REACT_VERSIONS = {
     # renovate: datasource=npm depName=vite
     "vite": "~8.4.2",
     # renovate: datasource=npm depName=vite-plus
-    "vitePlus": "1.10.0",
+    "vitePlus": "1.12.0",
     # renovate: datasource=npm depName=@voidzero-dev/vite-plus-core
     "vitePlusCore": "8.4.2000",
     # renovate: datasource=npm depName=vitest
