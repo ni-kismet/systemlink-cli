@@ -1484,3 +1484,22 @@ def test_diff_saves_details_and_exits_non_zero_on_differences(
 
     [run] = fake_discovery.runs()
     assert (result.exit_code, f"Details: {run.diff_path}" in result.output) == (exit_code, True)
+
+
+@pytest.mark.parametrize("subcommand", ["run", "plan", "apply"])
+def test_diff_cannot_be_continued_as_a_migration(
+    fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch, subcommand: str
+) -> None:
+    """The ID a read-only diff prints is refused by every command that continues a migration."""
+    monkeypatch.setattr(
+        command, "run_diff", lambda run, api_url: MigrationDiff(source_hostname="source.example")
+    )
+    diff = _migrate("diff", "--source-profile", "source", "--destination-profile", "destination")
+    [run] = fake_discovery.runs()
+
+    result = _migrate(subcommand, "--migration-id", run.migration_id)
+
+    assert f"Diff ID: {run.migration_id}" in diff.output
+    assert "Migration ID" not in diff.output
+    assert result.exit_code == ExitCodes.GENERAL_ERROR
+    assert f"'{run.migration_id}' is a diff, not a migration." in result.output

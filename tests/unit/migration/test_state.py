@@ -40,6 +40,7 @@ def test_new_run_persists_non_secret_versioned_metadata(tmp_path: Path) -> None:
     assert set(metadata) == {
         "schemaVersion",
         "migrationId",
+        "kind",
         "cliVersion",
         "sourceProfile",
         "destinationProfile",

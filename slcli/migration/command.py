@@ -39,6 +39,7 @@ from slcli.migration.state import (
     DEFAULT_PRODUCT_BATCH_SIZE,
     DEFAULT_RESULT_BATCH_SIZE,
     MigrationRun,
+    RunKind,
     create_migration_run,
     open_migration_run,
 )
@@ -151,6 +152,7 @@ def diff_migration(
         workspace_mappings,
         DEFAULT_PRODUCT_BATCH_SIZE,
         DEFAULT_RESULT_BATCH_SIZE,
+        kind="diff",
     )
     log_path = run.directory / MIGRATION_LOG
     with _run_log(log_path):
@@ -206,6 +208,7 @@ def _create_run(
     workspace_mappings: Optional[Dict[str, str]],
     product_batch_size: int,
     result_batch_size: int,
+    kind: RunKind = "migration",
 ) -> MigrationRun:
     return create_migration_run(
         source.profile_name,
@@ -215,6 +218,7 @@ def _create_run(
         result_batch_size=result_batch_size,
         source_server=collect_evidence(source.base_url),
         destination_server=collect_evidence(destination.base_url),
+        kind=kind,
     )
 
 
@@ -306,7 +310,8 @@ def _execute(
 ) -> _T:
     """Run ``work`` on a Prefect server, logging inputs and translating failures."""
     inputs = run.inputs
-    click.echo(f"Migration ID: {run.migration_id}")
+    label = "Diff ID" if inputs.kind == "diff" else "Migration ID"
+    click.echo(f"{label}: {run.migration_id}")
     workspace_mappings = inputs.workspace_mappings
     workspaces = list(workspace_mappings) if workspace_mappings is not None else None
     server_mode = "managed" if prefect_api_url is None else "external"
