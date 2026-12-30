@@ -168,7 +168,7 @@ def fake_discovery(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> FakeDisco
     ) -> Generator[str, None, None]:
         yield api_url or "http://managed/api"
 
-    def run_migration(run: MigrationRun, api_url: str) -> MigrationOutcome:
+    def run_migration(run: MigrationRun, api_url: str, max_parallel: int) -> MigrationOutcome:
         inputs = run.inputs
         mappings = inputs.workspace_mappings
         workspaces = list(mappings) if mappings is not None else None
@@ -888,7 +888,7 @@ def test_destination_readonly_applies_to_workspace_creation(
         MagicMock(return_value=session),
     )
 
-    def run_migration(run: MigrationRun, api_url: str) -> MigrationOutcome:
+    def run_migration(run: MigrationRun, api_url: str, max_parallel: int) -> MigrationOutcome:
         inputs = run.inputs
         discovered = discover_workspaces([Workspace(id="lab-id", name="Lab")], None)
         migration_discovery = MigrationDiscovery(
@@ -965,6 +965,44 @@ def test_rejects_invalid_usage(args: List[str], message: str) -> None:
 
     assert result.exit_code == 2
     assert message in result.output
+
+
+@pytest.mark.parametrize(
+    ("subcommand", "work", "resume"),
+    [
+        ("run", "run_migration", False),
+        ("run", "run_migration", True),
+        ("apply", "apply_saved_plan", True),
+    ],
+)
+@pytest.mark.parametrize(("options", "expected"), [((), 16), (("--max-parallel", "1"), 1)])
+def test_max_parallel_applies_to_new_and_resumed_migrations(
+    fake_discovery: FakeDiscovery,
+    monkeypatch: pytest.MonkeyPatch,
+    subcommand: str,
+    work: str,
+    resume: bool,
+    options: Tuple[str, ...],
+    expected: int,
+) -> None:
+    """The limit is chosen for each invocation, so a resumed migration can change it."""
+    limits: List[int] = []
+
+    def record(run: MigrationRun, api_url: str, max_parallel: int) -> MigrationOutcome:
+        limits.append(max_parallel)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(command, work, record)
+    target = ["--source-profile", "source", "--destination-profile", "destination"]
+    if resume:
+        run = create_migration_run(
+            "source", "destination", None, fake_discovery.state_root, **SERVERS
+        )
+        target = ["--migration-id", run.migration_id]
+
+    result = _migrate(subcommand, *target, *options)
+
+    assert limits == [expected], result.output
 
 
 @pytest.mark.parametrize("subcommand", ["run", "plan"])
@@ -1143,7 +1181,7 @@ def fake_plan(fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch) ->
         run.write_plan(plan)
         return plan
 
-    def apply_saved_plan(run: MigrationRun, api_url: str) -> MigrationOutcome:
+    def apply_saved_plan(run: MigrationRun, api_url: str, max_parallel: int) -> MigrationOutcome:
         calls.append("apply")
         fake_discovery.inputs.append(run.inputs)
         discovered = discover_workspaces(_named(["Lab"]), None)
@@ -1154,9 +1192,9 @@ def fake_plan(fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch) ->
             files=FileTransfer(),
         )
 
-    def run_migration(run: MigrationRun, api_url: str) -> MigrationOutcome:
+    def run_migration(run: MigrationRun, api_url: str, max_parallel: int) -> MigrationOutcome:
         finish_plan(run, api_url)
-        return apply_saved_plan(run, api_url)
+        return apply_saved_plan(run, api_url, max_parallel)
 
     monkeypatch.setattr(command, "finish_plan", finish_plan)
     monkeypatch.setattr(command, "apply_saved_plan", apply_saved_plan)
@@ -1449,7 +1487,7 @@ def test_interrupted_run_prints_the_resume_command(
     """Ctrl+C stops with a distinct exit code and tells the user how to resume."""
     run = create_migration_run("source", "destination", None, fake_discovery.state_root, **SERVERS)
 
-    def interrupted(run: MigrationRun, api_url: str) -> MigrationOutcome:
+    def interrupted(run: MigrationRun, api_url: str, **_: int) -> MigrationOutcome:
         raise KeyboardInterrupt
 
     monkeypatch.setattr(command, work, interrupted)

@@ -6,6 +6,7 @@ from typing import Any, Callable, Iterable, List, Protocol, Sequence, Tuple, Typ
 from prefect import allow_failure, unmapped
 from prefect.futures import PrefectFuture, PrefectFutureList
 
+from slcli.migration.interrupt import wait_for_task
 from slcli.migration.testmonitor.models import BatchResult, FailedItem
 from slcli.migration.workspaces import WorkspaceMapping
 
@@ -67,7 +68,7 @@ def gather_batches(
     """Wait for every batch; a batch that raised reports all of its items as failed."""
     outcomes: List[BatchResult] = []
     for index, (batch, future) in enumerate(zip(batches, futures)):
-        future.wait()
+        wait_for_task(future)
         if future.state.is_completed():
             outcomes.append(future.result())
             continue

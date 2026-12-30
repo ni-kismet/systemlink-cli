@@ -19,6 +19,7 @@ from slcli.migration.connection import resolve_migration_connection
 from slcli.migration.flows.batching import failed_batch_error_type, partition
 from slcli.migration.flows.service import service_task
 from slcli.migration.flows.task_log import log_task_outcome
+from slcli.migration.interrupt import wait_for_task
 
 _logger = logging.getLogger(__name__)
 
@@ -77,7 +78,7 @@ def migrate_assets_task(
     reconciled: List[AssetBatchReconciliation] = []
     failures: List[AssetBatchFailure] = []
     for index, (batch, future) in enumerate(zip(batches, futures)):
-        future.wait()
+        wait_for_task(future)
         if future.state.is_completed():
             reconciled.append(future.result())
             continue

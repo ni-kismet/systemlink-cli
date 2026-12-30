@@ -30,7 +30,6 @@ from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.files.models import FileDiscovery
 from slcli.migration.files.planning_task import plan_files_task
 from slcli.migration.flows import discover
-from slcli.migration.flows.service import migration_task_runner
 from slcli.migration.prefect_server import ManagedPrefectServer
 from slcli.migration.state import (
     STATE_DIR_ENV,
@@ -383,9 +382,6 @@ def _configure_driver(root: Path) -> None:
     setattr(ManagedPrefectServer, "stop", stop)
     setattr(subprocess, "Popen", popen)
     if (root / "queue").exists():
-        orchestration.migrate_flow = orchestration.migrate_flow.with_options(
-            task_runner=migration_task_runner(batch_workers=1)
-        )
         setattr(ThreadPoolTaskRunner, "submit", submit)
 
 
@@ -400,6 +396,8 @@ def main() -> None:
         "--migration-id",
         migration_id,
     ]
+    if (root / "queue").exists():
+        arguments += ["--max-parallel", "1"]
     if len(sys.argv) > 2:
         arguments += ["--prefect-api-url", sys.argv[2]]
     cli(arguments)

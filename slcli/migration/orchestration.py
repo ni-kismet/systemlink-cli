@@ -11,6 +11,7 @@ from prefect.settings import (
     PREFECT_API_URL,
     PREFECT_HOME,
     PREFECT_LOGGING_TO_API_ENABLED,
+    PREFECT_TASKS_RUNNER_THREAD_POOL_MAX_WORKERS,
     temporary_settings,
 )
 from pydantic import ValidationError
@@ -22,7 +23,12 @@ from slcli.migration.flows.discover import discover_flow
 from slcli.migration.flows.migrate import MigrationOutcome, migrate_flow
 from slcli.migration.interrupt import raise_if_interrupted
 from slcli.migration.prefect_server import ManagedPrefectServer
-from slcli.migration.state import MigrationDiscovery, MigrationPlan, MigrationRun
+from slcli.migration.state import (
+    DEFAULT_MAX_PARALLEL,
+    MigrationDiscovery,
+    MigrationPlan,
+    MigrationRun,
+)
 from slcli.migration.summary import format_feed_summary
 
 _logger = logging.getLogger(__name__)
@@ -53,12 +59,15 @@ def prefect_server(
 
 
 @contextmanager
-def _run_settings(run: MigrationRun, api_url: str) -> Generator[None, None, None]:
+def _run_settings(
+    run: MigrationRun, api_url: str, max_parallel: int = DEFAULT_MAX_PARALLEL
+) -> Generator[None, None, None]:
     with temporary_settings(
         updates={
             PREFECT_HOME: run.client_home,
             PREFECT_API_URL: api_url,
             PREFECT_LOGGING_TO_API_ENABLED: False,
+            PREFECT_TASKS_RUNNER_THREAD_POOL_MAX_WORKERS: max_parallel,
             "results.local_storage_path": run.results_path,
         }
     ):
@@ -95,17 +104,21 @@ def run_discovery(
 def run_migration(
     run: MigrationRun,
     api_url: str,
+    max_parallel: int = DEFAULT_MAX_PARALLEL,
 ) -> MigrationOutcome:
     """Apply a saved plan, finishing discovery first if the run has no plan yet.
 
     Args:
         run: Migration run that provides the client home and result storage.
         api_url: Prefect API URL from :func:`prefect_server`.
+        max_parallel: Batches of each resource type to migrate at once.
     """
-    return _execute_plan(run, api_url, finish_plan(run, api_url))
+    return _execute_plan(run, api_url, finish_plan(run, api_url), max_parallel)
 
 
-def apply_saved_plan(run: MigrationRun, api_url: str) -> MigrationOutcome:
+def apply_saved_plan(
+    run: MigrationRun, api_url: str, max_parallel: int = DEFAULT_MAX_PARALLEL
+) -> MigrationOutcome:
     """Apply a completed plan from disk, never running discovery."""
     try:
         plan = _read_plan(run)
@@ -113,17 +126,22 @@ def apply_saved_plan(run: MigrationRun, api_url: str) -> MigrationOutcome:
         raise click.ClickException(
             f"Migration '{run.migration_id}' has no completed plan."
         ) from exc
-    return _execute_plan(run, api_url, plan)
+    return _execute_plan(run, api_url, plan, max_parallel)
 
 
-def _execute_plan(run: MigrationRun, api_url: str, plan: MigrationPlan) -> MigrationOutcome:
+def _execute_plan(
+    run: MigrationRun,
+    api_url: str,
+    plan: MigrationPlan,
+    max_parallel: int = DEFAULT_MAX_PARALLEL,
+) -> MigrationOutcome:
     raise_if_interrupted()
     inputs = run.inputs
     click.echo("Checking migration permissions...")
     _verify_migration_permissions(
         inputs.source_profile, inputs.destination_profile, plan.discovery, inputs.workspace_mappings
     )
-    with _run_settings(run, api_url):
+    with _run_settings(run, api_url, max_parallel):
         try:
             return migrate_flow(
                 run.migration_id,

@@ -19,6 +19,7 @@ from slcli.migration.files.transfer import split_into_batches, transfer_batch
 from slcli.migration.flows.batching import shared_task_args
 from slcli.migration.flows.service import service_task
 from slcli.migration.flows.task_log import log_task_outcome
+from slcli.migration.interrupt import wait_for_task
 from slcli.migration.workspaces import WorkspaceMapping
 
 _logger = logging.getLogger(__name__)
@@ -116,7 +117,7 @@ def transfer_files_task(
     already_present = 0
     failures: List[FileFailure] = []
     for batch, future in zip(batches, futures):
-        future.wait()
+        wait_for_task(future)
         if future.state.is_completed():
             outcome = future.result()
             transferred += outcome.transferred
