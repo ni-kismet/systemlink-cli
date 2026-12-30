@@ -33,7 +33,7 @@ from slcli.migration.auth.requirements import (
     check_permissions_needed_for_resource_migration,
 )
 from slcli.migration.connection import MigrationConnection
-from slcli.migration.diff import DiffState, MigrationDiff, ResourceDiff
+from slcli.migration.diff import DiffState, MigrationDiff, ResourceDiff, UnreadableSource
 from slcli.migration.feeds.models import FeedDiscovery
 from slcli.migration.files.models import DiscoveredFile, FileDiscovery, FileFailure, FileTransfer
 from slcli.migration.flows import discover as discovery_flow
@@ -1464,14 +1464,25 @@ def test_interrupted_run_prints_the_resume_command(
     assert "Migration failed" not in log
 
 
-@pytest.mark.parametrize(("missing", "exit_code"), [(False, 0), (True, ExitCodes.GENERAL_ERROR)])
-def test_diff_saves_details_and_exits_non_zero_on_differences(
-    fake_discovery: FakeDiscovery, monkeypatch: pytest.MonkeyPatch, missing: bool, exit_code: int
+@pytest.mark.parametrize(
+    ("state", "unreadable", "exit_code"),
+    [
+        (DiffState.COMPLETE, (), 0),
+        (DiffState.MISSING, (), ExitCodes.GENERAL_ERROR),
+        (DiffState.COMPLETE, (UnreadableSource(resource="files"),), ExitCodes.GENERAL_ERROR),
+    ],
+)
+def test_diff_saves_details_and_exits_non_zero_unless_fully_migrated(
+    fake_discovery: FakeDiscovery,
+    monkeypatch: pytest.MonkeyPatch,
+    state: DiffState,
+    unreadable: Tuple[UnreadableSource, ...],
+    exit_code: int,
 ) -> None:
-    state = DiffState.MISSING if missing else DiffState.COMPLETE
     diff = MigrationDiff(
         source_hostname="source.example",
         files=ResourceDiff(compared=1, state_counts={state: 1}),
+        unreadable_source=unreadable,
     )
 
     def run_diff(run: MigrationRun, api_url: str) -> MigrationDiff:

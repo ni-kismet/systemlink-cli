@@ -45,11 +45,8 @@ def format_diff(diff: MigrationDiff, path: Path, detail: bool) -> str:
     return "\n".join(
         [
             "",
-            (
-                f"{_FAILED} Source is not fully migrated."
-                if diff.has_differences
-                else f"{_OK} No differences. Source fully migrated."
-            ),
+            _headline(diff),
+            *_format_unreadable_source(diff),
             f"Compared {_format_resource_counts(diff, lambda r: r.compared)} "
             f"from {diff.source_hostname}.",
             *_finding(diff, "Only in source", _state_count(DiffState.MISSING)),
@@ -71,6 +68,26 @@ def format_diff(diff: MigrationDiff, path: Path, detail: bool) -> str:
             f"Details: {path}",
         ]
     )
+
+
+def _headline(diff: MigrationDiff) -> str:
+    if diff.fully_migrated:
+        return f"{_OK} No differences. Source fully migrated."
+    if diff.has_differences:
+        return f"{_FAILED} Source is not fully migrated."
+    return f"{_FAILED} Diff failed: some source resources could not be read."
+
+
+def _format_unreadable_source(diff: MigrationDiff) -> List[str]:
+    if not diff.unreadable_source:
+        return []
+    return [
+        "Not compared, because the source profile has no permission to read them:",
+        *(
+            f"  {item.resource}" + (f" in {item.workspace}" if item.workspace else "")
+            for item in diff.unreadable_source
+        ),
+    ]
 
 
 def _listed(groups: List[Tuple[str, List[str]]], limit: Optional[int]) -> List[str]:

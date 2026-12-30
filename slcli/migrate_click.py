@@ -315,7 +315,8 @@ def register_migrate_command(cli: click.Group) -> None:
         with destination copies that any migration from the same source created.
         Resources are complete, missing, incomplete, or conflicting (more than
         one copy). Complete results are also checked for matching step counts
-        and file links. Exits with status 1 when there are differences.
+        and file links. Exits with status 1 when there are differences or the
+        source profile lacks permission to read resources in scope.
         """
         _command_module().diff_migration(
             source_profile, destination_profile, workspace_mappings, prefect_api_url, detail

@@ -14,6 +14,7 @@ from slcli.migration.diff import (
     MigratedCopy,
     MigrationDiff,
     ResourceDiff,
+    UnreadableSource,
     resource_diff,
 )
 from slcli.migration.diff_summary import format_diff
@@ -61,6 +62,27 @@ def test_fully_migrated_source_reports_no_differences() -> None:
         "Compared 1 resource (0 files, 0 products, 1 result) from source.example.",
         "Destination copies come from 1 migration:",
         "  2026-03-04 05:06 UTC (first): 1 resource (0 files, 0 products, 1 result)",
+        "Details: diff.json",
+    ]
+
+
+def test_unreadable_source_fails_the_diff_and_still_reports_what_was_compared() -> None:
+    diff = MigrationDiff(
+        source_hostname="source.example",
+        results=_resource(_item("r1", DiffState.COMPLETE)),
+        unreadable_source=(
+            UnreadableSource(resource="results", workspace="Private"),
+            UnreadableSource(resource="products"),
+        ),
+    )
+
+    assert format_diff(diff, PATH, detail=False).splitlines() == [
+        "",
+        "\u274c Diff failed: some source resources could not be read.",
+        "Not compared, because the source profile has no permission to read them:",
+        "  results in Private",
+        "  products",
+        "Compared 1 resource (0 files, 0 products, 1 result) from source.example.",
         "Details: diff.json",
     ]
 

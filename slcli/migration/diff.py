@@ -142,6 +142,15 @@ class ResourceDiff(_Persisted):
         return bool(self.difference_count or self.inconsistency_count)
 
 
+class UnreadableSource(_Persisted):
+    """Source resources the profile has no permission to read, so they were not compared."""
+
+    resource: str
+    """Plural resource name, such as ``results``."""
+    workspace: Optional[str] = None
+    """Source workspace name, or None when the permission is not per workspace."""
+
+
 class MigrationDiff(VersionedModel):
     """The diff of every compared resource type."""
 
@@ -153,6 +162,7 @@ class MigrationDiff(VersionedModel):
     results: ResourceDiff = ResourceDiff()
     migration_started_at: Dict[str, AwareDatetime] = {}
     """When each migration that created compared copies started, where known."""
+    unreadable_source: Tuple[UnreadableSource, ...] = ()
 
     @property
     def resources(self) -> Dict[str, ResourceDiff]:
@@ -163,6 +173,11 @@ class MigrationDiff(VersionedModel):
     def has_differences(self) -> bool:
         """Return whether any resource is not complete or is inconsistent."""
         return any(resource.has_differences for resource in self.resources.values())
+
+    @property
+    def fully_migrated(self) -> bool:
+        """Return whether everything in scope could be read and has no differences."""
+        return not self.has_differences and not self.unreadable_source
 
 
 class DestinationRecord(Annotated, Protocol):

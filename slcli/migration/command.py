@@ -143,7 +143,7 @@ def diff_migration(
 ) -> None:
     """Diff the source with what migrations wrote to the destination, changing neither.
 
-    Exits non-zero when any resource is not completely migrated.
+    Exits non-zero when any resource is not completely migrated or could not be read.
     """
     source, destination = _connections(source_profile, destination_profile)
     run = _create_run(
@@ -157,10 +157,15 @@ def diff_migration(
     log_path = run.directory / MIGRATION_LOG
     with _run_log(log_path):
         diff = _execute(run, source, destination, prefect_api_url, run_diff, "diff")
-        _logger.info("Diff completed: differences=%s path=%s", diff.has_differences, run.diff_path)
+        _logger.info(
+            "Diff completed: differences=%s unreadable=%d path=%s",
+            diff.has_differences,
+            len(diff.unreadable_source),
+            run.diff_path,
+        )
     click.echo(format_diff(diff, run.diff_path, detail))
     click.echo(f"Log: {log_path}")
-    if diff.has_differences:
+    if not diff.fully_migrated:
         raise click.exceptions.Exit(ExitCodes.GENERAL_ERROR)
 
 

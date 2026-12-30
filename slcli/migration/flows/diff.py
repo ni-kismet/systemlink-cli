@@ -1,12 +1,13 @@
 """Read-only flow that diffs the source with what migrations wrote to the destination."""
 
 from datetime import datetime
-from typing import Dict, Sequence, Optional
+from typing import Dict, Optional, Sequence, Tuple
 
 from prefect import flow
 
-from slcli.migration.connection import resolve_migration_connection
-from slcli.migration.diff import MigrationDiff, ResourceDiff
+from slcli.migration.auth.requirements import check_permissions_needed_for_discovery
+from slcli.migration.connection import MigrationConnection, resolve_migration_connection
+from slcli.migration.diff import MigrationDiff, ResourceDiff, UnreadableSource
 from slcli.migration.files.diff_task import diff_files_task
 from slcli.migration.files.discovery_task import discover_files_task
 from slcli.migration.interrupt import raise_if_interrupted
@@ -16,6 +17,14 @@ from slcli.migration.workspace_task import (
     discover_workspaces_task,
     find_destination_workspaces_task,
 )
+from slcli.migration.workspaces import DiscoveredWorkspaces
+
+_COMPARED_RESOURCES = {
+    ("file:Query", "*"): "files",
+    ("testmonitor:Query", "Product"): "products",
+    ("testmonitor:Query", "Result"): "results",
+}
+"""Compared resources by the action and resource that permit querying them."""
 
 
 @flow(
@@ -49,6 +58,9 @@ def diff_flow(
         list(workspace_mappings) if workspace_mappings is not None else None,
     )
     raise_if_interrupted()
+    source = resolve_migration_connection(source_profile)
+    unreadable_source = find_unreadable_source(source, workspaces)
+    raise_if_interrupted()
     destination_workspace_ids = find_destination_workspaces_task(
         migration_id, destination_profile, workspaces, workspace_mappings
     )
@@ -75,11 +87,31 @@ def diff_flow(
     raise_if_interrupted()
     resources = (files, test_monitor.products, test_monitor.results)
     return MigrationDiff(
-        source_hostname=resolve_migration_connection(source_profile).hostname,
+        source_hostname=source.hostname,
         files=files,
         products=test_monitor.products,
         results=test_monitor.results,
         migration_started_at=migration_start_times(resources),
+        unreadable_source=unreadable_source,
+    )
+
+
+def find_unreadable_source(
+    source: MigrationConnection, workspaces: DiscoveredWorkspaces
+) -> Tuple[UnreadableSource, ...]:
+    """Return the compared resources that the source profile has no permission to query.
+
+    Queries return no items, not an error, for a workspace the profile cannot read, so
+    only its permissions tell an unreadable workspace from an empty one.
+    """
+    report = check_permissions_needed_for_discovery(source, workspaces, list(workspaces.selected))
+    return tuple(
+        UnreadableSource(
+            resource=_COMPARED_RESOURCES[(missing.action, missing.resource)],
+            workspace=missing.workspace or None,
+        )
+        for missing in report.missing
+        if (missing.action, missing.resource) in _COMPARED_RESOURCES
     )
 
 
