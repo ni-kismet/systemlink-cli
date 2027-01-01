@@ -42,7 +42,7 @@ _WEBAPP_REACT_VERSIONS = {
     # renovate: datasource=npm depName=@tanstack/charts
     "charts": "^1.5.0",
     # renovate: datasource=npm depName=typescript
-    "typescript": "~7.0.2",
+    "typescript": "~7.1.0",
     # renovate: datasource=npm depName=vite
     "vite": "~8.4.2",
     # renovate: datasource=npm depName=vite-plus
