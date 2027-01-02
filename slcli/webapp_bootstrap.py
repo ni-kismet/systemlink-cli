@@ -59,7 +59,7 @@ _WEBAPP_VERSION_MANIFEST: Dict[str, Dict[str, str]] = {
         # renovate: datasource=npm depName=@angular/cli
         "angularCli": "^21.2.33",
         # renovate: datasource=npm depName=typescript
-        "typescript": "~5.9.3",
+        "typescript": "~7.1.0",
         # renovate: datasource=npm depName=zone.js
         "zoneJs": "~0.16.4",
         # renovate: datasource=npm depName=rxjs
@@ -696,7 +696,7 @@ def _react_package_json(
             "ajv-formats": angular_versions["ajvFormats"],
             "ajv-formats-draft2019": angular_versions["ajvFormatsDraft2019"],
             # renovate: datasource=npm depName=sass
-            "sass": "~1.109.0",
+            "sass": "~2.2.0",
             "vite": versions["vite"],
             "vitest": versions["vitest"],
         },
